@@ -1,0 +1,342 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t4-a-encode-pareto",
+  "spec_subtrack": "1080p-vmaf95",
+  "spec_version": "1.0.0",
+  "harness_version": "0.1.0",
+  "harness_commit": "92f3d646ba51a4e8b7cfe78561cfbbe63b3f848a",
+  "engine": {
+    "name": "ffmpeg",
+    "variant": "h264_videotoolbox-hw-qv-vmaf95",
+    "version": "9.1",
+    "latest_upstream_version": null,
+    "commit": null,
+    "upstream_ref": "https://ffmpeg.org/download.html",
+    "release_date_utc": null,
+    "spdx": "LGPL-2.1-or-later",
+    "codec_license_flags": [
+      "apple-videotoolbox-hw"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "-c:v",
+      "h264_videotoolbox",
+      "-preset",
+      "hw-qv",
+      "param=78",
+      "bt709"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-19T18:46:19Z",
+    "tier_id": "tier-workstation-apple-silicon",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "h264_videotoolbox-hw-qv-vmaf95",
+    "mutation_seed_sha256": null,
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "macos",
+      "os_version": "27.2",
+      "arch": "arm64",
+      "cpu_model": "Apple M5 Ultra",
+      "cpu_cores": 30,
+      "ram_gb": 256.0,
+      "gpu_model": "Apple M5 Ultra 64-core GPU",
+      "gpu_driver": null,
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": null,
+    "canonical_encode_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.63493,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8061,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.63812,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.7936,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.64559,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.5822,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.64805,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.8366,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.63687,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.2063,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.63812,
+      "p25": 0.63687,
+      "p75": 0.64559,
+      "min": 0.63493,
+      "max": 0.64805,
+      "cv_pct": 0.8985,
+      "inter_instance_cv_pct": null
+    },
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.63628,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.6673,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.63641,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 10.5063,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.63385,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 8.4096,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.63628,
+      "p25": 0.63506,
+      "p75": 0.63634,
+      "min": 0.63385,
+      "max": 0.63641,
+      "cv_pct": 0.2269,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.63493,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8061,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.63812,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.7936,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.64559,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.5822,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.64805,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.8366,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.63687,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.2063,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.63812,
+      "p25": 0.63687,
+      "p75": 0.64559,
+      "min": 0.63493,
+      "max": 0.64805,
+      "cv_pct": 0.8985,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.63493,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8061,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.63812,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.7936,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.64559,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.5822,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.64805,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.8366,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.63687,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.2063,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.63812,
+      "p25": 0.63687,
+      "p75": 0.64559,
+      "min": 0.63493,
+      "max": 0.64805,
+      "cv_pct": 0.8985,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 60,
+      "short_median_s": 0.35004,
+      "long_frames": 180,
+      "long_median_s": 0.63812,
+      "steady_spf": 0.002401,
+      "steady_fps": 416.551
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 181.05,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "all_180_frames",
+    "determinism": {
+      "metric": "ssim",
+      "value": 1.0,
+      "threshold": 0.999,
+      "passed": true
+    },
+    "max_dup_run": 1,
+    "metrics": [
+      {
+        "name": "vmaf_neg",
+        "value": 94.545,
+        "threshold": 94.5,
+        "passed": true
+      },
+      {
+        "name": "bitrate_kbps",
+        "value": 104576.7,
+        "threshold": 50000.0,
+        "passed": true
+      }
+    ],
+    "output_sha256": "d3dd1842c0f77a498c6e063f70f6482b0c836c459b1ea6ddf264f15e83fffa8c",
+    "strip_sha256": "789a788d0aca6271608e56405bd1f968ea467e8a4bb1a453ce344062285312dd",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t4a_h264_videotoolbox.png"
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": null,
+    "track4_encode": {
+      "vmaf_model_sha256": "7f8c0870bd8076def9c06dead8318e61ff1fa31659bdaca5cf5608c390111cd5",
+      "pareto_points": [
+        {
+          "preset": "hw-qv",
+          "crf_or_qp": 78,
+          "fps": 275.28,
+          "bitrate_kbps": 104576.7,
+          "vmaf_neg": 94.545
+        }
+      ]
+    }
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 10.5063,
+    "max_cpu_steal_pct": null,
+    "ambient_load_1m": 12.62,
+    "failure_reason": null
+  }
+}
