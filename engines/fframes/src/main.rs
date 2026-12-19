@@ -308,7 +308,9 @@ fn main() -> ExitCode {
         EncoderOptions {
             preferred_encoder: Some("ffv1"),
             pixel_format: AVPixelFormat::AV_PIX_FMT_BGR0,
-            codec_params: Some(&[("level", "3")]),
+            gop_size: 1,
+            segment_frames: Some(num_frames),
+            codec_params: Some(&[("level", "3"), ("threads", "0"), ("slices", "16")]),
             ..Default::default()
         }
     } else {
