@@ -290,7 +290,7 @@ def encode_canonical_x264(
     cmd.extend(
         [
             "-vf",
-            "scale=out_color_matrix=bt709:out_range=tv",
+            "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
             "-c:v",
             "libx264",
             "-preset",

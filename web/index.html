@@ -253,8 +253,8 @@
     border-bottom: 1px solid var(--whisper);
     white-space: nowrap;
   }
-  thead th.num, tbody td.num { text-align: right; padding-right: 16px; }
-  thead th.last, tbody td.last { text-align: right; padding-right: 0; }
+  thead th.num, tbody td.num { text-align: right; padding-right: 16px; white-space: nowrap; }
+  thead th.last, tbody td.last { text-align: right; padding-right: 0; white-space: nowrap; }
 
   tbody tr.row {
     border-bottom: 1px solid var(--whisper);
@@ -279,10 +279,11 @@
   .w-col { width: 210px; padding-right: 18px; }
   .w-svg { display: block; width: 192px; height: 22px; }
 
-  .st-pass { font-family: var(--mono); font-size: 11.5px; color: var(--pass); font-weight: 600; }
-  .st-fail { font-family: var(--mono); font-size: 11.5px; color: var(--fail); font-weight: 600; }
-  .st-ref { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
-  .spdx { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); padding-right: 8px; }
+  .st-pass { font-family: var(--mono); font-size: 11.5px; color: var(--pass); font-weight: 600; white-space: nowrap; }
+  .st-fail { font-family: var(--mono); font-size: 11.5px; color: var(--fail); font-weight: 600; white-space: nowrap; }
+  .st-warn { font-family: var(--mono); font-size: 11.5px; color: var(--warn); font-weight: 600; white-space: nowrap; }
+  .st-ref { font-family: var(--mono); font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+  .spdx { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); padding-right: 8px; white-space: nowrap; }
 
   .empty-state {
     padding: 40px 24px;
@@ -732,7 +733,7 @@ function render() {
 
   let rk = 0;
   ordered.forEach((r, idx) => {
-    const isOk = r.status === 'ok', isFail = r.status === 'parity_fail', isFloor = r.status === 'floor';
+    const isOk = r.status === 'ok', isFail = r.status === 'parity_fail', isNoisy = r.status === 'noisy_invalid', isFloor = r.status === 'floor';
     if (isOk && !(idx > 0 && tie[r.id] && tie[ordered[idx - 1].id] && ordered[idx - 1].status === 'ok')) rk = idx + 1;
 
     let prim = '';
@@ -785,7 +786,9 @@ function render() {
         ? `<span class="st-ref">FLOOR · ${ssim ? ssim.toFixed(3) : 'OK'}</span>`
         : (isOk
           ? `<span class="st-pass">PASS · ${ssim ? ssim.toFixed(3) : 'OK'}</span>`
-          : `<span class="st-fail">PARITY FAIL</span>`);
+          : (isNoisy
+            ? `<span class="st-warn">NOISY · CV&gt;10%</span>`
+            : `<span class="st-fail">PARITY FAIL</span>`));
     }
 
     const isOpen = st.openId === r.id;
@@ -909,7 +912,17 @@ async function loadData() {
       const rounds = [...new Set(ALL_ROWS.map(r => r.roundId))].join(', ');
       badge.textContent = `${rounds} · ${ALL_ROWS.length} VERIFIED RECEIPTS`;
       footer.textContent = `FRAMEBENCH.AI · ${ALL_ROWS.length} LIVE VERIFIED DRAFT RECEIPTS · ZERO SYNTHETIC DATA`;
-      selectBestTierForTrack(st.track);
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get('track') && TRACK_META[qp.get('track')]) {
+        st.track = qp.get('track');
+        document.querySelectorAll('#trackGallery .track-item').forEach(x => x.classList.toggle('active', x.dataset.track === st.track));
+      }
+      if (qp.get('tier') && TIER_LABELS[qp.get('tier')]) {
+        st.tier = qp.get('tier');
+        document.querySelectorAll('#tierGroup .pill').forEach(x => x.classList.toggle('active', x.dataset.tier === st.tier));
+      } else {
+        selectBestTierForTrack(st.track);
+      }
     } else {
       badge.textContent = '2026-R1 · AWAITING RECEIPTS';
     }

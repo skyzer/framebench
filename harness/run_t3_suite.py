@@ -189,6 +189,7 @@ def run_t3_suite(
             last_mp4: Path | None = None
             last_parity: dict[str, Any] | None = None
             all_ok = True
+            fail_reasons: list[str] = []
 
             def _cold(idx: int) -> dict[str, Any]:
                 nonlocal last_mp4, last_parity, all_ok
@@ -197,6 +198,7 @@ def run_t3_suite(
                     ev = compute_track1_metrics(mp4, ref_mkv, parity_spec, check_container_tags=True)
                     if not ev["passed"]:
                         all_ok = False
+                        fail_reasons.append(f"cold_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                     last_mp4 = mp4
                     last_parity = ev
                 return res
@@ -210,6 +212,7 @@ def run_t3_suite(
                     ev = compute_track1_metrics(mp4, ref_mkv, parity_spec, check_container_tags=True)
                     if not ev["passed"]:
                         all_ok = False
+                        fail_reasons.append(f"warm_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                 return res
 
             warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=3, telemetry_mode=telemetry_mode)
@@ -323,7 +326,7 @@ def run_t3_suite(
                     "max_canary_drift_pct": round(max_drift, 4),
                     "max_cpu_steal_pct": None,
                     "ambient_load_1m": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
-                    "failure_reason": None if status == "ok" else f"status={status}",
+                    "failure_reason": None if status == "ok" else "; ".join(fail_reasons[:3]) or f"status={status}",
                 },
             }
             out_json = validate_and_write_result(result, REPO_ROOT / "results")
