@@ -451,9 +451,10 @@ def compute_track2_cad_parity(
 
     def _load_mesh(p: Path) -> trimesh.Trimesh:
         loaded = trimesh.load(str(p), force="mesh")
-        if isinstance(loaded, trimesh.Scene):
-            return trimesh.util.concatenate(tuple(loaded.dump()))
-        return loaded
+        mesh = trimesh.util.concatenate(tuple(loaded.dump())) if isinstance(loaded, trimesh.Scene) else loaded
+        # Weld glTF crease-split vertices (sharp normals split vertices at export) before topology checks
+        mesh.merge_vertices(merge_tex=True, merge_norm=True)
+        return mesh
 
     cand = _load_mesh(candidate_glb)
     ref = _load_mesh(reference_glb)

@@ -16,7 +16,7 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
     ap.add_argument("--out-dir", required=True)
-    ap.add_argument("--backend", choices=["OPTIX", "METAL", "CPU", "EEVEE"], default="OPTIX")
+    ap.add_argument("--backend", choices=["OPTIX", "CUDA", "METAL", "CPU", "EEVEE"], default="CUDA")
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--denoise", action="store_true")
     ap.add_argument("--frames", type=int, default=60)
@@ -46,7 +46,7 @@ def main() -> None:
         scene.cycles.use_adaptive_sampling = False
         scene.cycles.use_denoising = bool(args.denoise)
         scene.cycles.max_bounces = int(spec.get("max_bounces", 6))
-        if args.backend in ("OPTIX", "METAL"):
+        if args.backend in ("OPTIX", "CUDA", "METAL"):
             prefs = bpy.context.preferences.addons["cycles"].preferences
             prefs.compute_device_type = args.backend
             prefs.get_devices()
@@ -56,17 +56,41 @@ def main() -> None:
         else:
             scene.cycles.device = "CPU"
 
+    # Bright studio dome world so metallic/ceramic PBR materials reflect cleanly
+    world = bpy.data.worlds.new("StudioWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg is not None:
+        bg.inputs[0].default_value = (0.78, 0.81, 0.86, 1.0)
+        bg.inputs[1].default_value = 0.55
+
     # Import canonical portable glTF 2.0 scene
     glb_path = Path(spec["scene_glb"])
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
 
-    # Add pinned single area light + HDRI world
+    # Add pinned key + cool rim area lights aimed at studio plinth center
+    from mathutils import Vector  # type: ignore
+
     light_data = bpy.data.lights.new(name="KeyArea", type="AREA")
-    light_data.energy = float(spec.get("area_light_energy", 400.0))
-    light_data.size = float(spec.get("area_light_size", 2.5))
+    light_data.energy = float(spec.get("area_light_energy", 650.0))
+    light_data.size = float(spec.get("area_light_size", 3.0))
+    light_data.color = (1.0, 0.96, 0.90)
     light_obj = bpy.data.objects.new(name="KeyArea", object_data=light_data)
-    light_obj.location = tuple(spec.get("area_light_loc", [4.0, -4.0, 5.0]))
+    kloc = tuple(spec.get("area_light_loc", [4.2, -4.0, 5.2]))
+    light_obj.location = kloc
+    light_obj.rotation_euler = Vector((-kloc[0], -kloc[1], 0.8 - kloc[2])).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(light_obj)
+
+    rim_data = bpy.data.lights.new(name="RimArea", type="AREA")
+    rim_data.energy = 260.0
+    rim_data.size = 3.5
+    rim_data.color = (0.82, 0.90, 1.0)
+    rim_obj = bpy.data.objects.new(name="RimArea", object_data=rim_data)
+    rloc = (-4.5, 3.8, 3.6)
+    rim_obj.location = rloc
+    rim_obj.rotation_euler = Vector((-rloc[0], -rloc[1], 0.8 - rloc[2])).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(rim_obj)
 
     cam_data = bpy.data.cameras.new("BenchCam")
     cam_data.lens = float(spec.get("camera_lens_mm", 50.0))

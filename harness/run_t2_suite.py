@@ -44,9 +44,9 @@ TASKS_DIR = REPO_ROOT / "specs" / "t2-a1-cad-corpus-32-cold" / "tasks"
 
 def _load_mesh(glb: Path) -> trimesh.Trimesh:
     loaded = trimesh.load(str(glb), force="mesh")
-    if isinstance(loaded, trimesh.Scene):
-        return trimesh.util.concatenate(tuple(loaded.dump()))
-    return loaded
+    mesh = trimesh.util.concatenate(tuple(loaded.dump())) if isinstance(loaded, trimesh.Scene) else loaded
+    mesh.merge_vertices(merge_tex=True, merge_norm=True)
+    return mesh
 
 
 def render_cad_tile(glb: Path, width: int = 320, height: int = 180) -> Image.Image:

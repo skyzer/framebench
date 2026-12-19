@@ -104,7 +104,7 @@ def run_t3_suite(
         spec_tmp.write_text(json.dumps(abs_spec, indent=2), encoding="utf-8")
 
         # High-sample converged reference render (prefer GPU backend if in list)
-        ref_backend = next((b for b in backends if b in ("OPTIX", "METAL")), backends[0])
+        ref_backend = next((b for b in backends if b in ("OPTIX", "CUDA", "METAL")), backends[0])
         print(f"[T3-B] Rendering converged {ref_samples}-spp reference via {ref_backend} ({long_frames}f)...", flush=True)
         ref_dir = tmp / "ref_pngs"
         subprocess.run(
@@ -112,6 +112,8 @@ def run_t3_suite(
                 blender_bin,
                 "-b",
                 "--factory-startup",
+                "--python-exit-code",
+                "1",
                 "--python",
                 str(ADAPTER),
                 "--",
@@ -160,6 +162,8 @@ def run_t3_suite(
                     blender_bin,
                     "-b",
                     "--factory-startup",
+                    "--python-exit-code",
+                    "1",
                     "--python",
                     str(ADAPTER),
                     "--",
