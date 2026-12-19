@@ -26,6 +26,6 @@ The 4 track preview illustrations below are original project-authored schematic 
 
 | File | Usage | License | SHA-256 |
 |---|---|---|---|
-| `specs/t3-b-pbr-orbit-anim/scene.glb` | Track 3 portable glTF 2.0 PBR studio scene | `CC0-1.0` | `26ec84d157aba409a11078e79b5aa30ac667efcde1478cca5ea8a9c040d7b656` |
+| `specs/t3-b-pbr-orbit-anim/scene.glb` | Track 3 portable glTF 2.0 PBR studio scene | `CC0-1.0` | `39750695e8fcf86fab5b171ebdc5b61a691394a2fc038641d1ef571698da6a02` |
 
 *(Lossless benchmark ground-truth assets — FFV1/PNG sequences, CC0 WAV voiceovers, SIL OFL fonts, HDRIs, and Y4M sources — are stored in external releases/object storage at `assets.framebench.ai` and pinned by SHA-256 in `specs/*/assets.sha256`.)*

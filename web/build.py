@@ -30,6 +30,7 @@ def build_web_data() -> dict:
                 "spec_id": data["spec_id"],
                 "spec_subtrack": data["spec_subtrack"],
                 "spec_version": data["spec_version"],
+                "harness_commit": data["harness_commit"],
                 "engine": data["engine"],
                 "run": data["run"],
                 "timings": data["timings"],

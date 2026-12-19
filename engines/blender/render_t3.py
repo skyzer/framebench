@@ -65,9 +65,13 @@ def main() -> None:
         bg.inputs[0].default_value = (0.78, 0.81, 0.86, 1.0)
         bg.inputs[1].default_value = 0.55
 
-    # Import canonical portable glTF 2.0 scene
+    # Import canonical portable glTF 2.0 scene & enable smooth shading on curved hero primitives
     glb_path = Path(spec["scene_glb"])
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH" and any(k in obj.name.lower() for k in ("torus", "sphere", "cylinder")):
+            for poly in obj.data.polygons:
+                poly.use_smooth = True
 
     # Add pinned key + cool rim area lights aimed at studio plinth center
     from mathutils import Vector  # type: ignore
@@ -105,7 +109,7 @@ def main() -> None:
     for f in range(args.frames):
         ang = (2.0 * math.pi * f) / max(args.frames, 1)
         cam.location = (radius * math.cos(ang), radius * math.sin(ang), cam_z)
-        direction = (-cam.location[0], -cam.location[1], 0.6 - cam.location[2])
+        direction = (-cam.location[0], -cam.location[1], 0.9 - cam.location[2])
         from mathutils import Vector  # type: ignore
 
         cam.rotation_euler = Vector(direction).to_track_quat("-Z", "Y").to_euler()

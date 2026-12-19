@@ -110,6 +110,10 @@ def build_pbr_studio_glb(out_glb: Path) -> Path:
     )
     scene.add_geometry(floor, node_name="studio_floor")
 
+    # Convert Z-up authoring coordinates into glTF 2.0 canonical Y-up (+Z -> +Y)
+    z_to_yup = trimesh.transformations.rotation_matrix(-np.pi / 2.0, [1.0, 0.0, 0.0])
+    scene.apply_transform(z_to_yup)
+
     out_glb.parent.mkdir(parents=True, exist_ok=True)
     scene.export(str(out_glb))
     return out_glb
@@ -128,12 +132,12 @@ def main() -> int:
         "short_frames": 10,
         "max_bounces": 6,
         "scene_glb": "specs/t3-b-pbr-orbit-anim/scene.glb",
-        "area_light_energy": 650.0,
-        "area_light_size": 3.0,
-        "area_light_loc": [4.2, -4.0, 5.2],
-        "camera_lens_mm": 50.0,
-        "orbit_radius": 5.4,
-        "camera_z": 2.35,
+        "area_light_energy": 700.0,
+        "area_light_size": 3.2,
+        "area_light_loc": [4.6, -4.4, 5.4],
+        "camera_lens_mm": 45.0,
+        "orbit_radius": 6.4,
+        "camera_z": 2.65,
     }
     (SPEC_DIR / "spec.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     print(f"Built {glb} ({glb.stat().st_size} bytes) + spec.json")
