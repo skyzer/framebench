@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+name: remotion
+version: "4.0.290"
+latest_upstream_version: "4.0.290"
+spdx: LicenseRef-Remotion-Source-Available
+adapter_author: maintainer
+upstream_ref: "https://github.com/remotion-dev/remotion"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+variants:
+  - id: chromium-8w-canonical-x264
+    flags: ["--concurrency=8", "--gl=angle"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+cache_paths:
+  - .remotion/

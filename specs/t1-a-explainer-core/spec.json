@@ -1,0 +1,188 @@
+{
+  "spec_id": "t1-a-explainer-core",
+  "spec_subtrack": "1080p-landscape",
+  "spec_version": "0.1.0",
+  "calibration_status": "provisional_single_family_dev_only",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "long_frames": 600,
+  "short_frames": 150,
+  "max_static_run": 3,
+  "require_audio": true,
+  "color_profile": {
+    "pix_fmt": "yuv420p",
+    "color_range": "tv",
+    "color_space": "bt709",
+    "color_primaries": "bt709",
+    "color_transfer": "bt709"
+  },
+  "reference_generator": {
+    "name": "framebench-pillow-ssaa-ffv1",
+    "version": "0.1.0",
+    "supersample": 2,
+    "codec": "ffv1"
+  },
+  "fonts": {
+    "sans": {
+      "path": "specs/t1-a-explainer-core/fonts/IBMPlexSans.ttf",
+      "spdx": "OFL-1.1",
+      "sha256": "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
+    },
+    "mono": {
+      "path": "specs/t1-a-explainer-core/fonts/JetBrainsMono-Regular.ttf",
+      "spdx": "OFL-1.1",
+      "sha256": "e6fd0d7e91550b3ed2b735d4312474362c4716edc4fc0577a0f61ed782d5aed1"
+    }
+  },
+  "scene": {
+    "background_hex": "#F8FAFC",
+    "grid_hex": "#E2E8F0",
+    "ink_hex": "#0F172A",
+    "secondary_bar_hex": "#0D9488",
+    "accent_hex": "#2563EB",
+    "frosted_pill_blur_sigma_px": 12,
+    "easing_cubic_bezier": [
+      0.22,
+      1.0,
+      0.36,
+      1.0
+    ],
+    "pill_stat": "782 FPS",
+    "pill_label": "CANONICAL X264",
+    "bars": [
+      {
+        "label": "TEST 01",
+        "values": [
+          540,
+          400,
+          450
+        ]
+      },
+      {
+        "label": "TEST 02",
+        "values": [
+          420,
+          295,
+          275
+        ]
+      },
+      {
+        "label": "TEST 03",
+        "values": [
+          650,
+          525,
+          460
+        ]
+      },
+      {
+        "label": "TEST 04",
+        "values": [
+          470,
+          370,
+          350
+        ]
+      },
+      {
+        "label": "TEST 05",
+        "values": [
+          780,
+          525,
+          715
+        ]
+      }
+    ],
+    "word_timeline": [
+      {
+        "word": "Every",
+        "start_s": 0.2,
+        "end_s": 1.2
+      },
+      {
+        "word": "frame",
+        "start_s": 1.2,
+        "end_s": 2.4
+      },
+      {
+        "word": "is",
+        "start_s": 2.4,
+        "end_s": 3.4
+      },
+      {
+        "word": "verified",
+        "start_s": 3.4,
+        "end_s": 5.2
+      },
+      {
+        "word": "against",
+        "start_s": 5.2,
+        "end_s": 7.0
+      },
+      {
+        "word": "a",
+        "start_s": 7.0,
+        "end_s": 7.8
+      },
+      {
+        "word": "lossless",
+        "start_s": 7.8,
+        "end_s": 10.4
+      },
+      {
+        "word": "reference.",
+        "start_s": 10.4,
+        "end_s": 13.5
+      },
+      {
+        "word": "Same",
+        "start_s": 13.8,
+        "end_s": 15.0
+      },
+      {
+        "word": "scene.",
+        "start_s": 15.0,
+        "end_s": 16.6
+      },
+      {
+        "word": "Zero",
+        "start_s": 16.6,
+        "end_s": 18.0
+      },
+      {
+        "word": "shortcuts.",
+        "start_s": 18.0,
+        "end_s": 19.8
+      }
+    ]
+  },
+  "text_roi_boxes": [
+    [
+      126,
+      98,
+      668,
+      148
+    ],
+    [
+      520,
+      956,
+      1400,
+      1020
+    ]
+  ],
+  "accent_roi_boxes": [
+    [
+      220,
+      340,
+      1680,
+      790
+    ]
+  ],
+  "thresholds": {
+    "luma_ssim_non_text_median": 0.97279,
+    "luma_ssim_non_text_min": 0.95941,
+    "luma_ssim_text_roi_median": 0.64457,
+    "luma_ssim_text_roi_min": 0.75335,
+    "chroma_ssim_non_text_median": 0.92996,
+    "accent_delta_e2000_median": 13.3968
+  }
+}

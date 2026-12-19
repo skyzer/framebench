@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: blender
+version: "5.2.2"
+latest_upstream_version: "5.3.0"
+spdx: GPL-3.0-or-later
+adapter_author: maintainer
+upstream_ref: "https://www.blender.org/download/"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t2-a1-cad-corpus-32-cold
+  - t3-a-pbr-studio-still
+  - t3-b-pbr-orbit-anim
+  - t3-c-volumetric-stress
+variants:
+  - id: cycles-optix-pt-undenoised
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+  - id: cycles-metal-pt-undenoised
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+  - id: eevee-next-rasterizer
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+cache_paths: []

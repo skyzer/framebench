@@ -1,0 +1,20 @@
+{
+  "effective_date_utc": "2026-12-19T00:00:00Z",
+  "currency": "USD",
+  "tiers": {
+    "tier-cloud-cpu-8vcpu": {
+      "provider": "hetzner",
+      "sku": "cpx41-or-ccx33-8vcpu",
+      "region": "eu-central",
+      "hourly_usd": 0.085,
+      "notes": "Dedicated 8 vCPU / 16 GB RAM on-demand Linux x86_64 baseline."
+    },
+    "tier-cloud-gpu-l40s": {
+      "provider": "aws-or-lambda",
+      "sku": "1x-l40s-48gb",
+      "region": "us-east-1",
+      "hourly_usd": 1.15,
+      "notes": "Rentable single NVIDIA L40S cloud GPU SKU."
+    }
+  }
+}

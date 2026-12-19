@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+name: fframes
+version: "1.5.0"
+latest_upstream_version: "1.5.0"
+spdx: MIT
+adapter_author: maintainer
+upstream_ref: "https://github.com/dmtrKovalenko/fframes/releases/tag/v1.5.0"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+  - t3-b-pbr-orbit-anim
+variants:
+  - id: skia-cpu-canonical-x264
+    flags: ["--renderer", "skia-cpu"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+  - id: tiny-skia-canonical-x264
+    flags: ["--renderer", "cpu"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+  - id: skia-gpu-canonical-x264
+    flags: ["--renderer", "gpu"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+cache_paths:
+  - target/

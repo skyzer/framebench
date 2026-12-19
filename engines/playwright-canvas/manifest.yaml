@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+name: playwright-canvas
+version: "1.65.2"
+latest_upstream_version: "1.65.2"
+spdx: Apache-2.0
+adapter_author: maintainer
+upstream_ref: "https://github.com/microsoft/playwright"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+variants:
+  - id: chromium-cdp-canonical-x264
+    flags: ["--headless", "--disable-lcd-text"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+cache_paths: []

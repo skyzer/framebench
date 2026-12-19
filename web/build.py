@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Compile committed FrameBench results/**/*.json receipts into web/data.json."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import jsonschema
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RESULTS_ROOT = REPO_ROOT / "results"
+SCHEMA_PATH = REPO_ROOT / "harness" / "schema" / "result.v1.json"
+OUT_JSON = REPO_ROOT / "web" / "data.json"
+
+
+def build_web_data() -> dict:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    entries = []
+    for path in sorted(RESULTS_ROOT.rglob("*.json")):
+        if path.name.startswith("."):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        validator.validate(data)
+        entries.append(
+            {
+                "path": str(path.relative_to(REPO_ROOT)),
+                "round_id": data["round_id"],
+                "publication_state": data["publication_state"],
+                "spec_id": data["spec_id"],
+                "spec_subtrack": data["spec_subtrack"],
+                "spec_version": data["spec_version"],
+                "engine": data["engine"],
+                "run": data["run"],
+                "timings": data["timings"],
+                "resources": data["resources"],
+                "parity": data["parity"],
+                "track_ext": data["track_ext"],
+                "outcome": data["outcome"],
+            }
+        )
+    payload = {
+        "schema_version": "1.0",
+        "total_results": len(entries),
+        "results": entries,
+    }
+    OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return payload
+
+
+if __name__ == "__main__":
+    res = build_web_data()
+    print(f"Compiled {res['total_results']} result receipt(s) -> {OUT_JSON}")

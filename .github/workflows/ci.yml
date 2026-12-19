@@ -1,4 +1,4 @@
-name: CI Hygiene & Schema Check
+name: CI Hygiene, Schema & Calibrated Parity Tests
 
 on:
   pull_request:
@@ -13,24 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Validate JSON schema syntax
+      - uses: astral-sh/setup-uv@v5
+      - name: Install FFmpeg & libspatialindex for parity tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libspatialindex-dev
+      - name: Sync Python test environment
+        run: uv sync --extra dev
+      - name: Validate JSON schema & PII scrubber
         run: |
-          python3 -c 'import json; json.load(open("harness/schema/result.v1.json")); print("SCHEMA_JSON_OK")'
-      - name: Run PII & leak scrubber
-        run: python3 harness/scrubber.py .
-      - name: Verify web assets exist and match ASSETS.md hashes
+          uv run python -c 'import json; json.load(open("harness/schema/result.v1.json")); print("SCHEMA_JSON_OK")'
+          uv run python harness/scrubber.py .
+      - name: Verify all committed ASSETS.md SHA-256 hashes
         run: |
-          python3 - <<'PY'
+          uv run python - <<'PY'
           import hashlib, re
           from pathlib import Path
           assets_md = Path("ASSETS.md").read_text(encoding="utf-8")
-          rows = re.findall(r"`(web/assets/[^`]+)`.*?`([0-9a-f]{64})`", assets_md)
-          assert len(rows) == 4, f"Expected 4 hashed web assets, found {len(rows)}"
+          rows = re.findall(r"`((?:web/assets|specs)/[^`]+)`.*?`([0-9a-f]{64})`", assets_md)
+          assert len(rows) >= 6, f"Expected >=6 hashed assets, found {len(rows)}"
           for rel, expected in rows:
               actual = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
               assert actual == expected, f"Hash mismatch for {rel}: {actual} != {expected}"
           print("ASSETS_SHA256_OK:", len(rows))
           PY
+      - name: Run unit & calibrated cheat-corpus pytest suite
+        run: uv run pytest -v
+      - name: Compile web/data.json
+        run: uv run python web/build.py

@@ -1,0 +1,36 @@
+[project]
+name = "framebench"
+version = "0.1.0"
+description = "Open, vendor-neutral benchmark harness for deterministic video, motion, CAD, and 3D rendering engines."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "jsonschema>=4.23.0",
+    "numpy>=2.0.0",
+    "pillow>=11.0.0",
+    "pyyaml>=6.0.2",
+    "rtree>=1.3.0",
+    "scikit-image>=0.24.0",
+    "scipy>=1.14.0",
+    "trimesh>=4.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+framebench = "harness.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["harness/tests"]
+pythonpath = ["."]

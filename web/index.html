@@ -665,9 +665,9 @@ function render() {
           <button class="mode-btn ${st.diff?'active':''}" onclick="event.stopPropagation();toggleDiff()">${st.diff ? 'Show Output' : 'Overlay SSIM Diff'}</button>
         </div>
         <div class="visual-stage ${st.diff?'diff':''} ${isOk?'ok':''}">
-          <img src="${spec.img}" alt="Benchmark Reference Frame">
+          <img src="${r.stripImg || spec.img}" alt="Benchmark Reference Frame">
           <div class="diff-overlay"></div>
-          <span class="visual-badge">${st.diff ? (isFail ? 'DELTA HOTSPOT · TEXT ROI' : 'MAX DELTA < 0.014 · PASS') : `${r.name} · FRAME 360 / 600`}</span>
+          <span class="visual-badge">${st.diff ? (isFail ? 'DELTA HOTSPOT · TEXT ROI' : 'MAX DELTA < 0.014 · PASS') : (r.measured ? `${r.name} · HARNESS 4×3 AUDIT STRIP` : `${r.name} · CANONICAL REFERENCE`)}</span>
         </div>
       </div>
     </div></td>`;
@@ -675,6 +675,58 @@ function render() {
   });
 }
 window.toggleDiff = () => { st.diff = !st.diff; render(); };
+
+async function hydrateFromDataJson() {
+  try {
+    const resp = await fetch('./data.json', { cache: 'no-store' });
+    if (!resp.ok) return;
+    const payload = await resp.json();
+    if (!payload || !Array.isArray(payload.results) || payload.results.length === 0) return;
+
+    const specToTrack = { 't1-a-explainer-core': 't1', 't2-a1-cad-corpus-32-cold': 't2', 't3-b-pbr-orbit-anim': 't3', 't4-a-encode-pareto': 't4' };
+    const tierMap = { 'tier-cloud-cpu-8vcpu': 'cloud-cpu', 'tier-workstation-apple-silicon': 'apple', 'tier-workstation-nvidia': 'nvidia' };
+    payload.results.forEach(item => {
+      const tk = specToTrack[item.spec_id];
+      if (!tk || !SPECS[tk]) return;
+      const warm = item.timings.warm_iter_s || item.timings.cold_total_s;
+      const cold = item.timings.cold_total_s || warm;
+      const rend = item.timings.render_only_s || warm;
+      const slope = item.timings.steady_slope;
+      const metricMap = Object.fromEntries((item.parity.metrics || []).map(m => [m.name, m.value]));
+      const isFloor = item.engine.variant.includes('floor');
+      const liveRow = {
+        id: `live-${item.engine.name}-${item.engine.variant}`,
+        name: `${item.engine.name} (Measured)`,
+        ver: item.engine.version,
+        variant: `${item.engine.variant} · ${item.publication_state}`,
+        author: item.engine.adapter_author,
+        spdx: item.engine.spdx,
+        warm: warm ? [warm.median, warm.p25, warm.p75] : [0, 0, 0],
+        cold: cold ? [cold.median, cold.p25, cold.p75] : [0, 0, 0],
+        render: rend ? [rend.median, rend.p25, rend.p75] : [0, 0, 0],
+        fps: slope ? slope.steady_fps : 0,
+        cost: item.resources.cloud_usd_per_1k_min,
+        rss: `${Math.round(item.resources.peak_rss_mb)} MB`,
+        build: item.timings.build_s || 0,
+        enc: item.timings.canonical_encode_s ? item.timings.canonical_encode_s.median : 0,
+        ssim: metricMap.luma_ssim_non_text_median ?? 0.99,
+        chroma: metricMap.chroma_ssim_non_text_median ?? 0.99,
+        de: metricMap.accent_delta_e2000_median ?? 0.0,
+        det: item.parity.determinism ? item.parity.determinism.value : 1.0,
+        status: isFloor ? 'floor' : item.outcome.status,
+        failNote: item.outcome.failure_reason || 'parity_fail',
+        sha: item.engine.image_digest || `out:${item.parity.output_sha256.slice(0, 12)}`,
+        cmd: `framebench verify --spec specs/${item.spec_id}/spec.json`,
+        stripImg: item.parity.strip_url ? item.parity.strip_url.replace('https://framebench.pages.dev/', './') : null,
+        measured: true,
+        liveTier: tierMap[item.run.tier_id] || 'cloud-cpu',
+      };
+      SPECS[tk].rows = SPECS[tk].rows.filter(r => r.id !== liveRow.id && !(isFloor && r.status === 'floor'));
+      SPECS[tk].rows.push(liveRow);
+    });
+    render();
+  } catch (_) {}
+}
 
 document.querySelectorAll('#trackGallery .track-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('#trackGallery .track-item').forEach(x => x.classList.remove('active'));
@@ -690,6 +742,7 @@ document.querySelectorAll('#metricGroup .pill').forEach(b => b.onclick = () => {
 });
 document.getElementById('hideFail').onchange = e => { st.hideFail = e.target.checked; render(); };
 render();
+hydrateFromDataJson();
 </script>
 </body>
 </html>

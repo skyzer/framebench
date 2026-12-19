@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: sculta
+version: "0.4.7"
+latest_upstream_version: "0.4.7"
+spdx: GPL-3.0-only
+adapter_author: maintainer
+upstream_ref: "https://github.com/wrong-nebula/sculta/releases/tag/v0.4.7"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t2-a1-cad-corpus-32-cold
+  - t2-b-hero-assembly
+variants:
+  - id: x86_64-musl-cold-cli
+    flags: ["eval"]
+    daemon_used: false
+    codec_license_flags: []
+  - id: arm64-macos-cold-cli
+    flags: ["eval"]
+    daemon_used: false
+    codec_license_flags: []
+cache_paths: []
