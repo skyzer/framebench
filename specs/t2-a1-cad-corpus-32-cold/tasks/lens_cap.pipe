@@ -1,0 +1,1 @@
+cap = sphere(1.0) | intersect(box(3, 3, 1, z0=0)) | cut(sphere(0.9))

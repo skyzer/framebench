@@ -1,0 +1,5 @@
+plate = box(2.0, 1.0, 0.4, at=(0, 0, -0.8))
+wall = box(0.4, 1.0, 2.0, at=(-0.8, 0, 0))
+h1 = cyl(0.25, 0.6, segs=48, at=(0.4, 0, -0.8))
+h2 = cyl(0.25, 0.6, segs=48, axis=x, at=(-0.8, 0, 0.4))
+bracket = plate | add(wall) | cut(h1) | cut(h2)

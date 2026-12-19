@@ -1,0 +1,3 @@
+block = box(4.0, 1.2, 1.6, z0=0)
+  | bevel(top_rim, 0.1, segs=2)
+  | cut(cyl(1.1, 1.4, segs=64, axis=y), at=(0,0,0))

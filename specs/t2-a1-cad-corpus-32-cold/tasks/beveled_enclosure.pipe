@@ -1,0 +1,3 @@
+enclosure = box(2.4, 1.6, 1.0, z0=0)
+  | bevel(vertical, 0.15, segs=3)
+  | shell(0.15, open_top=true)

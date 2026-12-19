@@ -1,0 +1,4 @@
+block = box(3.0, 2.0, 1.2)
+slot = box(3.2, 1.0, 0.6, z0=0.1)
+hole = cyl(0.25, 2.2, segs=64, axis=y, at=(0, 0, -0.2))
+guide = block | cut(slot) | cut(hole)

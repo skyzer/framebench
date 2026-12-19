@@ -1,0 +1,1 @@
+steinmetz = cyl(0.5, 2, axis=x, segs=48) | intersect(cyl(0.5, 2, axis=y, segs=48))

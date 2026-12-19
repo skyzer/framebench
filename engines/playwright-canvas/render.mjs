@@ -72,15 +72,13 @@ window.renderFrame = function(frameIdx) {
   ctx.fillStyle = s.background_hex;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = s.grid_hex;
-  ctx.lineWidth = 1;
-  for (let gx = 120; gx < W; gx += 120) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-  for (let gy = 120; gy < H; gy += 120) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+  ctx.fillStyle = s.grid_hex;
+  for (let gx = 120; gx < W; gx += 120) ctx.fillRect(gx, 0, 1, H);
+  for (let gy = 120; gy < H; gy += 120) ctx.fillRect(0, gy, W, 1);
 
   const cL = 220, cR = 1700, cB = 800, cT = 270, cH = cB - cT;
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cL, cB); ctx.lineTo(cR, cB); ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(cL, cB, cR - cL, 2);
 
   const bars = s.bars;
   const groupW = (cR - cL) / bars.length;
@@ -132,15 +130,15 @@ window.renderFrame = function(frameIdx) {
   roundRect(ctx, px0, py0, pw, ph, 36);
   ctx.stroke();
 
-  ctx.textBaseline = 'top';
-  ctx.font = '600 34px FBInter';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.font = '400 34px FBInter';
   ctx.fillStyle = s.accent_hex;
-  ctx.fillText(s.pill_stat, px0 + 28, py0 + 18);
-  const sw = ctx.measureText(s.pill_stat).width;
+  ctx.fillText(s.pill_stat, 132, 135);
   ctx.fillStyle = s.ink_hex;
-  ctx.fillText('  ' + s.pill_label, px0 + 28 + sw, py0 + 18);
+  ctx.fillText(s.pill_label, 296, 135);
 
-  // Word-synced captions
+  // Word-synced captions (alphabetic baseline y=1002)
   const words = s.word_timeline;
   let active = 0;
   for (let i = 0; i < words.length; i++) {
@@ -149,15 +147,15 @@ window.renderFrame = function(frameIdx) {
   }
   const winStart = Math.floor(active / 6) * 6;
   const win = words.slice(winStart, winStart + 6);
-  ctx.font = '500 42px FBInter';
+  ctx.font = '400 42px FBInter';
   const full = win.map(x => x.word).join(' ');
-  let cx = (W - ctx.measureText(full).width) * 0.5;
-  const cy = 964;
+  const startX = (W - ctx.measureText(full).width) * 0.5;
+  const cy = 1002;
   win.forEach((item, idx) => {
-    const str = item.word + (idx < win.length - 1 ? ' ' : '');
+    const prefix = idx > 0 ? win.slice(0, idx).map(x => x.word).join(' ') + ' ' : '';
+    const wx = startX + ctx.measureText(prefix).width;
     ctx.fillStyle = (winStart + idx === active) ? s.accent_hex : s.ink_hex;
-    ctx.fillText(str, cx, cy);
-    cx += ctx.measureText(str).width;
+    ctx.fillText(item.word, wx, cy);
   });
 };
 </script></body></html>`;
@@ -165,11 +163,16 @@ window.renderFrame = function(frameIdx) {
 const { chromium } = await import("playwright");
 const browser = await chromium.launch({
   headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
   args: ["--disable-lcd-text", "--font-render-hinting=none", "--no-sandbox"],
 });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 await page.setContent(html, { waitUntil: "load" });
-await page.evaluate(() => document.fonts.ready);
+await page.evaluate(async () => {
+  await document.fonts.load("400 34px FBInter");
+  await document.fonts.load("400 42px FBInter");
+  await document.fonts.ready;
+});
 
 const ffArgs = ["-y", "-v", "error", "-f", "image2pipe", "-vcodec", "png", "-r", String(fps), "-i", "-"];
 if (mode === "x264" && audioPath) ffArgs.push("-i", audioPath);

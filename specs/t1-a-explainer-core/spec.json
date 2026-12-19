@@ -1,8 +1,8 @@
 {
   "spec_id": "t1-a-explainer-core",
   "spec_subtrack": "1080p-landscape",
-  "spec_version": "0.1.0",
-  "calibration_status": "provisional_single_family_dev_only",
+  "spec_version": "1.0.0",
+  "calibration_status": "frozen_cross_engine",
   "width": 1920,
   "height": 1080,
   "fps": 30,
@@ -178,11 +178,16 @@
     ]
   ],
   "thresholds": {
-    "luma_ssim_non_text_median": 0.97279,
-    "luma_ssim_non_text_min": 0.95941,
-    "luma_ssim_text_roi_median": 0.64457,
-    "luma_ssim_text_roi_min": 0.75335,
-    "chroma_ssim_non_text_median": 0.92996,
-    "accent_delta_e2000_median": 13.3968
-  }
+    "luma_ssim_non_text_median": 0.97167,
+    "luma_ssim_non_text_min": 0.92836,
+    "luma_ssim_text_roi_median": 0.73138,
+    "luma_ssim_text_roi_min": 0.78712,
+    "chroma_ssim_non_text_median": 0.94393,
+    "accent_delta_e2000_median": 12.4656
+  },
+  "calibration_engines": [
+    "fframes-1.5.0-skia-cpu",
+    "playwright-canvas-chromium"
+  ],
+  "calibration_frames": 90
 }

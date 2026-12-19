@@ -1,0 +1,2 @@
+outer = cone(1.0, 0.3, 1.5, segs=48) | add(cyl(0.3, 1.0, segs=48, at=(0,0,-1.2)))
+funnel = outer | cut(cone(0.9, 0.2, 1.52, segs=48)) | cut(cyl(0.2, 1.1, segs=48, at=(0,0,-1.2)))

@@ -1,0 +1,22 @@
+{
+  "spec_id": "t3-b-pbr-orbit-anim",
+  "spec_subtrack": "pt-undenoised",
+  "spec_version": "1.0.0",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "long_frames": 30,
+  "short_frames": 10,
+  "max_bounces": 6,
+  "scene_glb": "specs/t3-b-pbr-orbit-anim/scene.glb",
+  "area_light_energy": 650.0,
+  "area_light_size": 3.0,
+  "area_light_loc": [
+    4.2,
+    -4.0,
+    5.2
+  ],
+  "camera_lens_mm": 50.0,
+  "orbit_radius": 5.4,
+  "camera_z": 2.35
+}

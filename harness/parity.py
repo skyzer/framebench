@@ -6,9 +6,11 @@ import hmac
 import json
 import math
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+import os
 
 import numpy as np
 from PIL import Image
@@ -114,8 +116,8 @@ def measure_integrated_lufs(path: Path) -> tuple[float | None, float | None]:
         return None, None
 
 
-def decode_frames_rgb(path: Path, width: int, height: int) -> np.ndarray:
-    """Decode every frame into uint8 (N, H, W, 3) RGB array deterministically."""
+def iter_frames_rgb(path: Path, width: int, height: int) -> Iterator[np.ndarray]:
+    """Stream decoded frames one by one as (H, W, 3) uint8 arrays with O(1) RAM."""
     cmd = [
         "ffmpeg",
         "-v",
@@ -128,12 +130,30 @@ def decode_frames_rgb(path: Path, width: int, height: int) -> np.ndarray:
         "rgb24",
         "-",
     ]
-    proc = subprocess.run(cmd, capture_output=True, check=True)
     frame_bytes = width * height * 3
-    if len(proc.stdout) % frame_bytes != 0:
-        raise ValueError(f"Decoded byte count mismatch for {path}")
-    n = len(proc.stdout) // frame_bytes
-    return np.frombuffer(proc.stdout, dtype=np.uint8).reshape((n, height, width, 3))
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout is not None
+    try:
+        while True:
+            buf = proc.stdout.read(frame_bytes)
+            if not buf:
+                break
+            if len(buf) != frame_bytes:
+                raise ValueError(f"Decoded byte count mismatch for {path}")
+            yield np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 3))
+    finally:
+        proc.stdout.close()
+        _, err = proc.communicate()
+        if proc.returncode not in (0, -13, -15):
+            raise RuntimeError(f"FFmpeg decode failed for {path}: {err.decode('utf-8', errors='replace')}")
+
+
+def decode_frames_rgb(path: Path, width: int, height: int) -> np.ndarray:
+    """Decode every frame into uint8 (N, H, W, 3) RGB array deterministically."""
+    frames = list(iter_frames_rgb(path, width, height))
+    if not frames:
+        return np.empty((0, height, width, 3), dtype=np.uint8)
+    return np.stack(frames, axis=0)
 
 
 def rgb_to_ycbcr_bt709(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -190,14 +210,20 @@ def max_consecutive_identical_frames(frames: np.ndarray, mad_tol: float = 0.05) 
 def generate_audit_strip(video_path: Path, out_png: Path, cols: int = 4, rows: int = 3, tile_w: int = 320) -> str:
     """Harness-owned 4x3 visual audit contact sheet directly from the submitted output."""
     meta = probe_media(video_path)
-    frames = decode_frames_rgb(video_path, meta["width"], meta["height"])
-    total = len(frames)
+    total = int(meta["nb_frames"])
     count = cols * rows
     indices = [min(total - 1, round(i * (total - 1) / max(count - 1, 1))) for i in range(count)]
+    wanted = set(indices)
+    sampled: dict[int, np.ndarray] = {}
+    for f_idx, frame in enumerate(iter_frames_rgb(video_path, meta["width"], meta["height"])):
+        if f_idx in wanted:
+            sampled[f_idx] = frame.copy()
     tile_h = round(tile_w * meta["height"] / meta["width"])
     canvas = Image.new("RGB", (cols * tile_w, rows * tile_h), (12, 14, 18))
     for k, idx in enumerate(indices):
-        im = Image.fromarray(frames[idx]).resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        if idx not in sampled:
+            continue
+        im = Image.fromarray(sampled[idx]).resize((tile_w, tile_h), Image.Resampling.LANCZOS)
         r, c = divmod(k, cols)
         canvas.paste(im, (c * tile_w, r * tile_h))
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -250,40 +276,29 @@ def compute_track1_metrics(
             if tp is not None and tp > -0.5:
                 container_errors.append(f"true_peak {tp} dBTP > -0.5")
 
-    cand_frames = decode_frames_rgb(candidate_path, cand_meta["width"], cand_meta["height"])
-    ref_frames = decode_frames_rgb(reference_path, ref_meta["width"], ref_meta["height"])
-
-    dup_run = max_consecutive_identical_frames(cand_frames)
-    max_static = int(spec.get("max_static_run", 3))
-
-    n_common = min(len(cand_frames), len(ref_frames))
     if cand_meta["width"] != ref_meta["width"] or cand_meta["height"] != ref_meta["height"]:
         return {
             "passed": False,
             "container_errors": container_errors,
             "frame_coverage": f"0_of_{ref_meta['nb_frames']}",
-            "max_dup_run": dup_run,
+            "max_dup_run": 0,
             "raw_metrics": {},
             "metrics": [],
             "output_sha256": out_sha,
         }
 
+    max_static = int(spec.get("max_static_run", 3))
+    n_common = min(int(cand_meta["nb_frames"]), int(ref_meta["nb_frames"]))
     indices = select_frame_indices(n_common, out_sha, harness_nonce)
+    wanted = set(indices)
     text_boxes = [_scale_box(b, 0.5) for b in spec.get("text_roi_boxes", [])]
     accent_boxes = [_scale_box(b, 0.5) for b in spec.get("accent_roi_boxes", [])]
 
-    non_text_luma_scores: list[float] = []
-    text_luma_scores: list[float] = []
-    chroma_scores: list[float] = []
-    delta_e_scores: list[float] = []
-
-    for idx in indices:
-        c_small = downsample_2x(cand_frames[idx])
-        r_small = downsample_2x(ref_frames[idx])
+    def _score_pair(pair: tuple[np.ndarray, np.ndarray]) -> tuple[float, float | None, float, float | None]:
+        c_small, r_small = pair
         cy, ccb, ccr = rgb_to_ycbcr_bt709(c_small)
         ry, rcb, rcr = rgb_to_ycbcr_bt709(r_small)
 
-        # Full luma SSIM map for masked non-text and text ROI scoring
         _, ssim_map = ssim(ry, cy, data_range=255.0, full=True)
         h2, w2 = ry.shape
         text_mask = np.zeros((h2, w2), dtype=bool)
@@ -291,7 +306,9 @@ def compute_track1_metrics(
             text_mask[max(0, y0) : min(h2, y1), max(0, x0) : min(w2, x1)] = True
 
         non_text_mask = ~text_mask
-        non_text_luma_scores.append(float(ssim_map[non_text_mask].mean()) if non_text_mask.any() else float(ssim_map.mean()))
+        nt_val = float(ssim_map[non_text_mask].mean()) if non_text_mask.any() else float(ssim_map.mean())
+
+        t_val: float | None = None
         if text_boxes:
             box_scores = []
             for x0, y0, x1, y1 in text_boxes:
@@ -299,18 +316,18 @@ def compute_track1_metrics(
                 if patch.size > 0:
                     box_scores.append(float(patch.mean()))
             if box_scores:
-                # Track both average across text regions and worst text box so clipping one region is caught
-                text_luma_scores.append(float(min(box_scores)))
+                t_val = float(min(box_scores))
 
         _, cb_map = ssim(rcb, ccb, data_range=255.0, full=True)
         _, cr_map = ssim(rcr, ccr, data_range=255.0, full=True)
         chroma_mag = np.hypot(rcb - 128.0, rcr - 128.0)
         chroma_mask = chroma_mag > 6.0
         if chroma_mask.any():
-            chroma_scores.append(float(0.5 * (cb_map[chroma_mask].mean() + cr_map[chroma_mask].mean())))
+            ch_val = float(0.5 * (cb_map[chroma_mask].mean() + cr_map[chroma_mask].mean()))
         else:
-            chroma_scores.append(float(0.5 * (cb_map.mean() + cr_map.mean())))
+            ch_val = float(0.5 * (cb_map.mean() + cr_map.mean()))
 
+        de_val: float | None = None
         if accent_boxes:
             de_vals = []
             for x0, y0, x1, y1 in accent_boxes:
@@ -320,13 +337,55 @@ def compute_track1_metrics(
                     continue
                 r_lab = rgb2lab(r_patch / 255.0)
                 c_lab = rgb2lab(c_patch / 255.0)
-                # Restrict DeltaE2000 to chromatic foreground pixels (C*_ab > 20) so blank background never dilutes color error
                 r_chroma = np.hypot(r_lab[..., 1], r_lab[..., 2])
                 fg = r_chroma > 20.0
                 de_map = deltaE_ciede2000(r_lab, c_lab)
                 de_vals.append(float(np.mean(de_map[fg])) if fg.any() else float(np.mean(de_map)))
             if de_vals:
-                delta_e_scores.append(float(np.mean(de_vals)))
+                de_val = float(np.mean(de_vals))
+        return nt_val, t_val, ch_val, de_val
+
+    non_text_luma_scores: list[float] = []
+    text_luma_scores: list[float] = []
+    chroma_scores: list[float] = []
+    delta_e_scores: list[float] = []
+
+    dup_run = 1 if n_common > 0 else 0
+    cur_dup = 1
+    prev_cand: np.ndarray | None = None
+    batch: list[tuple[np.ndarray, np.ndarray]] = []
+    workers = min(8, max(2, os.cpu_count() or 2))
+
+    def _flush_batch(pool: ThreadPoolExecutor) -> None:
+        if not batch:
+            return
+        for nt_val, t_val, ch_val, de_val in pool.map(_score_pair, batch):
+            non_text_luma_scores.append(nt_val)
+            if t_val is not None:
+                text_luma_scores.append(t_val)
+            chroma_scores.append(ch_val)
+            if de_val is not None:
+                delta_e_scores.append(de_val)
+        batch.clear()
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        cand_iter = iter_frames_rgb(candidate_path, cand_meta["width"], cand_meta["height"])
+        ref_iter = iter_frames_rgb(reference_path, ref_meta["width"], ref_meta["height"])
+        for idx, (c_fr, r_fr) in enumerate(zip(cand_iter, ref_iter)):
+            if prev_cand is not None:
+                mad = float(np.abs(c_fr.astype(np.int16) - prev_cand.astype(np.int16)).mean())
+                if mad <= 0.05:
+                    cur_dup += 1
+                    if cur_dup > dup_run:
+                        dup_run = cur_dup
+                else:
+                    cur_dup = 1
+            prev_cand = c_fr.copy()
+            if idx in wanted:
+                batch.append((downsample_2x(c_fr), downsample_2x(r_fr)))
+                if len(batch) >= workers * 2:
+                    _flush_batch(pool)
+        _flush_batch(pool)
 
     raw = {
         "luma_ssim_non_text_median": round(float(np.median(non_text_luma_scores)), 5),
@@ -367,14 +426,15 @@ def compute_video_determinism(run_a: Path, run_b: Path, threshold: float = 0.999
     mb = probe_media(run_b)
     if ma["width"] != mb["width"] or ma["height"] != mb["height"] or ma["nb_frames"] != mb["nb_frames"]:
         return {"metric": "ssim", "value": 0.0, "threshold": threshold, "passed": False}
-    fa = decode_frames_rgb(run_a, ma["width"], ma["height"])
-    fb = decode_frames_rgb(run_b, mb["width"], mb["height"])
-    scores = []
-    for i in range(len(fa)):
-        ya, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fa[i]))
-        yb, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fb[i]))
+    scores: list[float] = []
+    for fa, fb in zip(
+        iter_frames_rgb(run_a, ma["width"], ma["height"]),
+        iter_frames_rgb(run_b, mb["width"], mb["height"]),
+    ):
+        ya, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fa))
+        yb, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fb))
         scores.append(float(ssim(ya, yb, data_range=255.0)))
-    min_s = round(float(np.min(scores)), 5)
+    min_s = round(float(np.min(scores)) if scores else 0.0, 5)
     return {"metric": "ssim", "value": min_s, "threshold": threshold, "passed": min_s >= threshold}
 
 

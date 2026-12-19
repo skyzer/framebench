@@ -1,0 +1,3 @@
+cube = box(1, 1, 1) | bevel(all, 0.08, segs=1)
+pips = [sphere(0.09, at=(x, 0.2, 0.5)) for x in [-0.25, 0, 0.25]]
+die = cube | cut(pips)

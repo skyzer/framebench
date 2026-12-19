@@ -1,0 +1,1 @@
+washer = cyl(0.8, 0.12, segs=64) | cut(cyl(0.4, 0.3, segs=64))

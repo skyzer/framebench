@@ -1,0 +1,3 @@
+hub = cyl(1.0, 0.4, segs=64)
+tooth = box(0.3, 0.2, 0.4, at=(1.05,0,0))
+gear = hub | add(radial(tooth, 16)) | cut(cyl(0.25, 0.6, segs=32))

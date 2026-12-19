@@ -110,19 +110,19 @@ def render_frame_pil(
     img = Image.new("RGB", (W, H), bg_rgb)
     draw = ImageDraw.Draw(img)
 
-    # Subtle background grid (omitted in aa_off_no_blur cheat)
+    # Subtle background grid (pixel-aligned 1px rects; omitted in aa_off_no_blur cheat)
     if cheat_mode != "aa_off_no_blur":
         step = 120 * ss
         for gx in range(step, W, step):
-            draw.line([(gx, 0), (gx, H)], fill=grid_rgb, width=max(1, ss))
+            draw.rectangle([gx, 0, gx + ss - 1, H - 1], fill=grid_rgb)
         for gy in range(step, H, step):
-            draw.line([(0, gy), (W, gy)], fill=grid_rgb, width=max(1, ss))
+            draw.rectangle([0, gy, W - 1, gy + ss - 1], fill=grid_rgb)
 
     # Chart geometry
     chart_left, chart_right = 220 * ss, 1700 * ss
     chart_bottom, chart_top = 800 * ss, 270 * ss
     chart_h = chart_bottom - chart_top
-    draw.line([(chart_left, chart_bottom), (chart_right, chart_bottom)], fill=(148, 163, 184), width=2 * ss)
+    draw.rectangle([chart_left, chart_bottom, chart_right - 1, chart_bottom + 2 * ss - 1], fill=(148, 163, 184))
 
     # Animated bars + moving spline pulse
     bars = scene["bars"]
@@ -183,12 +183,11 @@ def render_frame_pil(
         font_cap = ImageFont.truetype(str(sans_path), size=42 * ss)
 
     stat_txt = scene["pill_stat"]
-    lbl_txt = f"  {scene['pill_label']}"
-    draw.text((px0 + 28 * ss, py0 + 18 * ss), stat_txt, fill=accent_rgb, font=font_pill)
-    stat_w = draw.textlength(stat_txt, font=font_pill)
-    draw.text((px0 + 28 * ss + stat_w, py0 + 18 * ss), lbl_txt, fill=ink_rgb, font=font_pill)
+    lbl_txt = scene["pill_label"]
+    draw.text((132 * ss, 135 * ss), stat_txt, fill=accent_rgb, font=font_pill, anchor="ls")
+    draw.text((296 * ss, 135 * ss), lbl_txt, fill=ink_rgb, font=font_pill, anchor="ls")
 
-    # Word-synced caption line at bottom center
+    # Word-synced caption line at bottom center (alphabetic baseline y=1002)
     words = scene["word_timeline"]
     active_idx = 0
     for i, item in enumerate(words):
@@ -203,14 +202,13 @@ def render_frame_pil(
     if cheat_mode == "clipped_caption":
         win_words = win_words[:2]
     full_line = " ".join(x["word"] for x in win_words)
-    line_w = draw.textlength(full_line, font=font_cap)
-    cx = (W - line_w) * 0.5
-    cy = 964 * ss
+    start_x = (W - draw.textlength(full_line, font=font_cap)) * 0.5
+    cy = 1002 * ss
     for idx_in_win, item in enumerate(win_words):
-        w_str = item["word"] + (" " if idx_in_win < len(win_words) - 1 else "")
+        prefix = (" ".join(w["word"] for w in win_words[:idx_in_win]) + " ") if idx_in_win > 0 else ""
+        wx = start_x + draw.textlength(prefix, font=font_cap)
         col = accent_rgb if (win_start + idx_in_win) == active_idx else ink_rgb
-        draw.text((cx, cy), w_str, fill=col, font=font_cap)
-        cx += draw.textlength(w_str, font=font_cap)
+        draw.text((wx, cy), item["word"], fill=col, font=font_cap, anchor="ls")
 
     if cheat_mode == "bt601_desat":
         arr = np.asarray(img, dtype=np.float32)

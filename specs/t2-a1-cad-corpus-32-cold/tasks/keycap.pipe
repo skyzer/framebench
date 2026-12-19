@@ -1,0 +1,1 @@
+cap = box(1, 1, 0.5, z0=0) | bevel(top_rim, 0.1, segs=4) | cut(sphere(1.2, at=(0,0,1.6)))

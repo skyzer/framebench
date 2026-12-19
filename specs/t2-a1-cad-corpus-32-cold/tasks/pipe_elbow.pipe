@@ -1,0 +1,4 @@
+a = cyl(0.5, 2.0, axis=x, segs=48, at=(-1,0,0))
+b = cyl(0.5, 2.0, axis=y, segs=48, at=(0,1,0))
+sph = sphere(0.5, segs=48, rings=24)
+elbow = a | add(b) | add(sph)
