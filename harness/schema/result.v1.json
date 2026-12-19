@@ -1,0 +1,330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://framebench.ai/schemas/result.v1.json",
+  "title": "FrameBench Result Artifact v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "round_id",
+    "publication_state",
+    "spec_id",
+    "spec_subtrack",
+    "spec_version",
+    "harness_version",
+    "harness_commit",
+    "engine",
+    "run",
+    "timings",
+    "resources",
+    "parity",
+    "track_ext",
+    "outcome"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "round_id": { "type": "string", "pattern": "^[0-9]{4}-R[0-9]+$" },
+    "publication_state": { "enum": ["draft", "published", "disputed"] },
+    "spec_id": { "type": "string", "minLength": 2 },
+    "spec_subtrack": { "type": "string", "minLength": 2 },
+    "spec_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "harness_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "harness_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "variant",
+        "version",
+        "latest_upstream_version",
+        "commit",
+        "upstream_ref",
+        "release_date_utc",
+        "spdx",
+        "codec_license_flags",
+        "adapter_author",
+        "flags",
+        "daemon_used",
+        "lockfile_sha256",
+        "image_digest"
+      ],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "variant": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "latest_upstream_version": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "upstream_ref": { "type": "string", "format": "uri" },
+        "release_date_utc": { "type": "string", "format": "date-time" },
+        "spdx": { "type": "string", "minLength": 2 },
+        "codec_license_flags": { "type": "array", "items": { "type": "string" } },
+        "adapter_author": { "enum": ["maintainer", "vendor", "community"] },
+        "flags": { "type": "array", "items": { "type": "string" } },
+        "daemon_used": { "type": "boolean" },
+        "lockfile_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "image_digest": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timestamp_utc",
+        "tier_id",
+        "provenance",
+        "telemetry_mode",
+        "encode_profile_id",
+        "mutation_seed_sha256",
+        "network_isolated",
+        "instance_count",
+        "env"
+      ],
+      "properties": {
+        "timestamp_utc": { "type": "string", "format": "date-time" },
+        "tier_id": { "type": "string", "minLength": 2 },
+        "provenance": { "enum": ["maintainer-run", "community-submitted"] },
+        "telemetry_mode": { "enum": ["cloud_canary", "bare_metal_sensors"] },
+        "encode_profile_id": { "type": ["string", "null"] },
+        "mutation_seed_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "network_isolated": { "type": "boolean" },
+        "instance_count": { "type": "integer", "minimum": 1 },
+        "env": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "os_name",
+            "os_version",
+            "arch",
+            "cpu_model",
+            "cpu_cores",
+            "ram_gb",
+            "gpu_model",
+            "gpu_driver",
+            "cloud_provider",
+            "cloud_sku",
+            "cloud_region",
+            "tenancy"
+          ],
+          "properties": {
+            "os_name": { "type": "string" },
+            "os_version": { "type": "string" },
+            "arch": { "enum": ["x86_64", "arm64"] },
+            "cpu_model": { "type": "string" },
+            "cpu_cores": { "type": "integer", "minimum": 1 },
+            "ram_gb": { "type": "number", "minimum": 1 },
+            "gpu_model": { "type": ["string", "null"] },
+            "gpu_driver": { "type": ["string", "null"] },
+            "cloud_provider": { "type": ["string", "null"] },
+            "cloud_sku": { "type": ["string", "null"] },
+            "cloud_region": { "type": ["string", "null"] },
+            "tenancy": { "enum": ["shared", "dedicated", "bare_metal", "local"] }
+          }
+        }
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "install_s",
+        "build_s",
+        "cold_render_s",
+        "canonical_encode_s",
+        "cold_total_s",
+        "warm_iter_s",
+        "render_only_s",
+        "steady_slope"
+      ],
+      "properties": {
+        "install_s": { "type": "number", "minimum": 0 },
+        "build_s": { "type": "number", "minimum": 0 },
+        "cold_render_s": { "$ref": "#/$defs/timingStats" },
+        "canonical_encode_s": { "$ref": "#/$defs/timingStats" },
+        "cold_total_s": { "$ref": "#/$defs/timingStats" },
+        "warm_iter_s": { "$ref": "#/$defs/timingStats" },
+        "render_only_s": { "$ref": "#/$defs/timingStats" },
+        "steady_slope": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["status", "short_frames", "short_median_s", "long_frames", "long_median_s", "steady_spf", "steady_fps"],
+          "properties": {
+            "status": { "enum": ["ok", "noisy_invalid"] },
+            "short_frames": { "type": "integer", "minimum": 1 },
+            "short_median_s": { "type": "number", "minimum": 0 },
+            "long_frames": { "type": "integer", "minimum": 2 },
+            "long_median_s": { "type": "number", "minimum": 0 },
+            "steady_spf": { "type": "number", "minimum": 0 },
+            "steady_fps": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["peak_rss_mb", "peak_vram_mb", "install_size_mb", "cloud_usd_per_1k_min"],
+      "properties": {
+        "peak_rss_mb": { "type": "number", "minimum": 0 },
+        "peak_vram_mb": { "type": ["number", "null"], "minimum": 0 },
+        "install_size_mb": { "type": "number", "minimum": 0 },
+        "cloud_usd_per_1k_min": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "parity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "all_timed_runs_gated",
+        "frame_coverage",
+        "determinism",
+        "max_dup_run",
+        "metrics",
+        "output_sha256",
+        "strip_sha256",
+        "strip_url"
+      ],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "all_timed_runs_gated": { "type": "boolean" },
+        "frame_coverage": { "type": "string" },
+        "determinism": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["metric", "value", "threshold", "passed"],
+          "properties": {
+            "metric": { "enum": ["ssim", "chamfer_diag_pct", "sha256_exact"] },
+            "value": { "type": "number" },
+            "threshold": { "type": "number" },
+            "passed": { "type": "boolean" }
+          }
+        },
+        "max_dup_run": { "type": ["integer", "null"], "minimum": 0 },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value", "threshold", "passed"],
+            "properties": {
+              "name": { "type": "string" },
+              "value": { "type": "number" },
+              "threshold": { "type": "number" },
+              "passed": { "type": "boolean" }
+            }
+          }
+        },
+        "output_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "strip_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "strip_url": { "type": ["string", "null"], "format": "uri" }
+      }
+    },
+    "track_ext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track2_cad", "track3_3d", "track4_encode"],
+      "properties": {
+        "track2_cad": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["execution_mode", "parts_total", "parts_watertight", "geomean_ms", "max_hausdorff_diag_pct"],
+          "properties": {
+            "execution_mode": { "enum": ["cold_cli", "warm_batch"] },
+            "parts_total": { "type": "integer", "minimum": 1 },
+            "parts_watertight": { "type": "integer", "minimum": 0 },
+            "geomean_ms": { "type": "number", "minimum": 0 },
+            "max_hausdorff_diag_pct": { "type": "number", "minimum": 0 }
+          }
+        },
+        "track3_3d": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["calibrated_quality_param", "calibration_search_s"],
+          "properties": {
+            "calibrated_quality_param": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "value"],
+              "properties": {
+                "name": { "type": "string" },
+                "value": { "type": "number" }
+              }
+            },
+            "calibration_search_s": { "type": "number", "minimum": 0 }
+          }
+        },
+        "track4_encode": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["vmaf_model_sha256", "pareto_points"],
+          "properties": {
+            "vmaf_model_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "pareto_points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["preset", "crf_or_qp", "fps", "bitrate_kbps", "vmaf_neg"],
+                "properties": {
+                  "preset": { "type": "string" },
+                  "crf_or_qp": { "type": "number" },
+                  "fps": { "type": "number", "minimum": 0 },
+                  "bitrate_kbps": { "type": "number", "minimum": 0 },
+                  "vmaf_neg": { "type": "number", "minimum": 0, "maximum": 100 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "thermal_throttled", "max_canary_drift_pct", "max_cpu_steal_pct", "ambient_load_1m", "failure_reason"],
+      "properties": {
+        "status": { "enum": ["ok", "parity_fail", "dnf", "timeout", "noisy_invalid"] },
+        "thermal_throttled": { "type": ["boolean", "null"] },
+        "max_canary_drift_pct": { "type": ["number", "null"], "minimum": 0 },
+        "max_cpu_steal_pct": { "type": ["number", "null"], "minimum": 0 },
+        "ambient_load_1m": { "type": ["number", "null"], "minimum": 0 },
+        "failure_reason": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "$defs": {
+    "timingStats": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["status", "runs", "median", "p25", "p75", "min", "max", "cv_pct", "inter_instance_cv_pct"],
+      "properties": {
+        "status": { "enum": ["ok", "noisy_invalid"] },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["instance_idx", "run_idx", "value_s", "valid", "invalid_reason", "canary_drift_pct", "steal_pct"],
+            "properties": {
+              "instance_idx": { "type": "integer", "minimum": 0 },
+              "run_idx": { "type": "integer", "minimum": 0 },
+              "value_s": { "type": "number", "minimum": 0 },
+              "valid": { "type": "boolean" },
+              "invalid_reason": { "type": ["string", "null"] },
+              "canary_drift_pct": { "type": ["number", "null"] },
+              "steal_pct": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "median": { "type": "number", "minimum": 0 },
+        "p25": { "type": "number", "minimum": 0 },
+        "p75": { "type": "number", "minimum": 0 },
+        "min": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "minimum": 0 },
+        "cv_pct": { "type": "number", "minimum": 0 },
+        "inter_instance_cv_pct": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

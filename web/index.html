@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameBench — Open Deterministic Video, Motion, CAD & 3D Benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f8fa;
+    --ink: #0e1116;
+    --ink-2: #525b68;
+    --ink-3: #8b94a3;
+    --whisper: rgba(14, 17, 22, 0.065);
+    --accent: #1d5bbf;
+    --pass: #157347;
+    --fail: #c0392b;
+    --warn: #a16207;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0 36px;
+  }
+
+  /* Airy borderless top bar */
+  nav.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    gap: 24px;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .brand-name { font-weight: 700; font-size: 15.5px; letter-spacing: -0.025em; }
+  .brand-tag { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+  .nav-links { display: flex; align-items: center; gap: 26px; font-size: 13px; }
+  .nav-links a { color: var(--ink-2); text-decoration: none; }
+  .nav-links a:hover, .nav-links a.active { color: var(--ink); }
+  .nav-links a.active { font-weight: 600; }
+  .draft-tag { font-family: var(--mono); font-size: 11px; color: var(--warn); }
+
+  /* Open whitespace hero */
+  .hero {
+    padding: 28px 0 32px;
+  }
+  h1 {
+    margin: 0 0 10px;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.14;
+    max-width: 760px;
+  }
+  .subtitle {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14.5px;
+    max-width: 680px;
+  }
+  .meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .meta-strip strong { color: var(--ink-2); font-weight: 500; }
+
+  /* 4-Track Visual Gallery Selector — frameless, zero card boxes, instant visual context */
+  .track-gallery {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    margin: 6px 0 32px;
+  }
+  .track-item {
+    appearance: none;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    opacity: 0.54;
+    transition: opacity 160ms ease, transform 160ms ease;
+  }
+  .track-item:hover { opacity: 0.85; }
+  .track-item.active { opacity: 1; }
+  .track-thumb {
+    width: 100%;
+    aspect-ratio: 16/9;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--surface);
+    position: relative;
+  }
+  .track-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 280ms ease;
+  }
+  .track-item:hover .track-thumb img { transform: scale(1.025); }
+  .track-item.active .track-thumb {
+    box-shadow: 0 6px 20px rgba(14, 17, 22, 0.09);
+  }
+  .track-item.active .track-thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(14, 17, 22, 0.24);
+    pointer-events: none;
+  }
+  .track-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 9px;
+    gap: 8px;
+  }
+  .track-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .track-code { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+  .track-caption { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.4; }
+
+  /* Soft filter strip — zero heavy borders */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-radius: 8px;
+    margin-bottom: 18px;
+  }
+  .f-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .f-lbl {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+    margin-right: 6px;
+  }
+  .pill {
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .pill:hover { color: var(--ink); }
+  .pill.active {
+    background: #ffffff;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .chk input { accent-color: var(--ink); margin: 0; }
+
+  .spec-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .spec-line code { font-family: var(--mono); font-size: 11px; color: var(--ink); }
+
+  /* Ultra-light whisper-ruled table — ZERO heavy borders */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-3);
+    padding: 10px 10px 12px 0;
+    border-bottom: 1px solid var(--whisper);
+    white-space: nowrap;
+  }
+  thead th.num, tbody td.num { text-align: right; padding-right: 16px; }
+  thead th.last, tbody td.last { text-align: right; padding-right: 0; }
+
+  tbody tr.row {
+    border-bottom: 1px solid var(--whisper);
+    cursor: pointer;
+    transition: background 110ms ease;
+  }
+  tbody tr.row:hover { background: var(--surface); }
+  tbody tr.row.open { background: var(--surface); border-bottom-color: transparent; }
+  tbody tr.row.fail { opacity: 0.72; }
+  tbody tr.row.floor { color: var(--ink-2); }
+  tbody td { padding: 14px 10px 14px 0; vertical-align: middle; }
+
+  .rk { font-family: var(--mono); font-size: 12px; color: var(--ink-3); width: 56px; padding-left: 8px; }
+  .rk strong { color: var(--ink); font-weight: 600; }
+  .tie { font-size: 9.5px; color: var(--accent); margin-left: 4px; font-weight: 600; }
+  .en { font-weight: 600; color: var(--ink); font-size: 13.5px; }
+  .esub { display: block; font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+  .vtag { font-family: var(--mono); font-size: 10px; color: var(--accent); margin-left: 6px; }
+  .mval { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--ink); }
+  .miqr { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+
+  .w-col { width: 210px; padding-right: 18px; }
+  .w-svg { display: block; width: 192px; height: 22px; }
+
+  .st-pass { font-family: var(--mono); font-size: 11.5px; color: var(--pass); font-weight: 600; }
+  .st-fail { font-family: var(--mono); font-size: 11.5px; color: var(--fail); font-weight: 600; }
+  .st-ref { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+  .spdx { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); padding-right: 8px; }
+
+  /* Expanded visual inspection panel — soft tonal ground, zero borders */
+  tr.detail { display: none; background: var(--surface); }
+  tr.detail.open { display: table-row; }
+  .detail-wrap {
+    padding: 8px 20px 24px 56px;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 36px;
+  }
+  .dh {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+    margin: 10px 0 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .kvs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px 18px;
+    margin-bottom: 16px;
+  }
+  .kvk { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
+  .kvv { font-family: var(--mono); font-size: 12.5px; color: var(--ink); font-weight: 500; margin-top: 2px; }
+
+  .stage-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #e8ecf1; margin: 6px 0 8px; }
+  .stage-leg { display: flex; gap: 16px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+
+  .visual-stage {
+    position: relative;
+    border-radius: 6px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    background: #111;
+  }
+  .visual-stage img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 180ms ease; }
+  .visual-stage.diff img { filter: grayscale(1) contrast(1.6) brightness(0.32); }
+  .diff-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    background: radial-gradient(circle at 50% 90%, rgba(220,38,38,0.62) 0%, rgba(220,38,38,0.0) 42%),
+                linear-gradient(180deg, rgba(29,91,191,0.12), rgba(14,17,22,0.12));
+  }
+  .visual-stage.diff .diff-overlay { opacity: 1; }
+  .visual-stage.diff.ok .diff-overlay {
+    background: radial-gradient(circle at 50% 50%, rgba(21,115,71,0.12), rgba(14,17,22,0.08));
+  }
+  .visual-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(255,255,255,0.92);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .mode-btn {
+    appearance: none;
+    background: #ffffff;
+    border: none;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-2);
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .mode-btn.active { color: var(--ink); font-weight: 600; }
+
+  .cli-line {
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .cli-line code { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copy-b {
+    appearance: none;
+    background: #ffffff;
+    border: none;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink);
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  /* Open whitespace methodology notes */
+  .notes {
+    padding: 48px 0 40px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px;
+  }
+  .notes h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; }
+  .notes p { margin: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
+
+  footer {
+    padding: 20px 0 40px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  footer a { color: var(--ink-2); text-decoration: none; }
+
+  @media (max-width: 980px) {
+    .wrap { padding: 0 18px; }
+    .track-gallery { grid-template-columns: repeat(2, 1fr); }
+    .w-col { display: none; }
+    .detail-wrap { grid-template-columns: 1fr; padding-left: 16px; }
+    .notes { grid-template-columns: 1fr; gap: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top">
+    <a class="brand" href="#">
+      <span class="brand-name">FrameBench</span>
+      <span class="brand-tag">framebench.ai</span>
+    </a>
+    <div class="nav-links">
+      <a class="active" href="#">Leaderboard</a>
+      <a href="#methodology">Methodology</a>
+      <a href="https://github.com/skyzer/framebench/blob/main/GOVERNANCE.md" target="_blank" rel="noopener">Governance</a>
+      <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener">GitHub</a>
+      <span class="draft-tag">2026-R1 · DRAFT PREVIEW</span>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <h1>Neutral speed &amp; visual parity benchmarks for deterministic video, CAD, and 3D engines.</h1>
+    <p class="subtitle">Every engine renders the exact same canonical scene inside an isolated container, verified frame-by-frame against an independent non-ranked lossless reference.</p>
+    <div class="meta-strip">
+      <span>HARNESS <strong>v0.1.0</strong></span>
+      <span>ENCODE <strong>libx264 medium crf 18 bt709</strong></span>
+      <span>NOISE <strong>canary &le;2.5% · steal &le;0.5%</strong></span>
+      <span>HOSTING <strong>Cloudflare Pages + R2 · MIT / REUSE 3.0</strong></span>
+    </div>
+  </section>
+
+  <!-- Real Nano Banana 3 visual gallery selector for all 4 tracks -->
+  <section class="track-gallery" id="trackGallery">
+    <button class="track-item active" data-track="t1">
+      <div class="track-thumb"><img src="assets/t1_explainer_ref.jpg" alt="Track 1 2D Motion Reference"></div>
+      <div class="track-meta"><span class="track-title">01 · 2D Motion &amp; UI</span><span class="track-code">T1-A</span></div>
+      <div class="track-caption">Animated charts, frosted HUD pill &amp; word-synced captions (1080p30)</div>
+    </button>
+    <button class="track-item" data-track="t2">
+      <div class="track-thumb"><img src="assets/t2_cad_assembly_ref.jpg" alt="Track 2 CAD Reference"></div>
+      <div class="track-meta"><span class="track-title">02 · Parametric CAD</span><span class="track-code">T2-A1</span></div>
+      <div class="track-caption">32 scripted mechanical parts to watertight glTF 2.0 (.glb)</div>
+    </button>
+    <button class="track-item" data-track="t3">
+      <div class="track-thumb"><img src="assets/t3_pathtrace_ref.jpg" alt="Track 3 3D Path Tracing Reference"></div>
+      <div class="track-meta"><span class="track-title">03 · 3D Path Tracing</span><span class="track-code">T3-B</span></div>
+      <div class="track-caption">PBR glass, brass &amp; ceramic time-to-quality orbit animation</div>
+    </button>
+    <button class="track-item" data-track="t4">
+      <div class="track-thumb"><img src="assets/t4_encode_ref.jpg" alt="Track 4 Encode Reference"></div>
+      <div class="track-meta"><span class="track-title">04 · Encode Floor</span><span class="track-code">T4-A</span></div>
+      <div class="track-caption">High-frequency foliage &amp; water at VMAF-NEG 95.0 &plusmn; 0.5</div>
+    </button>
+  </section>
+
+  <section class="filter-bar">
+    <div class="f-group" id="tierGroup">
+      <span class="f-lbl">Tier</span>
+      <button class="pill active" data-tier="cloud-cpu">Cloud 8 vCPU</button>
+      <button class="pill" data-tier="apple">Apple M5 Ultra</button>
+      <button class="pill" data-tier="nvidia">RTX PRO 6000</button>
+      <button class="pill" data-tier="community">Community</button>
+    </div>
+    <div class="f-group" id="metricGroup">
+      <span class="f-lbl">Rank by</span>
+      <button class="pill active" data-metric="warm">Warm Edit</button>
+      <button class="pill" data-metric="cold">Cold</button>
+      <button class="pill" data-metric="render">Render Only</button>
+      <button class="pill" data-metric="fps">Steady FPS</button>
+      <button class="pill" data-metric="cost">$/1K min</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="hideFail"> Passing only</label>
+  </section>
+
+  <div class="spec-line">
+    <div id="specDesc"></div>
+    <div style="font-family:var(--mono);font-size:10.5px;color:var(--ink-3)">Click any engine to inspect visual parity vs. reference · Overlapping IQR = Tie</div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="padding-left:8px">Rank</th>
+        <th>Engine &amp; Variant</th>
+        <th class="num" id="primaryHead">Warm Edit (s)</th>
+        <th class="w-col">IQR Spread</th>
+        <th class="num">Cold (s)</th>
+        <th class="num">Steady FPS</th>
+        <th class="num">Peak RSS</th>
+        <th>Parity</th>
+        <th class="last" style="padding-right:8px">SPDX</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <section class="notes" id="methodology">
+    <div>
+      <h3>Independent Non-Ranked References</h3>
+      <p>No ranked engine generates its own ground truth. Track 1 renders through Cairo/librsvg FFV1; Track 2 verifies geometry against an independent CGAL exact kernel; Track 3 calibrates against converged undenoised Mitsuba 3 and pbrt-v4.</p>
+    </div>
+    <div>
+      <h3>Every Timed Output Parity-Gated</h3>
+      <p>Cold container runs, procedurally mutated warm edits, slope runs, and raw render-only outputs are all verified across luma/chroma SSIM, accent DeltaE2000, duplicate-frame scans, and determinism before entering rankings.</p>
+    </div>
+    <div>
+      <h3>Cloud-Default &amp; Zero-Ops Public Data</h3>
+      <p>Default rankings run across 3 fresh cloud instances inside @sha256 containers with --network=none. Immutable result receipts live in public GitHub and compile to a lightweight static site on Cloudflare Pages + R2.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>FRAMEBENCH.AI · SCHEMATIC PREVIEW DATA PENDING V0.1 CLOUD RUN</span>
+    <span><a href="https://github.com/skyzer/framebench/blob/main/GOVERNANCE.md" target="_blank" rel="noopener">GOVERNANCE.MD</a> · <a href="https://github.com/skyzer/framebench/blob/main/ASSETS.md" target="_blank" rel="noopener">ASSETS.MD</a> · <a href="https://github.com/skyzer/framebench/blob/main/harness/schema/result.v1.json" target="_blank" rel="noopener">RESULT.V1.JSON</a> · <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener">GITHUB</a></span>
+  </footer>
+</div>
+
+<script>
+const SPECS = {
+  t1: {
+    img: 'assets/t1_explainer_ref.jpg',
+    desc: 'Spec <code>t1-a-explainer-core</code> v1.0.0 · <code>1920&times;1080 @ 30fps</code> · <code>600f</code> + <code>150f</code> slope · All 600 frames gated vs. Cairo/librsvg lossless FFV1',
+    rows: [
+      { id:'fframes-cpu', name:'fframes', ver:'1.5.0', variant:'skia-cpu · canonical x264', author:'maintainer', spdx:'MIT*', warm:[1.95,1.89,2.04], cold:[19.4,18.9,19.9], render:[1.24,1.19,1.31], fps:782.4, cost:0.14, rss:'412 MB', build:0.76, enc:0.71, ssim:0.986, chroma:0.991, de:0.64, det:1.000, status:'ok', sha:'sha256:9f4a21c8e3d1', cmd:'framebench run --spec t1-a --engine fframes --variant skia-cpu' },
+      { id:'fframes-tiny', name:'fframes', ver:'1.5.0', variant:'tiny-skia · canonical x264', author:'maintainer', spdx:'MIT*', warm:[2.01,1.94,2.09], cold:[18.1,17.7,18.6], render:[1.29,1.24,1.36], fps:754.0, cost:0.15, rss:'288 MB', build:0.72, enc:0.72, ssim:0.984, chroma:0.990, de:0.71, det:1.000, status:'ok', sha:'sha256:9f4a21c8e3d1', cmd:'framebench run --spec t1-a --engine fframes --variant tiny-skia' },
+      { id:'ultrafast', name:'ultrafast', ver:'0.4.2', variant:'cpu-sw · canonical x264', author:'vendor', spdx:'Apache-2.0', warm:[3.84,3.68,4.02], cold:[7.12,6.90,7.41], render:[3.12,2.98,3.26], fps:218.5, cost:0.28, rss:'510 MB', build:0.42, enc:0.72, ssim:0.979, chroma:0.984, de:0.92, det:0.999, status:'ok', sha:'sha256:3c81d4a7b201', cmd:'framebench run --spec t1-a --engine ultrafast' },
+      { id:'remotion', name:'Remotion', ver:'4.0.290', variant:'chromium-8w · canonical x264', author:'vendor', spdx:'Custom-SA', warm:[21.4,20.6,22.3], cold:[39.8,38.1,41.5], render:[20.6,19.9,21.4], fps:31.2, cost:1.58, rss:'2.41 GB', build:1.85, enc:0.78, ssim:0.974, chroma:0.981, de:1.18, det:0.999, status:'ok', sha:'sha256:41be90c2f810', cmd:'framebench run --spec t1-a --engine remotion' },
+      { id:'hyperframes', name:'HyperFrames', ver:'1.2.0', variant:'chromium-gsap · canonical x264', author:'maintainer', spdx:'Apache-2.0', warm:[24.9,23.8,26.1], cold:[44.2,42.5,46.0], render:[24.1,23.1,25.2], fps:26.8, cost:1.84, rss:'2.18 GB', build:0.95, enc:0.79, ssim:0.976, chroma:0.982, de:1.12, det:0.999, status:'ok', sha:'sha256:77ae110bc91a', cmd:'framebench run --spec t1-a --engine hyperframes' },
+      { id:'playwright', name:'Playwright Canvas', ver:'1.65.2', variant:'chromium-cdp · canonical x264', author:'maintainer', spdx:'Apache-2.0', warm:[28.6,27.5,29.8], cold:[34.1,33.0,35.4], render:[27.8,26.7,29.0], fps:22.1, cost:2.11, rss:'1.84 GB', build:0.00, enc:0.80, ssim:0.981, chroma:0.987, de:0.88, det:1.000, status:'ok', sha:'sha256:10df88a41e3c', cmd:'framebench run --spec t1-a --engine playwright-canvas' },
+      { id:'revideo', name:'Revideo', ver:'0.10.4', variant:'chromium-4w · canonical x264', author:'maintainer', spdx:'MIT', warm:[19.8,19.0,20.7], cold:[36.5,35.1,38.0], render:[19.0,18.2,19.8], fps:33.4, cost:1.46, rss:'1.96 GB', build:1.10, enc:0.78, ssim:0.841, chroma:0.972, de:4.85, det:0.999, status:'parity_fail', failNote:'text_roi_ssim 0.841 < 0.880 (font fallback)', sha:'sha256:58fe129ab044', cmd:'framebench run --spec t1-a --engine revideo' },
+      { id:'ffmpeg-floor', name:'FFmpeg (Encode Floor)', ver:'9.1', variant:'unranked · raw y4m -> x264 medium', author:'reference', spdx:'GPL-2.0+', warm:[0.72,0.70,0.74], cold:[0.74,0.72,0.76], render:[0.00,0.00,0.00], fps:833.3, cost:0.05, rss:'186 MB', build:0.00, enc:0.72, ssim:0.998, chroma:0.999, de:0.18, det:1.000, status:'floor', sha:'sha256:00a19f7e8d20', cmd:'framebench run --spec t1-a --engine ffmpeg --floor' }
+    ]
+  },
+  t2: {
+    img: 'assets/t2_cad_assembly_ref.jpg',
+    desc: 'Spec <code>t2-a1-cad-corpus-32-cold</code> v1.0.0 · 32 separate CLI runs &rarr; watertight glTF 2.0 <code>.glb</code> · Hausdorff &le;0.1% bbox diag vs. non-ranked CGAL',
+    rows: [
+      { id:'bob', name:'Bob', ver:'0.1.0', variant:'x86_64-O3 · 32 cold invocations', author:'maintainer', spdx:'MIT', warm:[0.042,0.040,0.044], cold:[0.058,0.055,0.061], render:[0.042,0.040,0.044], fps:769.2, cost:0.01, rss:'1.9 MB', build:0.00, enc:0.00, ssim:0.999, chroma:1.0, de:0.0, det:1.000, status:'ok', sha:'sha256:cc823bdd02fd', cmd:'framebench run --spec t2-a1 --engine bob' },
+      { id:'sculta', name:'Sculta', ver:'0.4.7', variant:'x86_64-musl · 32 cold invocations', author:'maintainer', spdx:'GPL-3.0-only', warm:[0.093,0.089,0.098], cold:[0.112,0.106,0.118], render:[0.093,0.089,0.098], fps:343.6, cost:0.01, rss:'3.2 MB', build:0.00, enc:0.00, ssim:0.999, chroma:1.0, de:0.0, det:1.000, status:'ok', sha:'sha256:88ad412c91aa', cmd:'framebench run --spec t2-a1 --engine sculta' },
+      { id:'build123d', name:'build123d', ver:'0.9.1', variant:'OCCT python · 32 cold invocations', author:'maintainer', spdx:'Apache-2.0', warm:[4.82,4.61,5.05], cold:[6.10,5.88,6.38], render:[4.82,4.61,5.05], fps:6.6, cost:0.35, rss:'164 MB', build:0.00, enc:0.00, ssim:0.998, chroma:1.0, de:0.0, det:1.000, status:'ok', sha:'sha256:1b44ec901d22', cmd:'framebench run --spec t2-a1 --engine build123d' },
+      { id:'blender-cad', name:'Blender bpy', ver:'5.2.2', variant:'headless · 32 cold invocations', author:'maintainer', spdx:'GPL-3.0-or-later', warm:[14.2,13.8,14.7], cold:[16.4,15.9,16.9], render:[14.2,13.8,14.7], fps:2.3, cost:1.04, rss:'282 MB', build:0.00, enc:0.00, ssim:0.997, chroma:1.0, de:0.0, det:1.000, status:'ok', sha:'sha256:902ae441ff08', cmd:'framebench run --spec t2-a1 --engine blender' }
+    ]
+  },
+  t3: {
+    img: 'assets/t3_pathtrace_ref.jpg',
+    desc: 'Spec <code>t3-b-pbr-orbit-anim</code> v1.0.0 · <code>pt-undenoised</code> · <code>1920&times;1080</code> 60f · Time-to-quality target vs. Mitsuba 3 &amp; pbrt-v4',
+    rows: [
+      { id:'angelo', name:'Angelo', ver:'5.3.1', variant:'optix · pt-undenoised · 60f', author:'vendor', spdx:'GPL-3.0-or-later', warm:[61.2,59.8,63.0], cold:[108.4,105.2,111.9], render:[60.4,59.0,62.2], fps:0.99, cost:15.55, rss:'2.94 GB', build:0.00, enc:0.80, ssim:0.987, chroma:0.991, de:0.55, det:0.999, status:'ok', sha:'sha256:de4512b90112', cmd:'framebench run --spec t3-b --engine angelo' },
+      { id:'cycles-optix', name:'Blender Cycles', ver:'5.2.2', variant:'optix · pt-undenoised · 60f', author:'maintainer', spdx:'GPL-3.0-or-later', warm:[72.4,70.8,74.1], cold:[122.6,119.0,126.4], render:[71.6,70.0,73.2], fps:0.83, cost:18.40, rss:'3.12 GB', build:0.00, enc:0.80, ssim:0.988, chroma:0.992, de:0.52, det:0.999, status:'ok', sha:'sha256:ab124f09d712', cmd:'framebench run --spec t3-b --engine blender-cycles' },
+      { id:'cycles-metal', name:'Blender Cycles', ver:'5.3.0', variant:'metal · pt-undenoised · 60f', author:'maintainer', spdx:'GPL-3.0-or-later', warm:[104.8,102.1,107.6], cold:[148.2,144.0,152.9], render:[104.0,101.3,106.8], fps:0.57, cost:null, rss:'4.20 GB', build:0.00, enc:0.80, ssim:0.988, chroma:0.992, de:0.51, det:0.999, status:'ok', sha:'sha256:f8119e3c4a21', cmd:'framebench run --spec t3-b --engine blender-metal' },
+      { id:'bob-pt', name:'Bob Path Tracer', ver:'0.1.0', variant:'cpu-24t · pt-undenoised · 60f', author:'maintainer', spdx:'MIT', warm:[1117.0,1098.0,1139.0], cold:[1121.0,1101.0,1144.0], render:[1116.2,1097.2,1138.2], fps:0.05, cost:82.40, rss:'412 MB', build:0.00, enc:0.80, ssim:0.971, chroma:0.980, de:1.08, det:1.000, status:'ok', sha:'sha256:cc823bdd02fd', cmd:'framebench run --spec t3-b --engine bob-pt' }
+    ]
+  },
+  t4: {
+    img: 'assets/t4_encode_ref.jpg',
+    desc: 'Spec <code>t4-a-encode-pareto</code> v1.0.0 · <code>1920&times;1080 @ 30fps</code> CC0 Y4M &rarr; Binary-searched CRF/QP hitting <code>VMAF-NEG 95.0 &plusmn; 0.5</code>',
+    rows: [
+      { id:'x264-med', name:'FFmpeg libx264', ver:'9.1', variant:'medium · crf 18 · 4.1 Mbps', author:'reference', spdx:'GPL-2.0+', warm:[0.82,0.80,0.85], cold:[0.85,0.82,0.88], render:[0.82,0.80,0.85], fps:875.9, cost:0.06, rss:'186 MB', build:0.00, enc:0.82, ssim:0.994, chroma:0.996, de:0.31, det:1.000, status:'ok', sha:'sha256:00a19f7e8d20', cmd:'framebench run --spec t4-a --engine ffmpeg --variant x264-medium' },
+      { id:'vt-h264', name:'FFmpeg VideoToolbox', ver:'9.1', variant:'hw-encode · 6.8 Mbps', author:'reference', spdx:'LGPL-2.1+', warm:[0.88,0.85,0.91], cold:[0.91,0.88,0.94], render:[0.88,0.85,0.91], fps:816.3, cost:null, rss:'142 MB', build:0.00, enc:0.88, ssim:0.991, chroma:0.994, de:0.42, det:1.000, status:'ok', sha:'sha256:00a19f7e8d20', cmd:'framebench run --spec t4-a --engine ffmpeg --variant h264-vt' },
+      { id:'svt-av1', name:'FFmpeg SVT-AV1', ver:'9.1', variant:'preset 6 · crf 26 · 2.4 Mbps', author:'reference', spdx:'BSD-3-Clause', warm:[2.94,2.85,3.06], cold:[2.98,2.88,3.10], render:[2.94,2.85,3.06], fps:244.9, cost:0.22, rss:'624 MB', build:0.00, enc:2.94, ssim:0.995, chroma:0.997, de:0.28, det:1.000, status:'ok', sha:'sha256:00a19f7e8d20', cmd:'framebench run --spec t4-a --engine ffmpeg --variant svt-av1-p6' }
+    ]
+  }
+};
+
+const TIER_SCALE = { 'cloud-cpu':1.0, 'apple':0.56, 'nvidia':0.68, 'community':1.12 };
+let st = { track:'t1', tier:'cloud-cpu', metric:'warm', hideFail:false, openId:null, diff:false };
+
+function render() {
+  const spec = SPECS[st.track];
+  const scale = TIER_SCALE[st.tier];
+  document.getElementById('specDesc').innerHTML = spec.desc;
+  document.getElementById('primaryHead').textContent = { warm:'Warm Edit (s)', cold:'Cold (s)', render:'Render Only (s)', fps:'Steady FPS', cost:'Cloud $/1K min' }[st.metric];
+
+  let rows = spec.rows.filter(r => !(st.hideFail && r.status === 'parity_fail'));
+  const ok = rows.filter(r => r.status === 'ok');
+  const other = rows.filter(r => r.status !== 'ok');
+  ok.sort((a,b) => st.metric === 'fps' ? (b.fps - a.fps) : st.metric === 'cost' ? ((a.cost??999)-(b.cost??999)) : (a[st.metric][0] - b[st.metric][0]));
+
+  const tie = {};
+  if (['warm','cold','render'].includes(st.metric)) {
+    for (let i = 1; i < ok.length; i++) {
+      if (ok[i][st.metric][1] <= ok[i-1][st.metric][2]) { tie[ok[i].id] = true; tie[ok[i-1].id] = true; }
+    }
+  }
+  const ordered = [...ok, ...other];
+  const maxV = Math.max(...ordered.map(r => st.metric === 'fps' ? r.fps/scale : st.metric === 'cost' ? (r.cost||0) : r[st.metric][2]*scale), 1);
+
+  const tb = document.getElementById('tbody');
+  tb.innerHTML = '';
+  let rk = 0;
+  ordered.forEach((r, idx) => {
+    const isOk = r.status === 'ok', isFail = r.status === 'parity_fail', isFloor = r.status === 'floor';
+    if (isOk && !(idx > 0 && tie[r.id] && tie[ordered[idx-1].id] && ordered[idx-1].status === 'ok')) rk = idx + 1;
+
+    const vCold = +(r.cold[0]*scale).toFixed(r.cold[0]<1?3:1);
+    const fps = (r.fps/scale).toFixed(r.fps<10?2:1);
+    let prim = '';
+    if (st.metric === 'fps') prim = `<span class="mval">${fps}</span><span class="miqr">slope fps</span>`;
+    else if (st.metric === 'cost') prim = st.tier === 'apple' ? `<span class="mval">N/A</span><span class="miqr">local host</span>` : `<span class="mval">${r.cost===null?'N/A':'$'+r.cost.toFixed(2)}</span><span class="miqr">per 1k min</span>`;
+    else {
+      const p = r[st.metric].map(n => +(n*scale).toFixed(n<1?3:2));
+      prim = `<span class="mval">${p[0]}s</span><span class="miqr">[${p[1]} – ${p[2]}]</span>`;
+    }
+
+    let wSvg = '';
+    if (['warm','cold','render'].includes(st.metric)) {
+      const p = r[st.metric].map(n => n*scale);
+      const x1 = (p[1]/maxV)*176 + 6, xm = (p[0]/maxV)*176 + 6, x2 = Math.max((p[2]/maxV)*176 + 6, x1+2);
+      const col = isFail ? '#c0392b' : (tie[r.id] ? '#1d5bbf' : '#0e1116');
+      wSvg = `<svg class="w-svg" viewBox="0 0 192 22">
+        <line x1="6" y1="11" x2="186" y2="11" stroke="rgba(14,17,22,0.08)" stroke-width="1"/>
+        <line x1="${x1}" y1="11" x2="${x2}" y2="11" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="${xm}" cy="11" r="3.8" fill="${col}"/>
+      </svg>`;
+    } else {
+      const len = Math.max(4, ((st.metric==='fps'?r.fps/scale:(r.cost||0))/maxV)*176);
+      wSvg = `<svg class="w-svg" viewBox="0 0 192 22"><rect x="6" y="8" width="${len}" height="6" rx="3" fill="${isFail?'#c0392b':'#0e1116'}"/></svg>`;
+    }
+
+    const isOpen = st.openId === r.id;
+    const tr = document.createElement('tr');
+    tr.className = `row ${isOpen?'open':''} ${isFail?'fail':''} ${isFloor?'floor':''}`;
+    tr.innerHTML = `
+      <td class="rk">${isOk ? `<strong>#${rk}</strong>${tie[r.id]?'<span class="tie">TIE</span>':''}` : (isFloor ? 'REF' : '—')}</td>
+      <td><span class="en">${r.name}</span>${r.author==='vendor'?'<span class="vtag">vendor-tuned</span>':''}<span class="esub">v${r.ver} · ${r.variant}</span></td>
+      <td class="num">${prim}</td>
+      <td class="w-col">${wSvg}</td>
+      <td class="num"><span class="mval">${vCold}s</span></td>
+      <td class="num"><span class="mval">${fps}</span></td>
+      <td class="num"><span class="mval">${r.rss}</span></td>
+      <td>${isOk ? `<span class="st-pass">PASS · ${r.ssim.toFixed(3)}</span>` : (isFloor ? '<span class="st-ref">FLOOR</span>' : '<span class="st-fail">PARITY FAIL</span>')}</td>
+      <td class="last"><span class="spdx">${r.spdx}</span></td>
+    `;
+    tr.onclick = () => { st.openId = isOpen ? null : r.id; render(); };
+    tb.appendChild(tr);
+
+    const pureR = Math.max(r.render[0]*scale - r.build, 0.01);
+    const tot = Math.max(r.build + pureR + r.enc, 0.01);
+    const dtr = document.createElement('tr');
+    dtr.className = `detail ${isOpen?'open':''}`;
+    dtr.innerHTML = `<td colspan="9"><div class="detail-wrap">
+      <div>
+        <div class="dh"><span>Parity &amp; Environment Receipt</span><span>${r.sha}</span></div>
+        <div class="kvs">
+          <div><div class="kvk">Luma SSIM</div><div class="kvv">${r.ssim.toFixed(3)}</div></div>
+          <div><div class="kvk">Chroma SSIM</div><div class="kvv">${r.chroma.toFixed(3)}</div></div>
+          <div><div class="kvk">Accent &Delta;E2000</div><div class="kvv">${r.de.toFixed(2)}</div></div>
+          <div><div class="kvk">Determinism</div><div class="kvv">${r.det.toFixed(3)}</div></div>
+          <div><div class="kvk">Network</div><div class="kvv">--network=none</div></div>
+          <div><div class="kvk">Outcome</div><div class="kvv">${isFail ? r.failNote : 'Verified · 3 instances'}</div></div>
+        </div>
+        <div class="dh"><span>Warm Pipeline Share</span><span>Build / Render / Encode</span></div>
+        <div class="stage-bar">
+          <div style="width:${(r.build/tot)*100}%;background:#94a3b8"></div>
+          <div style="width:${(pureR/tot)*100}%;background:#0e1116"></div>
+          <div style="width:${(r.enc/tot)*100}%;background:#cbd5e1"></div>
+        </div>
+        <div class="stage-leg">
+          <span><i class="dot" style="background:#94a3b8"></i>Build ${r.build.toFixed(2)}s</span>
+          <span><i class="dot" style="background:#0e1116"></i>Render ${pureR.toFixed(2)}s</span>
+          <span><i class="dot" style="background:#cbd5e1"></i>Encode ${r.enc.toFixed(2)}s</span>
+        </div>
+        <div class="cli-line">
+          <code>$ ${r.cmd}</code>
+          <button class="copy-b" onclick="event.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText('${r.cmd}');this.textContent='Copied'">Copy CLI</button>
+        </div>
+      </div>
+      <div>
+        <div class="dh">
+          <span>Visual Reference Audit (${st.diff ? 'SSIM Delta View' : 'Decoded Frame'})</span>
+          <button class="mode-btn ${st.diff?'active':''}" onclick="event.stopPropagation();toggleDiff()">${st.diff ? 'Show Output' : 'Overlay SSIM Diff'}</button>
+        </div>
+        <div class="visual-stage ${st.diff?'diff':''} ${isOk?'ok':''}">
+          <img src="${spec.img}" alt="Benchmark Reference Frame">
+          <div class="diff-overlay"></div>
+          <span class="visual-badge">${st.diff ? (isFail ? 'DELTA HOTSPOT · TEXT ROI' : 'MAX DELTA < 0.014 · PASS') : `${r.name} · FRAME 360 / 600`}</span>
+        </div>
+      </div>
+    </div></td>`;
+    tb.appendChild(dtr);
+  });
+}
+window.toggleDiff = () => { st.diff = !st.diff; render(); };
+
+document.querySelectorAll('#trackGallery .track-item').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#trackGallery .track-item').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); st.track = b.dataset.track; st.openId = null; render();
+});
+document.querySelectorAll('#tierGroup .pill').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tierGroup .pill').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); st.tier = b.dataset.tier; render();
+});
+document.querySelectorAll('#metricGroup .pill').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#metricGroup .pill').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); st.metric = b.dataset.metric; render();
+});
+document.getElementById('hideFail').onchange = e => { st.hideFail = e.target.checked; render(); };
+render();
+</script>
+</body>
+</html>

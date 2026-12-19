@@ -1,0 +1,36 @@
+name: CI Hygiene & Schema Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JSON schema syntax
+        run: |
+          python3 -c 'import json; json.load(open("harness/schema/result.v1.json")); print("SCHEMA_JSON_OK")'
+      - name: Run PII & leak scrubber
+        run: python3 harness/scrubber.py .
+      - name: Verify web assets exist and match ASSETS.md hashes
+        run: |
+          python3 - <<'PY'
+          import hashlib, re
+          from pathlib import Path
+          assets_md = Path("ASSETS.md").read_text(encoding="utf-8")
+          rows = re.findall(r"`(web/assets/[^`]+)`.*?`([0-9a-f]{64})`", assets_md)
+          assert len(rows) == 4, f"Expected 4 hashed web assets, found {len(rows)}"
+          for rel, expected in rows:
+              actual = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
+              assert actual == expected, f"Hash mismatch for {rel}: {actual} != {expected}"
+          print("ASSETS_SHA256_OK:", len(rows))
+          PY
