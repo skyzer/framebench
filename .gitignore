@@ -6,8 +6,10 @@ __pycache__/
 node_modules/
 dist/
 work/
+.wrangler/
 *.mp4
 *.mkv
 *.y4m
 *.exr
 *.glb
+!specs/**/*.glb
