@@ -96,7 +96,8 @@ def _run_engine_once(
         return encode_canonical_x264(ref_mkv_for_floor, out_path, audio_wav=audio_wav)
 
     if engine_key.startswith("fframes-"):
-        renderer = engine_key.removeprefix("fframes-")
+        renderer_map = {"fframes-tiny-skia": "cpu", "fframes-skia-cpu": "skia-cpu", "fframes-skia-gpu": "gpu"}
+        renderer = renderer_map[engine_key]
         bin_p = REPO_ROOT / "engines" / "fframes" / "target" / "release" / "framebench-fframes-t1a"
         cmd = [
             str(bin_p),
