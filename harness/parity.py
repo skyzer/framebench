@@ -14,9 +14,33 @@ import os
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 from skimage.color import deltaE_ciede2000, rgb2lab
 from skimage.metrics import structural_similarity as ssim
+
+
+def _ssim_map_f32(im1: np.ndarray, im2: np.ndarray, data_range: float = 255.0) -> np.ndarray:
+    """Fast GIL-releasing float32 Wang-2004 SSIM map (win_size=7, exact sample covariance)."""
+    x = im1.astype(np.float32, copy=False)
+    y = im2.astype(np.float32, copy=False)
+    c1 = np.float32((0.01 * data_range) ** 2)
+    c2 = np.float32((0.03 * data_range) ** 2)
+    cov_norm = np.float32(49.0 / 48.0)
+
+    ux = uniform_filter(x, size=7)
+    uy = uniform_filter(y, size=7)
+    uxx = uniform_filter(x * x, size=7)
+    uyy = uniform_filter(y * y, size=7)
+    uxy = uniform_filter(x * y, size=7)
+
+    vx = np.maximum(cov_norm * (uxx - ux * ux), np.float32(0.0))
+    vy = np.maximum(cov_norm * (uyy - uy * uy), np.float32(0.0))
+    vxy = cov_norm * (uxy - ux * uy)
+
+    num = (np.float32(2.0) * ux * uy + c1) * (np.float32(2.0) * vxy + c2)
+    den = (ux * ux + uy * uy + c1) * (vx + vy + c2)
+    return num / den
 
 
 def sha256_file(path: Path) -> str:
@@ -299,7 +323,7 @@ def compute_track1_metrics(
         cy, ccb, ccr = rgb_to_ycbcr_bt709(c_small)
         ry, rcb, rcr = rgb_to_ycbcr_bt709(r_small)
 
-        _, ssim_map = ssim(ry, cy, data_range=255.0, full=True)
+        ssim_map = _ssim_map_f32(ry, cy, data_range=255.0)
         h2, w2 = ry.shape
         text_mask = np.zeros((h2, w2), dtype=bool)
         for x0, y0, x1, y1 in text_boxes:
@@ -318,8 +342,8 @@ def compute_track1_metrics(
             if box_scores:
                 t_val = float(min(box_scores))
 
-        _, cb_map = ssim(rcb, ccb, data_range=255.0, full=True)
-        _, cr_map = ssim(rcr, ccr, data_range=255.0, full=True)
+        cb_map = _ssim_map_f32(rcb, ccb, data_range=255.0)
+        cr_map = _ssim_map_f32(rcr, ccr, data_range=255.0)
         chroma_mag = np.hypot(rcb - 128.0, rcr - 128.0)
         chroma_mask = chroma_mag > 6.0
         if chroma_mask.any():
@@ -335,12 +359,20 @@ def compute_track1_metrics(
                 r_patch = r_small[max(0, y0) : min(h2, y1), max(0, x0) : min(w2, x1)]
                 if c_patch.size == 0:
                     continue
-                r_lab = rgb2lab(r_patch / 255.0)
-                c_lab = rgb2lab(c_patch / 255.0)
-                r_chroma = np.hypot(r_lab[..., 1], r_lab[..., 2])
-                fg = r_chroma > 20.0
-                de_map = deltaE_ciede2000(r_lab, c_lab)
-                de_vals.append(float(np.mean(de_map[fg])) if fg.any() else float(np.mean(de_map)))
+                # Fast exact pre-filter: pixels with RGB channel spread <= 10 always have C*_ab < 10 < 20
+                spread = r_patch.max(axis=-1).astype(np.int16) - r_patch.min(axis=-1).astype(np.int16)
+                cand_mask = spread > 10
+                if cand_mask.any():
+                    r_lab = rgb2lab(r_patch[cand_mask].reshape(-1, 1, 3) / 255.0).reshape(-1, 3)
+                    c_lab = rgb2lab(c_patch[cand_mask].reshape(-1, 1, 3) / 255.0).reshape(-1, 3)
+                    r_chroma = np.hypot(r_lab[:, 1], r_lab[:, 2])
+                    fg = r_chroma > 20.0
+                    if fg.any():
+                        de_vals.append(float(np.mean(deltaE_ciede2000(r_lab[fg], c_lab[fg]))))
+                        continue
+                r_lab_full = rgb2lab(r_patch / 255.0)
+                c_lab_full = rgb2lab(c_patch / 255.0)
+                de_vals.append(float(np.mean(deltaE_ciede2000(r_lab_full, c_lab_full))))
             if de_vals:
                 de_val = float(np.mean(de_vals))
         return nt_val, t_val, ch_val, de_val
@@ -426,14 +458,27 @@ def compute_video_determinism(run_a: Path, run_b: Path, threshold: float = 0.999
     mb = probe_media(run_b)
     if ma["width"] != mb["width"] or ma["height"] != mb["height"] or ma["nb_frames"] != mb["nb_frames"]:
         return {"metric": "ssim", "value": 0.0, "threshold": threshold, "passed": False}
+
+    def _pair_ssim(pair: tuple[np.ndarray, np.ndarray]) -> float:
+        ya, _, _ = rgb_to_ycbcr_bt709(pair[0])
+        yb, _, _ = rgb_to_ycbcr_bt709(pair[1])
+        smap = _ssim_map_f32(ya, yb, data_range=255.0)
+        return float(smap[3:-3, 3:-3].mean())
+
     scores: list[float] = []
-    for fa, fb in zip(
-        iter_frames_rgb(run_a, ma["width"], ma["height"]),
-        iter_frames_rgb(run_b, mb["width"], mb["height"]),
-    ):
-        ya, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fa))
-        yb, _, _ = rgb_to_ycbcr_bt709(downsample_2x(fb))
-        scores.append(float(ssim(ya, yb, data_range=255.0)))
+    batch: list[tuple[np.ndarray, np.ndarray]] = []
+    workers = min(8, max(2, os.cpu_count() or 2))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for fa, fb in zip(
+            iter_frames_rgb(run_a, ma["width"], ma["height"]),
+            iter_frames_rgb(run_b, mb["width"], mb["height"]),
+        ):
+            batch.append((downsample_2x(fa), downsample_2x(fb)))
+            if len(batch) >= workers * 2:
+                scores.extend(pool.map(_pair_ssim, batch))
+                batch.clear()
+        if batch:
+            scores.extend(pool.map(_pair_ssim, batch))
     min_s = round(float(np.min(scores)) if scores else 0.0, 5)
     return {"metric": "ssim", "value": min_s, "threshold": threshold, "passed": min_s >= threshold}
 

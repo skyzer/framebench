@@ -13,6 +13,7 @@ PII-scrubbed result.v1.json receipt, and writes a harness-owned 4x3 PNG strip.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import secrets
@@ -256,19 +257,21 @@ def run_suite(
         ro_spec = json.loads(json.dumps(spec))
         ro_spec["require_audio"] = False
 
-        # Generate N_warm + 3 unique procedural mutations & their lossless references once for ALL engines
+        # Generate N_warm + 3 unique procedural mutations & their lossless references in parallel
         warm_specs: list[dict[str, Any]] = []
         warm_spec_paths: list[Path] = []
-        warm_refs: list[Path] = []
         for i in range(n_warm + 3):
             ms = generate_mutation(spec, round_seed, i)
             mp = tmp / f"spec_warm_{i}.json"
             mp.write_text(json.dumps(ms, indent=2), encoding="utf-8")
             warm_specs.append(ms)
             warm_spec_paths.append(mp)
-            warm_refs.append(
-                render_reference_ffv1(ms, tmp / f"ref_warm_{i}.mkv", REPO_ROOT, num_frames=long_frames, supersample=2)
-            )
+
+        def _build_warm_ref(i: int) -> Path:
+            return render_reference_ffv1(warm_specs[i], tmp / f"ref_warm_{i}.mkv", REPO_ROOT, num_frames=long_frames, supersample=2)
+
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+            warm_refs = list(pool.map(_build_warm_ref, range(len(warm_specs))))
         print(f"[T1-A] Ready: {len(warm_refs)} mutated references built.", flush=True)
 
         for eng in engines:
@@ -297,6 +300,7 @@ def run_suite(
             cold_runs, rss_cold = execute_trials_with_noise_gate(
                 _cold_trial, n_target=n_cold, telemetry_mode=telemetry_mode
             )
+            print(f"  [cold] {[round(r['value_s'], 3) for r in cold_runs]} passed={all_passed}", flush=True)
 
             # 1 untimed warmup on warm_0
             _run_engine_once(eng, warm_spec_paths[0], eng_dir / "warmup.mp4", long_frames, "x264", audio_long, warm_refs[0])
@@ -316,6 +320,7 @@ def run_suite(
             warm_runs, rss_warm = execute_trials_with_noise_gate(
                 _warm_trial, n_target=n_warm, telemetry_mode=telemetry_mode
             )
+            print(f"  [warm] {[round(r['value_s'], 3) for r in warm_runs]} passed={all_passed}", flush=True)
 
             # Render-only (lossless FFV1) runs (skip for ffmpeg-floor)
             ro_stats = None
@@ -339,6 +344,7 @@ def run_suite(
                     _ro_trial, n_target=n_ro, telemetry_mode=telemetry_mode
                 )
                 ro_stats = aggregate_timing_stats(ro_runs, min_valid=n_ro)
+                print(f"  [render-only] {[round(r['value_s'], 3) for r in ro_runs]} passed={all_passed}", flush=True)
 
             # Short slope runs (150f)
             def _short_trial(idx: int) -> dict[str, Any]:
