@@ -195,6 +195,10 @@ def run_engine_bench(
     gpu_driver: str | None,
     commit_sha: str,
     env: dict[str, Any],
+    bob_commit: str | None = None,
+    bob_variant: str | None = None,
+    bob_upstream_ref: str | None = None,
+    bob_release_date: str | None = None,
 ) -> tuple[Path, Path]:
     ver = _detect_version(bin_path, engine_name)
     arch = env["arch"]
@@ -202,6 +206,8 @@ def run_engine_bench(
     variant = f"{arch}-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
     if engine_name == "blender":
         variant = f"{arch}-bpy-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
+    elif engine_name == "bob" and bob_variant:
+        variant = bob_variant
 
     workdir = Path(tempfile.mkdtemp(prefix=f"fb_t2b_{engine_name}_"))
     out_glb = workdir / "turbofan_out.glb"
@@ -294,14 +300,30 @@ def run_engine_bench(
         return 0.0
 
     # Timed cold trials (3 sweeps) + untimed warmup + timed warm trials (5 sweeps)
+    timed_glbs: list[Path] = []
+
+    def _cold_cb(idx: int) -> dict[str, Any]:
+        g = workdir / f"cold_{idx}.glb"
+        res = run_sweep(g)
+        if res["returncode"] == 0 and g.exists():
+            timed_glbs.append(g)
+        return res
+
+    def _warm_cb(idx: int) -> dict[str, Any]:
+        g = workdir / f"warm_{idx}.glb"
+        res = run_sweep(g)
+        if res["returncode"] == 0 and g.exists():
+            timed_glbs.append(g)
+        return res
+
     cold_runs, rss_cold = execute_trials_with_noise_gate(
-        lambda idx: run_sweep(workdir / f"cold_{idx}.glb"),
+        _cold_cb,
         n_target=3,
         telemetry_mode="bare_metal_sensors",
     )
     run_sweep(out_glb)  # warmup + canonical audited .glb
     warm_runs, rss_warm = execute_trials_with_noise_gate(
-        lambda idx: run_sweep(workdir / f"warm_{idx}.glb"),
+        _warm_cb,
         n_target=5,
         telemetry_mode="bare_metal_sensors",
     )
@@ -323,12 +345,22 @@ def run_engine_bench(
             "passed": dup_ch <= 0.15,
         }
 
+    # Gate 100% of timed sweeps against verified out_glb
+    valid_count = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
+    all_timed_gated = len(timed_glbs) >= valid_count and valid_count > 0
+    for tg in timed_glbs:
+        if sha256_file(tg) != out_sha:
+            pt, pw = _inspect_glb_watertight(tg)
+            gp = compute_track2_cad_parity(tg, out_glb)
+            if not (pt == pw == 19 and _metric_val(gp, "chamfer_diag_pct") <= 0.15):
+                all_timed_gated = False
+
     # Cross-engine geometry parity vs reference .glb (if provided)
     max_hausdorff = 0.0
     parity_metrics = [
         {"name": "parts_watertight", "value": float(parts_wt), "threshold": float(parts_total), "passed": parts_wt == parts_total and parts_total == 19},
     ]
-    parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"]
+    parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"] and all_timed_gated
     if ref_glb is not None and ref_glb.exists():
         p = compute_track2_cad_parity(out_glb, ref_glb)
         ch_val = round(_metric_val(p, "chamfer_diag_pct"), 4)
@@ -359,9 +391,10 @@ def run_engine_bench(
         overall_status = "parity_fail"
         failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff}"
 
+    bin_size_mb = round(Path(bin_path).stat().st_size / (1024 * 1024), 2) if Path(bin_path).exists() else 1.0
     upstreams = {
-        "bob": ("https://github.com/Bndrwe/bob", "MIT", 1.0, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
-        "sculta": ("https://github.com/wrong-nebula/sculta", "GPL-3.0-only", 4.5, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
+        "bob": (bob_upstream_ref or "https://github.com/Bndrwe/bob/releases/tag/v1.0", "MIT", bin_size_mb, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
+        "sculta": ("https://github.com/wrong-nebula/sculta", "GPL-3.0-only", bin_size_mb if engine_name == "sculta" else 4.5, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
         "blender": ("https://www.blender.org/", "GPL-3.0-or-later", 1100.0, ["-b", "--factory-startup", "--python", "turbofan_bpy.py", "--", "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]),
     }
     uref, spdx, inst_mb, flags = upstreams[engine_name]
@@ -381,9 +414,9 @@ def run_engine_bench(
             "variant": variant,
             "version": ver,
             "latest_upstream_version": ver,
-            "commit": None,
+            "commit": bob_commit if engine_name == "bob" else None,
             "upstream_ref": uref,
-            "release_date_utc": None,
+            "release_date_utc": bob_release_date if engine_name == "bob" else None,
             "spdx": spdx,
             "codec_license_flags": [],
             "adapter_author": "maintainer",
@@ -429,7 +462,7 @@ def run_engine_bench(
         },
         "parity": {
             "passed": parity_passed,
-            "all_timed_runs_gated": True,
+            "all_timed_runs_gated": all_timed_gated,
             "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds",
             "determinism": det_obj,
             "max_dup_run": None,
@@ -475,17 +508,22 @@ def main() -> int:
     ap.add_argument("--strip-dir", required=True)
     ap.add_argument("--gpu-model", default=None)
     ap.add_argument("--gpu-driver", default=None)
+    ap.add_argument("--ref-glb", type=Path, default=None)
+    ap.add_argument("--bob-commit", default=None)
+    ap.add_argument("--bob-variant", default=None)
+    ap.add_argument("--bob-upstream-ref", default=None)
+    ap.add_argument("--bob-release-date", default=None)
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
 
     commit_sha = git_head_sha(REPO_ROOT, allow_dirty=args.allow_dirty)
     env = collect_allowlisted_env(gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, tenancy="local")
     strip_dir = Path(args.strip_dir)
-    ref_glb: Path | None = None
+    ref_glb: Path | None = args.ref_glb
 
     for item in args.engines:
         if item == "bob":
-            _, glb = run_engine_bench(engine_name="bob", bin_path=args.bob_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+            _, glb = run_engine_bench(engine_name="bob", bin_path=args.bob_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, bob_commit=args.bob_commit, bob_variant=args.bob_variant, bob_upstream_ref=args.bob_upstream_ref, bob_release_date=args.bob_release_date)
             if ref_glb is None:
                 ref_glb = glb
         elif item == "sculta":

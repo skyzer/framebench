@@ -191,20 +191,31 @@ def _sweep_32_cold(engine_bin: str, pipes: list[Path], out_dir: Path) -> tuple[d
     )
 
 
-def _engine_info(name: str, bin_path: str) -> dict[str, Any]:
-    ver_out = subprocess.check_output([bin_path, "--version"], text=True, stderr=subprocess.STDOUT).strip()
+def _engine_info(
+    name: str,
+    bin_path: str,
+    *,
+    bob_commit: str | None = None,
+    bob_variant: str | None = None,
+    bob_upstream_ref: str | None = None,
+    bob_release_date: str | None = None,
+) -> dict[str, Any]:
+    try:
+        ver_out = subprocess.check_output([bin_path, "--version"], text=True, stderr=subprocess.STDOUT).strip()
+    except subprocess.CalledProcessError:
+        ver_out = subprocess.check_output([bin_path, "version"], text=True, stderr=subprocess.STDOUT).strip()
     ver = ver_out.split()[-1].lstrip("v")
     size_mb = round(Path(bin_path).stat().st_size / (1024 * 1024), 2)
     if name == "bob":
         return {
             "meta": {
                 "name": "bob",
-                "variant": f"{os.uname().machine}-cold-cli-32",
+                "variant": bob_variant or f"{os.uname().machine}-cold-cli-32",
                 "version": ver,
                 "latest_upstream_version": ver,
-                "commit": None,
-                "upstream_ref": "https://github.com/Bndrwe/bob",
-                "release_date_utc": None,
+                "commit": bob_commit,
+                "upstream_ref": bob_upstream_ref or "https://github.com/Bndrwe/bob/releases/tag/v1.0",
+                "release_date_utc": bob_release_date,
                 "spdx": "MIT",
                 "codec_license_flags": [],
                 "adapter_author": "maintainer",
@@ -247,6 +258,10 @@ def run_t2_suite(
     tenancy: str,
     gpu_model: str | None,
     allow_dirty: bool,
+    bob_commit: str | None = None,
+    bob_variant: str | None = None,
+    bob_upstream_ref: str | None = None,
+    bob_release_date: str | None = None,
 ) -> list[Path]:
     pipes = sorted(TASKS_DIR.glob("*.pipe"))
     assert len(pipes) == 32, f"Expected 32 .pipe tasks in {TASKS_DIR}, found {len(pipes)}"
@@ -256,13 +271,23 @@ def run_t2_suite(
         tmp = Path(td)
         for name, bin_path in engines.items():
             print(f"\n=== Track 2 CAD 32-Part Cold Corpus: {name} ({bin_path}) ===", flush=True)
-            info = _engine_info(name, bin_path)
+            info = _engine_info(
+                name,
+                bin_path,
+                bob_commit=bob_commit,
+                bob_variant=bob_variant,
+                bob_upstream_ref=bob_upstream_ref,
+                bob_release_date=bob_release_date,
+            )
             all_part_ms: list[list[float]] = []
+            timed_sweep_dirs: list[Path] = []
 
             def _cold(idx: int) -> dict[str, Any]:
-                res, pms = _sweep_32_cold(bin_path, pipes, tmp / f"{name}_cold_{idx}")
+                d = tmp / f"{name}_cold_{idx}"
+                res, pms = _sweep_32_cold(bin_path, pipes, d)
                 if res["returncode"] == 0:
                     all_part_ms.append(pms)
+                    timed_sweep_dirs.append(d)
                 return res
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
@@ -270,9 +295,11 @@ def run_t2_suite(
             _sweep_32_cold(bin_path, pipes, tmp / f"{name}_warmup")
 
             def _warm(idx: int) -> dict[str, Any]:
-                res, pms = _sweep_32_cold(bin_path, pipes, tmp / f"{name}_warm_{idx}")
+                d = tmp / f"{name}_warm_{idx}"
+                res, pms = _sweep_32_cold(bin_path, pipes, d)
                 if res["returncode"] == 0:
                     all_part_ms.append(pms)
+                    timed_sweep_dirs.append(d)
                 return res
 
             warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
@@ -283,9 +310,23 @@ def run_t2_suite(
             _sweep_32_cold(bin_path, pipes, det_dir_b)
             glbs_a = [det_dir_a / f"{p.stem}.glb" for p in pipes]
             glbs_b = [det_dir_b / f"{p.stem}.glb" for p in pipes]
-            exact_matches = sum(1 for a, b in zip(glbs_a, glbs_b) if sha256_file(a) == sha256_file(b))
+            ref_shas = [sha256_file(a) for a in glbs_a]
+            exact_matches = sum(1 for sh, b in zip(ref_shas, glbs_b) if sh == sha256_file(b))
             det_ratio = round(exact_matches / len(pipes), 5)
             det = {"metric": "sha256_exact", "value": det_ratio, "threshold": 1.0, "passed": exact_matches == len(pipes)}
+
+            # Gate 100% of timed sweeps against verified glbs_a (exact SHA-256 or geometry fallback)
+            all_timed_gated = len(timed_sweep_dirs) >= sum(1 for r in (cold_runs + warm_runs) if r["valid"]) and len(timed_sweep_dirs) > 0
+            for sdir in timed_sweep_dirs:
+                for p, expected_sha, ref_a in zip(pipes, ref_shas, glbs_a):
+                    cand = sdir / f"{p.stem}.glb"
+                    if not cand.exists():
+                        all_timed_gated = False
+                        continue
+                    if sha256_file(cand) != expected_sha:
+                        ev_t = compute_track2_cad_parity(cand, ref_a)
+                        if not ev_t["passed"]:
+                            all_timed_gated = False
 
             # Geometric parity check on all 32 exported .glb meshes
             watertight_ok = 0
@@ -335,7 +376,7 @@ def run_t2_suite(
 
             all_runs = cold_runs + warm_runs
             max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
-            passed = bool(parity_ok and watertight_ok == len(pipes) and det["passed"])
+            passed = bool(parity_ok and watertight_ok == len(pipes) and det["passed"] and all_timed_gated)
             status = "ok" if (passed and cold_stats["status"] == "ok" and warm_stats["status"] == "ok") else ("parity_fail" if not passed else "noisy_invalid")
 
             metrics_list = [
@@ -398,7 +439,7 @@ def run_t2_suite(
                 },
                 "parity": {
                     "passed": passed,
-                    "all_timed_runs_gated": True,
+                    "all_timed_runs_gated": all_timed_gated,
                     "frame_coverage": "all_32_parts",
                     "determinism": det,
                     "max_dup_run": None,
@@ -449,6 +490,10 @@ def main() -> int:
     ap.add_argument("--strip-base-url", default="https://assets.framebench.ai")
     ap.add_argument("--tenancy", default="local")
     ap.add_argument("--gpu-model", default=None)
+    ap.add_argument("--bob-commit", default=None)
+    ap.add_argument("--bob-variant", default=None)
+    ap.add_argument("--bob-upstream-ref", default=None)
+    ap.add_argument("--bob-release-date", default=None)
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     engs: dict[str, str] = {}
@@ -468,6 +513,10 @@ def main() -> int:
         tenancy=args.tenancy,
         gpu_model=args.gpu_model,
         allow_dirty=args.allow_dirty,
+        bob_commit=args.bob_commit,
+        bob_variant=args.bob_variant,
+        bob_upstream_ref=args.bob_upstream_ref,
+        bob_release_date=args.bob_release_date,
     )
     return 0
 

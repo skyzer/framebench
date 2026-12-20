@@ -1,22 +1,38 @@
 # SPDX-License-Identifier: MIT
 name: bob
-version: "0.1.0"
-latest_upstream_version: "0.1.0"
+version: "1.0"
+latest_upstream_version: "1.0"
 spdx: MIT
 adapter_author: maintainer
-upstream_ref: "https://github.com/Bndrwe/bob"
-release_date_utc: "2026-12-10T00:00:00Z"
+upstream_ref: "https://github.com/Bndrwe/bob/releases/tag/v1.0"
+release_date_utc: "2026-12-20T16:07:01Z"
 tracks:
   - t2-a1-cad-corpus-32-cold
-  - t2-b-hero-assembly
-  - t3-b-pbr-orbit-anim
+  - t2-b-turbofan-cad-assembly
+  - t3-c-galleon-ocean-world
 variants:
-  - id: x86_64-O3-cold-cli
-    flags: ["eval", "--json", "--scene"]
+  - id: x86_64-cold-cli-10
+    flags: ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]
     daemon_used: false
     codec_license_flags: []
-  - id: cpu-24t-pt-undenoised
-    flags: ["render", "--samples=64", "--no-denoise"]
+  - id: x86_64-cold-cli-32
+    flags: ["eval", "--out", "<part>.glb", "<part>.pipe"]
     daemon_used: false
-    codec_license_flags: ["libx264-gpl-source-built"]
+    codec_license_flags: []
+  - id: arm64-metal-pr84-cold-cli-10
+    flags: ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]
+    daemon_used: false
+    codec_license_flags: []
+  - id: arm64-metal-pr84-cold-cli-32
+    flags: ["eval", "--out", "<part>.glb", "<part>.pipe"]
+    daemon_used: false
+    codec_license_flags: []
+  - id: metal-pr84-pt-undenoised-64spp
+    flags: ["render", "--gpu", "--spp", "64", "bounces=6", "denoise=false", "tonemap=agx"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: metal-pr84-pt-denoised-64spp
+    flags: ["render", "--gpu", "--spp", "64", "bounces=6", "denoise=true", "tonemap=agx"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
 cache_paths: []
