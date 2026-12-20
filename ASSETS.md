@@ -36,6 +36,11 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | `web/assets/videos/t3_galleon_cycles_v3.mp4` | Step 3 (`T3-C` Dutch Galleon Cycles Metal) | `960×540` | `CC0-1.0` | `42f1af12bae0646b795e7a61b180fbf8e26d30c55804ad38a1aade265645c1f4` |
 | `web/assets/videos/t3_galleon_eevee_v3.mp4` | Step 3 (`T3-C` Dutch Galleon EEVEE Next) | `960×540` | `CC0-1.0` | `6ca21976bedac87549a561856b024fb48b876882d6261812f0e7355a6bc884ac` |
 | `web/assets/videos/t4_galleon_encode_v3.mp4` | Step 4 (`T4-B` Dutch Galleon Cinema Encode) | `960×540` | `CC0-1.0` | `f9403d3eed4388fc24b3aa2d31e474e3c92888b77a4cb598d8ed667e79fd788f` |
+| `web/assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4` | Visual Proof Tab 2 (`T1-A` fframes vs. Playwright packed side-by-side) | `1920×540` | `CC0-1.0` | `547270a3a4624f586a1c48574c00c2f99e75ca8cd3b4801319cfc56d350fab2f` |
+| `web/assets/videos/cmp_t2_turbofan_bob_vs_blender_v1.mp4` | Visual Proof Tab 1 (`T2-B` Bob vs. Blender Turbofan `.glb` packed side-by-side) | `1920×540` | `CC0-1.0` | `d349c214f8b332d6bb612aa9a88e5b64b6f7aef1d31df5a35d80ac3049b1b64e` |
+| `web/assets/videos/cmp_t3_galleon_cycles_vs_eevee_v1.mp4` | Visual Proof Tab 3 (`T3-C` Cycles vs. EEVEE Galleon packed side-by-side) | `1920×540` | `CC0-1.0` | `265785e0eccb758a95bb668d16af306d4aff8ab52a89cdd070876925d85fc04d` |
+| `web/assets/videos/cmp_t4_encode_av1_vs_x264_v1.mp4` | Visual Proof Tab 4 (`T4-B` AV1 NVENC vs. libx264 2× macro crop `960×540 @ 520,440`) | `1920×540` | `CC0-1.0` | `ec03c5552a263eb3d217b093e0b4bb78f4e42bb23197699a5b075ee9f2b79ea9` |
+| `web/assets/cmp_t4_still_f60_v1.png` | Visual Proof Tab 4 lossless decoded frame #60 (`AV1 NVENC` vs. `libx264` 2× macro crop) | `1920×540` | `CC0-1.0` | `0a481b7a292880d3bdfbb1f038dfcb61054db614429c966b7e810e32c53b1e54` |
 
 ## Canonical SIL OFL 1.1 Fonts (`specs/t1-a-explainer-core/fonts/`)
 

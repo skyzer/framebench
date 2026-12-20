@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FrameBench — Which tool is faster, and at which step?</title>
-<meta name="description" content="Same job, same machine, verified output. Wall-clock benchmarks for CAD meshes, 2D motion graphics, 3D PBR worlds, and video encoding.">
+<title>FrameBench — Open benchmarks for 3D, CAD, and video rendering tools</title>
+<meta name="description" content="FrameBench times 3D modeling, CAD meshing, motion graphics, path tracing, and video encoding tools on the same job and machine, with verified output parity.">
 <link rel="icon" type="image/svg+xml" href="./assets/brand/framebench_icon_v1.svg">
 <link rel="apple-touch-icon" href="./assets/brand/framebench_icon_v1.png">
-<meta property="og:title" content="FrameBench — Which tool is faster, and at which step?">
-<meta property="og:description" content="Same job, same machine, verified output. Wall-clock benchmarks for CAD, 2D motion, 3D path tracing, and video encoding.">
+<meta property="og:title" content="FrameBench — Open benchmarks for 3D, CAD, and video rendering tools">
+<meta property="og:description" content="Wall-clock speed and verified output parity across 3D CAD modeling, 2D motion graphics, path-traced rendering, and video encoding.">
 <meta property="og:image" content="https://framebench.ai/assets/brand/framebench_og_v1.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -152,22 +152,36 @@
     transition: all 0.12s;
   }
   .audit-btn:hover { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
+  .submit-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #ffffff;
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .submit-btn-primary:hover { background: #1e293b; border-color: #1e293b; }
 
   /* ── Hero + Compact Machine Dropdown ── */
-  .hero { padding: 26px 0 14px; }
+  .hero { padding: 26px 0 12px; }
   .hero h1 {
-    margin: 0 0 6px;
-    font-size: clamp(25px, 2.8vw, 33px);
+    margin: 0 0 8px;
+    font-size: clamp(24px, 2.75vw, 33px);
     line-height: 1.15;
     font-weight: 700;
     letter-spacing: -0.03em;
     color: var(--ink);
   }
   .hero-sub {
-    margin: 0 0 16px;
-    max-width: 680px;
+    margin: 0 0 18px;
+    max-width: 760px;
     font-size: 14.5px;
-    line-height: 1.5;
+    line-height: 1.55;
     color: var(--ink-2);
   }
 
@@ -185,16 +199,27 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  .machine-add {
+  .add-machine-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--ink-3);
+    gap: 6px;
+    border: 1px solid var(--line-strong);
+    background: #ffffff;
+    color: var(--ink);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: all 0.14s;
     white-space: nowrap;
   }
-  .machine-add:hover { color: var(--accent); text-decoration: underline; }
+  .add-machine-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .matrix-deck {
+    margin: 2px 0 10px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
 
   /* Reusable Accessible Dropdown Component (Homepage Machine + Drawer Run Config) */
   .fb-dropdown {
@@ -1098,6 +1123,8 @@
     font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 600;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     pointer-events: none;
@@ -1117,13 +1144,212 @@
   }
 
   /* ── Below-Fold Sections ── */
-  .section-divider { border-top: 1px solid var(--line); padding: 46px 0 54px; }
+  .section-divider { border-top: 1px solid var(--line); padding: 42px 0 54px; }
+
+  /* Multi-Tab Interactive Visual Compare Showcase */
+  .cmp-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  .cmp-tab {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 9px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: all 0.14s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmp-tab:hover { color: var(--ink); }
+  .cmp-tab.active {
+    background: #ffffff;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  .cmp-tab.active .ico { color: var(--accent); }
+  .cmp-tab-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .cmp-tab-tag.fail { background: var(--fail-bg); color: var(--fail); }
+  .cmp-tab-tag.fast { background: var(--pass-bg); color: var(--pass); }
+
+  .wipe-wrap canvas.cmp-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    transition: filter 0.15s ease;
+  }
+  .wipe-wrap.is-diff-mode canvas.cmp-canvas {
+    filter: brightness(8) contrast(1.35);
+  }
+  .wipe-wrap.is-diff-mode .wipe-divider,
+  .wipe-wrap.is-diff-mode .wipe-knob,
+  .wipe-wrap.is-diff-mode .wipe-range,
+  .wipe-wrap.is-diff-mode .wipe-badge.right {
+    display: none;
+  }
+  .wipe-badge.neutral { background: rgba(255, 255, 255, 0.94); color: var(--ink); }
+  .wipe-badge.ref { background: rgba(239, 246, 255, 0.95); color: var(--accent); }
+  .wipe-badge.diff { background: rgba(15, 23, 42, 0.86); color: #ffffff; }
+
+  .cmp-controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .cmp-btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cmp-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--line-strong);
+    background: #ffffff;
+    color: var(--ink-2);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: all 0.12s;
+  }
+  .cmp-ctrl-btn:hover { background: var(--surface); color: var(--ink); }
+  .cmp-ctrl-btn.active { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+  .cmp-links-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+  .cmp-links-row a, .cmp-links-row button {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 500;
+  }
+  .cmp-links-row a:hover, .cmp-links-row button:hover { text-decoration: underline; }
+
+  /* Submit / Dispute Drawer Styles */
+  .submit-section {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .submit-section:first-child { padding-top: 4px; }
+  .submit-section:last-child { border-bottom: 0; }
+  .submit-section h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .submit-section p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .cmd-box {
+    position: relative;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 76px 12px 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    margin-bottom: 14px;
+  }
+  .cmd-box pre { margin: 0; white-space: pre; }
+  .copy-btn {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
+  .submit-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-solid-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--ink);
+    color: #ffffff;
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: opacity 0.12s;
+  }
+  .btn-solid-link:hover { opacity: 0.9; }
+  .btn-outline-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line-strong);
+    background: #ffffff;
+    color: var(--ink);
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: all 0.12s;
+  }
+  .btn-outline-link:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
   .spotlight-grid {
     display: grid;
     grid-template-columns: 1.38fr 1fr;
-    gap: 40px;
-    align-items: center;
+    gap: 38px;
+    align-items: start;
   }
   .spotlight-copy h2 {
     margin: 6px 0 10px;
@@ -1229,6 +1455,10 @@
   }
   @media (max-width: 680px) {
     aside.slide-drawer { width: 100vw; border-left: 0; }
+    .cmp-tabs-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cmp-tab { padding: 8px 6px; font-size: 12px; gap: 5px; }
+    .cmp-tab-tag { display: none; }
+    .topbar-right .gh-top-link { display: none; }
     .drawer-header { padding: 10px 14px; align-items: flex-start; gap: 8px; }
     .step-tabs {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1252,8 +1482,12 @@
     .help-popover { left: auto; right: 0; width: min(320px, 88vw); }
   }
   @media (max-width: 560px) {
-    .wipe-badge { font-size: 9px; padding: 3px 6px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-    .topbar-inner { gap: 10px; }
+    .wipe-badge { font-size: 9px; padding: 3px 6px; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+    header.topbar .wrap { padding: 0 12px; }
+    .topbar-inner { gap: 8px; }
+    .topbar-right { gap: 6px; }
+    .brand { font-size: 15px; gap: 7px; }
+    .audit-btn, .submit-btn-primary { padding: 5px 8px; font-size: 11.5px; gap: 4px; }
     .round-tag { display: none; }
   }
 </style>
@@ -1269,12 +1503,13 @@
     </a>
     <nav class="navlinks" aria-label="Primary">
       <a href="#matrix">Matrix</a>
-      <a href="#fast-but-wrong">Parity Proof</a>
+      <a href="#compare">Visual Proof</a>
       <a href="#method">Method</a>
     </nav>
     <div class="topbar-right">
       <button type="button" class="audit-btn" id="open-audit-btn" aria-label="Open Audit Log">Audit Log</button>
-      <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener">GitHub ↗</a>
+      <button type="button" class="submit-btn-primary" id="open-submit-btn" aria-label="Submit a benchmark run or review">Submit a Run</button>
+      <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener" class="gh-top-link">GitHub ↗</a>
     </div>
   </div>
 </header>
@@ -1283,14 +1518,14 @@
   <!-- HERO + COMPACT MACHINE DROPDOWN -->
   <section class="hero">
     <div class="wrap">
-      <h1>Which tool is faster, and at which step?</h1>
+      <h1>Open benchmarks for 3D modeling, rendering, and video tools.</h1>
       <p class="hero-sub">
-        Same job, same machine, verified output. Specialized tools replace one step of the pipeline—not all of Blender.
+        See which tool is fastest at each step: building CAD meshes, rendering 2D motion graphics, path-tracing 3D scenes, and encoding video. Same job, same machine, output verified to match—for code-driven pipelines, not generative AI.
       </p>
 
       <div class="machine-bar">
         <div class="machine-bar-left" id="machine-switcher"></div>
-        <a href="https://github.com/skyzer/framebench#submit-a-result" target="_blank" rel="noopener" class="machine-add" id="submit-machine-link">+ Submit a machine ↗</a>
+        <button type="button" class="add-machine-btn" id="open-submit-machine-btn">+ Add your machine</button>
       </div>
     </div>
   </section>
@@ -1299,6 +1534,7 @@
   <section class="matrix-section" id="matrix" aria-labelledby="matrix-heading">
     <div class="wrap">
       <h2 id="matrix-heading" class="sr-only">Pipeline Benchmark Matrix</h2>
+      <p class="matrix-deck">Specialized tools replace one step of the pipeline—not all of Blender.</p>
       <div class="matrix-scroll">
         <table class="matrix" id="matrix-table">
           <colgroup>
@@ -1325,32 +1561,38 @@
     </div>
   </section>
 
-  <!-- SECTION 2: FAST, BUT FAILS PARITY SPOTLIGHT (230K-TRI GALLEON OCEAN WORLD) -->
-  <section class="section-divider" id="fast-but-wrong">
+  <!-- SECTION 2: MULTI-TAB INTERACTIVE DRAG-TO-COMPARE VISUAL PROOF -->
+  <section class="section-divider" id="compare">
+    <span id="fast-but-wrong" aria-hidden="true"></span>
     <div class="wrap">
+      <div class="cmp-tabs-bar" id="cmp-tabs" role="tablist" aria-label="Visual output comparisons"></div>
       <div class="spotlight-grid">
         <div>
-          <div class="wipe-wrap" id="spotlight-wipe">
-            <video id="spot-v-right" src="./assets/videos/t3_galleon_eevee_v3.mp4" autoplay loop muted playsinline></video>
-            <div class="wipe-top-clip" id="spot-clip">
-              <video id="spot-v-left" src="./assets/videos/t3_galleon_cycles_v3.mp4" autoplay loop muted playsinline></video>
+          <div class="wipe-wrap" id="cmp-wipe">
+            <video id="cmp-video" muted loop playsinline preload="auto" style="display:none" crossorigin="anonymous"></video>
+            <canvas id="cmp-canvas" class="cmp-canvas" width="960" height="540" role="img" aria-label="Interactive side-by-side visual output comparison"></canvas>
+            <div class="wipe-divider" id="cmp-div"></div>
+            <div class="wipe-knob" id="cmp-knob">⇄</div>
+            <span class="wipe-badge left" id="cmp-badge-left"></span>
+            <span class="wipe-badge right" id="cmp-badge-right"></span>
+            <input type="range" min="4" max="96" value="52" class="wipe-range" id="cmp-range" aria-label="Drag divider to compare left and right outputs">
+          </div>
+          <div class="cmp-controls-bar">
+            <div class="cmp-btn-group">
+              <button type="button" class="cmp-ctrl-btn active" id="cmp-mode-wipe">Drag Compare</button>
+              <button type="button" class="cmp-ctrl-btn" id="cmp-mode-diff">×8 Pixel Diff</button>
+              <button type="button" class="cmp-ctrl-btn" id="cmp-btn-play">Pause</button>
+              <button type="button" class="cmp-ctrl-btn" id="cmp-btn-still" style="display:none">Lossless Still (f60)</button>
             </div>
-            <div class="wipe-divider" id="spot-div"></div>
-            <div class="wipe-knob" id="spot-knob">⇄</div>
-            <span class="wipe-badge left" id="spot-badge-left">CYCLES · PASS</span>
-            <span class="wipe-badge right" id="spot-badge-right">EEVEE NEXT · FAIL</span>
-            <input type="range" min="5" max="95" value="52" class="wipe-range" id="spot-range" aria-label="Drag to compare Cycles path tracing against EEVEE Next">
+            <span class="media-spec-text" id="cmp-caption"></span>
           </div>
-          <div class="media-caption-bar">
-            <span class="media-spec-text" id="spot-caption">230K-triangle CC0 Dutch Galleon + 4 km sunset ocean</span>
-            <a id="spot-strip-link" href="#" target="_blank" rel="noopener" class="mono" style="font-size:11.5px;color:var(--fail)">Inspect EEVEE 4×3 Strip ↗</a>
-          </div>
+          <div class="cmp-links-row" id="cmp-links"></div>
         </div>
         <div class="spotlight-copy">
-          <h2>Fast, but fails path-traced parity.</h2>
-          <p id="spot-p1"></p>
-          <p id="spot-p2"></p>
-          <div class="spotlight-stats" id="spot-stats"></div>
+          <h2 id="cmp-title"></h2>
+          <p id="cmp-p1"></p>
+          <p id="cmp-p2"></p>
+          <div class="spotlight-stats" id="cmp-stats"></div>
         </div>
       </div>
     </div>
@@ -1467,6 +1709,41 @@
   </div>
 </aside>
 
+<!-- SUBMIT A RUN / DISPUTE A RESULT DRAWER (#submit) -->
+<aside class="slide-drawer" id="submit-drawer" aria-hidden="true" aria-modal="true" role="dialog" aria-label="Submit a benchmark run or dispute a result">
+  <div class="drawer-header">
+    <span style="font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:8px" id="submit-drawer-title">Submit a Run or Dispute</span>
+    <button type="button" class="drawer-close" id="submit-close" aria-label="Close submit panel">Close</button>
+  </div>
+  <div class="drawer-body">
+    <div class="submit-section">
+      <span class="part-tag" id="tag-submit-run">1. Submit a machine or engine run</span>
+      <h3>Run the open harness on your workstation</h3>
+      <p>Every benchmark on FrameBench is reproducible from our MIT/CC0 repository. Clone the harness, run any step on your GPU or CPU (macOS, Linux, or Windows), verify schema &amp; PII scrubbing, and open a pull request with your JSON receipts and 4×3 audit strips.</p>
+      <div class="cmd-box">
+        <button type="button" class="copy-btn" id="copy-cmd-btn">Copy</button>
+        <pre id="submit-cmd-text">git clone https://github.com/skyzer/framebench &amp;&amp; cd framebench
+uv sync
+uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp/strips</pre>
+      </div>
+      <div class="submit-actions">
+        <a href="https://github.com/skyzer/framebench/pulls" target="_blank" rel="noopener" class="btn-solid-link">Open Pull Request on GitHub ↗</a>
+        <a href="https://github.com/skyzer/framebench#submit-a-result" target="_blank" rel="noopener" class="btn-outline-link">Read Full Harness Guide ↗</a>
+      </div>
+    </div>
+
+    <div class="submit-section">
+      <span class="part-tag" id="tag-submit-dispute">2. Review or dispute a result</span>
+      <h3>Flag a questionable number, unfair flag, or missing tool</h3>
+      <p>Think an engine was tested with suboptimal flags, hit thermal noise, or deserves a different parity gate? Open a public review issue on GitHub—or click <strong>Dispute this result</strong> inside any receipt in the Audit Log to pre-fill the exact receipt path and hardware metadata.</p>
+      <div class="submit-actions">
+        <a href="https://github.com/skyzer/framebench/issues/new?title=Benchmark+Review%3A+&amp;body=**Receipt+or+Step%3A**+%0A**Machine%3A**+%0A**What+looks+wrong+or+unfair%3A**+%0A**Suggested+fix+or+flags%3A**+" target="_blank" rel="noopener" class="btn-outline-link">Open a Review / Dispute Issue ↗</a>
+        <button type="button" class="btn-outline-link" id="submit-open-audit-btn">Browse Receipts in Audit Log</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <span style="display:inline-flex;align-items:center;gap:8px">
@@ -1478,7 +1755,7 @@
       <a href="./data.json" class="mono">data.json</a>
       <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener">GitHub Repo</a>
       <a href="https://github.com/skyzer/framebench/blob/main/ASSETS.md" target="_blank" rel="noopener">Asset Licenses</a>
-      <a href="https://github.com/skyzer/framebench#submit-a-result" target="_blank" rel="noopener">Submit a Run</a>
+      <button type="button" class="footer-audit-link" id="footer-submit-btn">Submit a Run</button>
     </div>
   </div>
 </footer>
@@ -1524,7 +1801,10 @@
     filetext: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
     chevron: '<polyline points="6 9 12 15 18 9"/>',
     help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>'
   };
 
   function icon(name, extraCls = "") {
@@ -2407,18 +2687,23 @@
     });
   }
 
-  // ── Drawer Open / Close (Inspector + Secondary Audit Log) ──
+  // ── Drawer Open / Close (Inspector + Audit Log + Submit/Dispute) ──
   function closeAllDrawers() {
     closeDropdowns();
+    const wasSubmit = openPanel === "submit";
     openPanel = null;
-    ["inspector-drawer", "audit-drawer"].forEach(id => {
+    ["inspector-drawer", "audit-drawer", "submit-drawer"].forEach(id => {
       const el = document.getElementById(id);
+      if (!el) return;
       el.classList.remove("open");
       el.setAttribute("aria-hidden", "true");
     });
     document.getElementById("drawer-backdrop").classList.remove("open");
     document.body.style.overflow = "";
     if (replayRaf) { cancelAnimationFrame(replayRaf); replayRaf = null; }
+    if (wasSubmit && window.location.hash === "#submit") {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     renderMatrix();
     if (lastTriggerEl) {
       const sel = lastTriggerEl;
@@ -2440,8 +2725,10 @@
     } else if (!step.modes.some(x => x.id === activeModeByStep[stepId])) {
       activeModeByStep[stepId] = step.modes[0].id;
     }
-    document.getElementById("audit-drawer").classList.remove("open");
-    document.getElementById("audit-drawer").setAttribute("aria-hidden", "true");
+    ["audit-drawer", "submit-drawer"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
+    });
     openPanel = "inspector";
     document.getElementById("inspector-drawer").classList.add("open");
     document.getElementById("inspector-drawer").setAttribute("aria-hidden", "false");
@@ -2454,8 +2741,10 @@
 
   function openAuditDrawer(triggerEl = null) {
     lastTriggerEl = triggerEl || document.activeElement;
-    document.getElementById("inspector-drawer").classList.remove("open");
-    document.getElementById("inspector-drawer").setAttribute("aria-hidden", "true");
+    ["inspector-drawer", "submit-drawer"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
+    });
     openPanel = "audit";
     document.getElementById("audit-drawer").classList.add("open");
     document.getElementById("audit-drawer").setAttribute("aria-hidden", "false");
@@ -2463,6 +2752,23 @@
     document.body.style.overflow = "hidden";
     renderReceipts();
     document.getElementById("audit-close").focus();
+  }
+
+  function openSubmitDrawer(triggerEl = null) {
+    lastTriggerEl = triggerEl || document.activeElement;
+    ["inspector-drawer", "audit-drawer"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
+    });
+    openPanel = "submit";
+    document.getElementById("submit-drawer").classList.add("open");
+    document.getElementById("submit-drawer").setAttribute("aria-hidden", "false");
+    document.getElementById("drawer-backdrop").classList.add("open");
+    document.body.style.overflow = "hidden";
+    if (window.location.hash !== "#submit") {
+      history.replaceState(null, "", "#submit");
+    }
+    document.getElementById("submit-close").focus();
   }
 
   function getModeReceipts(step, mode) {
@@ -2966,51 +3272,335 @@
     replayRaf = requestAnimationFrame(tick);
   }
 
-  // ── Spotlight (Dutch Galleon Ocean World Cycles vs EEVEE) ──
-  function renderSpotlight() {
+  // ── Multi-Tab Frame-Exact Canvas Drag-to-Compare Visual Proof (#compare) ──
+  let activeCmpTab = "pbr"; // Default: 3D Render (Cycles vs EEVEE parity failure)
+  let cmpMode = "wipe";     // "wipe" | "diff"
+  let cmpPaused = false;
+  let cmpUseStill = false;
+  let cmpStillImg = null;
+  let cmpRaf = null;
+  let cmpTabData = [];
+
+  function buildCompareTabsData() {
+    // Tab 1: CAD Mesh (Bob vs Blender bpy — 19-assembly Turbofan)
+    const bobTf = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "bob" && r.outcome.status === "ok");
+    const blTfCold = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "cold-cli-10-builds" && r.outcome.status === "ok");
+    const blTfWarm = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds" && r.outcome.status === "ok");
+    const bobT = bobTf ? fmtS(bobTf.timings.warm_iter_s.median) : "0.290s";
+    const blColdT = blTfCold ? fmtS(blTfCold.timings.warm_iter_s.median) : "4.74s";
+    const blWarmT = blTfWarm ? fmtS(blTfWarm.timings.warm_iter_s.median) : "1.91s";
+    const bobColdX = bobTf && blTfCold ? fmtX(blTfCold.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median) : "16.3×";
+    const bobWarmX = bobTf && blTfWarm ? fmtX(blTfWarm.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median) : "6.58×";
+    const blHaus = blTfCold ? blTfCold.track_ext.track2_cad.max_hausdorff_diag_pct.toFixed(2) : "0.83";
+
+    // Tab 2: 2D Motion (fframes vs Playwright Chromium)
+    const ffT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "fframes" && r.engine.variant.includes("skia-cpu"));
+    const pwT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "playwright-canvas");
+    const ffT = ffT1 ? fmtS(ffT1.timings.warm_iter_s.median) : "0.693s";
+    const pwT = pwT1 ? fmtS(pwT1.timings.warm_iter_s.median) : "25.50s";
+    const ffX = ffT1 && pwT1 ? fmtX(pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median) : "36.8×";
+    const ffSsim = ffT1 ? getMetric(ffT1, "luma_ssim_non_text_median").toFixed(3) : "0.992";
+    const pwSsim = pwT1 ? getMetric(pwT1, "luma_ssim_non_text_median").toFixed(3) : "0.993";
+
+    // Tab 3: 3D Render (Cycles OptiX vs EEVEE Next — Dutch Galleon)
     const pbrSpec = activePbrSpecId();
     const cy = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix") && r.outcome.status === "ok")
             || findOne(r => r.spec_id === pbrSpec && r.outcome.status === "ok");
     const ee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === (cy ? cy.run.tier_id : "tier-workstation-apple-silicon") && r.engine.variant.includes("eevee"))
             || findOne(r => r.spec_id === pbrSpec && r.outcome.status !== "ok");
-    if (!cy || !ee) return;
+    const cyT = cy ? fmtS(cy.timings.warm_iter_s.median) : "14.55s";
+    const eeT = ee ? fmtS(ee.timings.warm_iter_s.median) : "5.93s";
+    const cyRoi = cy ? getMetric(cy, "luma_ssim_text_roi_median").toFixed(3) : "0.974";
+    const eeRoi = ee ? getMetric(ee, "luma_ssim_text_roi_median").toFixed(3) : "0.809";
+    const cyDe = cy ? getMetric(cy, "accent_delta_e2000_median").toFixed(2) : "3.49";
+    const eeDe = ee ? getMetric(ee, "accent_delta_e2000_median").toFixed(2) : "11.29";
+    const cyMach = cy ? tierMeta(cy.run.tier_id).short : "RTX PRO 6000 PC";
+    const fakeX = cy && ee ? (cy.timings.warm_iter_s.median / ee.timings.warm_iter_s.median).toFixed(2) : "2.45";
 
-    const cyT = fmtS(cy.timings.warm_iter_s.median);
-    const eeT = fmtS(ee.timings.warm_iter_s.median);
-    const mach = tierMeta(cy.run.tier_id).short;
-    const cyRoi = getMetric(cy, "luma_ssim_text_roi_median");
-    const eeRoi = getMetric(ee, "luma_ssim_text_roi_median");
-    const cyDe = getMetric(cy, "accent_delta_e2000_median");
-    const eeDe = getMetric(ee, "accent_delta_e2000_median");
+    // Tab 4: Video Encode (AV1 NVENC vs libx264 — 2x macro crop)
+    const av1 = findOne(r => r.spec_id === "t4-b-cinema-encode-pareto" && r.engine.variant.includes("av1_nvenc") && r.outcome.status === "ok");
+    const x264 = findOne(r => r.spec_id === "t4-b-cinema-encode-pareto" && r.engine.variant.includes("libx264") && r.outcome.status === "ok");
+    const av1T = av1 ? fmtS(av1.timings.warm_iter_s.median) : "0.471s";
+    const x264T = x264 ? fmtS(x264.timings.warm_iter_s.median) : "0.801s";
+    const av1Bps = av1 ? getBitrateMbps(av1).toFixed(2) : "3.88";
+    const x264Bps = x264 ? getBitrateMbps(x264).toFixed(2) : "7.25";
+    const av1Vmaf = av1 ? getVmaf(av1).toFixed(2) : "95.38";
+    const x264Vmaf = x264 ? getVmaf(x264).toFixed(2) : "95.23";
+    const encX = av1 && x264 ? fmtX(x264.timings.warm_iter_s.median / av1.timings.warm_iter_s.median) : "1.70×";
+    const encBitrateSave = av1 && x264 ? ((1 - getBitrateMbps(av1) / getBitrateMbps(x264)) * 100).toFixed(1) : "46.5";
+    const encSizeSave = "45.7";
 
-    document.getElementById("spot-badge-left").textContent =
-      `${engineDisplayName(cy).replace("Blender ", "").toUpperCase()} · PASS · ${cyT}`;
-    document.getElementById("spot-badge-right").textContent =
-      `EEVEE NEXT · FAIL · ROI ${eeRoi.toFixed(3)} · ${eeT}`;
-    document.getElementById("spot-caption").textContent =
-      `230K-triangle CC0 Dutch Galleon + 4 km sunset ocean (${mach})`;
-    const stripLink = document.getElementById("spot-strip-link");
-    if (ee.parity.strip_url) { stripLink.href = ee.parity.strip_url; stripLink.style.display = ""; }
-    else stripLink.style.display = "none";
+    return [
+      {
+        id: "cad",
+        stepId: "cad",
+        label: "CAD Mesh",
+        icon: "box",
+        tag: bobColdX,
+        tagCls: "fast",
+        video: "./assets/videos/cmp_t2_turbofan_bob_vs_blender_v1.mp4",
+        leftBadge: `BOB 0.1.0 · ${bobT} · PASS`,
+        rightBadge: `BLENDER BPY · ${blColdT} · 1.0×`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right ref",
+        caption: "Both timed .glb outputs rendered in the identical Cycles turntable (CAD build timed, not render)",
+        title: `${bobColdX} faster CAD mesh builds, same 19-part jet engine.`,
+        p1: `Drag across the 19-assembly <strong>CNC Aerospace Turbofan Cutaway</strong>: left is the welded <span class="mono">.glb</span> built by <strong>Bob 0.1.0</strong> in <strong>${bobT}</strong> (10 cold CLI builds, 29 ms/engine); right is the matched <strong>Blender 5.2.2 bpy</strong> <span class="mono">.glb</span> in <strong>${blColdT}</strong> cold (<strong>${blWarmT}</strong> warm) on the same <strong>RTX PRO 6000 PC</strong>.`,
+        p2: `Both exported <span class="mono">.glb</span> meshes were placed into the exact same Cycles studio turntable for visual inspection—the timed benchmark measures CAD mesh build &amp; export only, not Cycles rendering. Both pass <strong>19/19 watertight</strong> (zero open/non-manifold edges) and <strong>Hausdorff99 = ${blHaus}%</strong> of bounding-box diagonal (gate ≤ 3.5%). Switch to <strong>×8 Pixel Diff</strong> to confirm geometry parity.`,
+        stats: [
+          { label: "Bob 0.1.0 (10 cold CLIs)", col: "var(--pass)", num: bobT, meta: `${bobColdX} vs cold · ${bobWarmX} vs warm · 19/19 WT ✓` },
+          { label: "Blender 5.2.2 bpy (1.0× ref)", col: "var(--accent)", num: blColdT, meta: `${blWarmT} warm · Haus99 ${blHaus}% ✓` }
+        ],
+        links: [
+          ...(bobTf && bobTf.parity.strip_url ? [{ label: "Bob 4×3 Strip ↗", href: bobTf.parity.strip_url }] : []),
+          ...(blTfCold && blTfCold.parity.strip_url ? [{ label: "Blender 4×3 Strip ↗", href: blTfCold.parity.strip_url }] : []),
+          { label: "Inspect Step 1 data →", stepId: "cad" }
+        ]
+      },
+      {
+        id: "motion",
+        stepId: "motion",
+        label: "2D Motion",
+        icon: "motion",
+        tag: ffX,
+        tagCls: "fast",
+        video: "./assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4",
+        leftBadge: `FFRAMES 1.5 · ${ffT} · PASS`,
+        rightBadge: `PLAYWRIGHT · ${pwT} · 1.0×`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right ref",
+        caption: "Real T1-A 1080p30 outputs (180f preview slice from 600f benchmark · Apple M5 Ultra)",
+        title: `${ffX} faster 2D motion video, pixel-verified to match.`,
+        p1: `Drag across the animated bars, bezier curve, frosted pill, and word-synced captions: left is rendered in-process by <strong>fframes 1.5.0</strong> (Rust + Skia) in <strong>${ffT}</strong>; right is rendered by <strong>Playwright Chromium 1.58</strong> in <strong>${pwT}</strong> on the same <strong>Apple M5 Ultra</strong>.`,
+        p2: `Both outputs are graded against an independent lossless 2× SSAA reference: fframes scores <strong>SSIM ${ffSsim}</strong> vs Playwright’s <strong>${pwSsim}</strong> (gate ≥ 0.972). Click <strong>×8 Pixel Diff</strong> to verify the frame collapses to black with only sub-pixel font anti-aliasing edges.`,
+        stats: [
+          { label: "fframes 1.5.0 (skia-cpu)", col: "var(--pass)", num: ffT, meta: `${ffX} faster · SSIM ${ffSsim} ✓` },
+          { label: "Playwright Chromium (1.0× ref)", col: "var(--accent)", num: pwT, meta: `600f 1080p30 · SSIM ${pwSsim} ✓` }
+        ],
+        links: [
+          ...(ffT1 && ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
+          ...(pwT1 && pwT1.parity.strip_url ? [{ label: "Playwright 4×3 Strip ↗", href: pwT1.parity.strip_url }] : []),
+          { label: "Inspect Step 2 data →", stepId: "motion" }
+        ]
+      },
+      {
+        id: "pbr",
+        stepId: "pbr",
+        label: "3D Render",
+        icon: "raytrace",
+        tag: "FAIL",
+        tagCls: "fail",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_eevee_v1.mp4",
+        leftBadge: `${cy ? engineDisplayName(cy).replace("Blender ", "").toUpperCase() : "CYCLES OPTIX"} · PASS · ${cyT}`,
+        rightBadge: `EEVEE NEXT · FAIL · ${eeT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: `230K-triangle CC0 Dutch Galleon + 4 km sunset ocean (${cyMach})`,
+        title: "Fast, but fails path-traced parity.",
+        p1: `On our 230K-triangle <strong>Dutch Galleon Sunset Ocean World</strong> (${cyMach}), Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>${eeT}</strong> vs <strong>${cyT}</strong> for ${cy ? engineDisplayName(cy) : "Cycles OptiX"}. If FrameBench only timed speed, EEVEE would look <strong>${fakeX}× faster</strong>.`,
+        p2: `Drag the divider across the hull and ocean surface—or click <strong>×8 Pixel Diff</strong>: EEVEE drops the dark ocean hull reflection so the ship floats like a cutout, failing BOTH Water Reflection ROI SSIM (<strong>${eeRoi}</strong> vs. ≥ 0.90) AND color error (<strong>ΔE2000 = ${eeDe}</strong> vs. ≤ 4.0). FrameBench marks it <strong>PARITY FAIL</strong> and awards no speedup.`,
+        stats: [
+          { label: `${cy ? engineDisplayName(cy) : "Cycles OptiX"} (PASS)`, col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
+          { label: "EEVEE Next (Unranked)", col: "var(--fail)", num: eeT, strike: true, meta: `Water ROI ${eeRoi} · ΔE ${eeDe} ✕` }
+        ],
+        links: [
+          ...(ee && ee.parity.strip_url ? [{ label: "Inspect EEVEE 4×3 Strip ↗", href: ee.parity.strip_url, color: "var(--fail)" }] : []),
+          { label: "Inspect Step 3 data →", stepId: "pbr" }
+        ]
+      },
+      {
+        id: "encode",
+        stepId: "encode",
+        label: "Video Encode",
+        icon: "codec",
+        tag: `46% smaller`,
+        tagCls: "fast",
+        video: "./assets/videos/cmp_t4_encode_av1_vs_x264_v1.mp4",
+        stillUrl: "./assets/cmp_t4_still_f60_v1.png",
+        leftBadge: `AV1 NVENC · ${av1Bps} Mbps · ${av1T}`,
+        rightBadge: `LIBX264 · ${x264Bps} Mbps · ${x264T}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right ref",
+        caption: "Hardware AV1 vs. software H.264 on 120f (includes startup) · 2× macro crop (960×540 @ 520,440); ×8 Diff uses lossless f60 PNG",
+        title: `Same VMAF 95.0 fidelity, ${encBitrateSave}% lower bitrate.`,
+        p1: `Hardware AV1 (<strong>AV1 NVENC p5</strong>) vs. software H.264 (<strong>libx264 medium</strong>) compressing the identical 120-frame (4.0s) 1080p30 <strong>Dutch Galleon cinema clip with 35mm sensor grain</strong> on <strong>RTX PRO 6000 PC</strong>, binary-searched into VMAF-NEG 95.0 ± 0.5. AV1 NVENC hit VMAF-NEG <strong>${av1Vmaf}</strong> at <strong>${av1Bps} Mbps</strong> (1.91 MB) in <strong>${av1T}</strong>—<strong>${encX} faster encode</strong> on 120f (includes startup) and <strong>${encBitrateSave}% lower video bitrate</strong> (${encSizeSave}% smaller MP4 vs. libx264’s ${x264Bps} Mbps / 3.53 MB).`,
+        p2: `Because full-frame scaling hides codec micro-detail, this viewer shows a fixed <strong>2× macro crop</strong> (<span class="mono">960×540 @ 520,440</span>) across rigging, sails, water ripples, and sensor grain. Both <strong>Lossless Still (f60)</strong> and <strong>×8 Pixel Diff</strong> compare untouched decoded PNG frames with zero preview re-encoding, or download the original timed MP4s below.`,
+        stats: [
+          { label: "FFmpeg AV1 NVENC (p5)", col: "var(--pass)", num: `${av1Bps} Mbps`, meta: `${av1T} (${encX} faster encode) · 1.91 MB · VMAF ${av1Vmaf} ✓` },
+          { label: "FFmpeg libx264 (medium ref)", col: "var(--accent)", num: `${x264Bps} Mbps`, meta: `${x264T} (1.0× ref) · 3.53 MB · VMAF ${x264Vmaf} ✓` }
+        ],
+        links: [
+          { label: "Original AV1 MP4 (1.91 MB) ↗", href: "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t4b_av1_nvenc_orig_v1.mp4" },
+          { label: "Original x264 MP4 (3.53 MB) ↗", href: "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t4b_libx264_orig_v1.mp4" },
+          { label: "Inspect Step 4 data →", stepId: "encode" }
+        ]
+      }
+    ];
+  }
 
-    const fakeX = (cy.timings.warm_iter_s.median / ee.timings.warm_iter_s.median).toFixed(2);
-    document.getElementById("spot-p1").innerHTML =
-      `On our 230K-triangle <strong>Dutch Galleon Sunset Ocean World</strong> (${mach}), Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>${eeT}</strong> vs <strong>${cyT}</strong> for ${engineDisplayName(cy)}. If FrameBench only timed speed, EEVEE would look <strong>${fakeX}× faster</strong>.`;
-    document.getElementById("spot-p2").innerHTML =
-      `Drag the divider across the hull and ocean surface: compared against the 192 spp path-traced reference, EEVEE drops the dark ocean hull reflection so the ship floats like a cutout, failing BOTH Water Reflection ROI SSIM (<strong>${eeRoi.toFixed(3)}</strong> vs. ≥ 0.90) AND color error (<strong>ΔE2000 = ${eeDe.toFixed(2)}</strong> vs. ≤ 4.0). FrameBench marks it <strong>PARITY FAIL</strong> and awards no speedup.`;
+  function drawCompareCanvas() {
+    const canvas = document.getElementById("cmp-canvas");
+    const video = document.getElementById("cmp-video");
+    const range = document.getElementById("cmp-range");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const cw = canvas.width, ch = canvas.height;
 
-    document.getElementById("spot-stats").innerHTML = `
+    const src = (cmpUseStill && cmpStillImg && cmpStillImg.complete && cmpStillImg.naturalWidth > 0)
+      ? cmpStillImg
+      : (video && video.readyState >= 2 && video.videoWidth > 0 ? video : null);
+    if (!src) return;
+
+    const sw = (src.videoWidth || src.naturalWidth) / 2;
+    const sh = src.videoHeight || src.naturalHeight;
+    if (!sw || !sh) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (cmpMode === "diff") {
+      ctx.drawImage(src, 0, 0, sw, sh, 0, 0, cw, ch);
+      ctx.globalCompositeOperation = "difference";
+      ctx.drawImage(src, sw, 0, sw, sh, 0, 0, cw, ch);
+    } else {
+      const pct = Number(range.value) / 100;
+      const splitX = Math.round(cw * pct);
+      // Draw right side full
+      ctx.drawImage(src, sw, 0, sw, sh, 0, 0, cw, ch);
+      // Clip and draw left side
+      ctx.beginPath();
+      ctx.rect(0, 0, splitX, ch);
+      ctx.clip();
+      ctx.drawImage(src, 0, 0, sw, sh, 0, 0, cw, ch);
+    }
+    ctx.restore();
+  }
+
+  function startCompareLoop() {
+    if (cmpRaf) cancelAnimationFrame(cmpRaf);
+    const loop = () => {
+      drawCompareCanvas();
+      cmpRaf = requestAnimationFrame(loop);
+    };
+    cmpRaf = requestAnimationFrame(loop);
+  }
+
+  function syncCompareOverlay() {
+    const wipe = document.getElementById("cmp-wipe");
+    const range = document.getElementById("cmp-range");
+    const div = document.getElementById("cmp-div");
+    const knob = document.getElementById("cmp-knob");
+    const pct = Number(range.value);
+    div.style.left = `${pct}%`;
+    knob.style.left = `${pct}%`;
+    wipe.classList.toggle("is-diff-mode", cmpMode === "diff");
+    const tab = cmpTabData.find(t => t.id === activeCmpTab) || cmpTabData[2];
+    const bl = document.getElementById("cmp-badge-left");
+    const br = document.getElementById("cmp-badge-right");
+    if (tab) {
+      document.getElementById("cmp-canvas").setAttribute("aria-label", `${tab.label} visual comparison: ${tab.leftBadge} vs ${tab.rightBadge}`);
+      if (cmpMode === "diff") {
+        bl.className = "wipe-badge left diff";
+        bl.textContent = cmpUseStill
+          ? "×8 PIXEL DIFF (LOSSLESS PNG) · BLACK = IDENTICAL"
+          : "×8 PIXEL DIFF · BLACK = IDENTICAL · EDGE SHIMMER NORMAL ON PASS";
+      } else {
+        bl.className = `wipe-badge ${tab.leftBadgeCls || "left"}`;
+        bl.textContent = cmpUseStill ? `${tab.leftBadge.replace(/ · [0-9.]+s$/, "")} · PNG` : tab.leftBadge;
+        br.className = `wipe-badge ${tab.rightBadgeCls || "right"}`;
+        br.textContent = tab.rightBadge;
+      }
+    }
+    document.getElementById("cmp-mode-wipe").classList.toggle("active", cmpMode === "wipe");
+    document.getElementById("cmp-mode-diff").classList.toggle("active", cmpMode === "diff");
+    document.getElementById("cmp-btn-play").textContent = cmpPaused ? "Play" : "Pause";
+    const stillBtn = document.getElementById("cmp-btn-still");
+    if (tab && tab.stillUrl) {
+      stillBtn.style.display = "";
+      stillBtn.classList.toggle("active", cmpUseStill);
+    } else {
+      stillBtn.style.display = "none";
+    }
+    drawCompareCanvas();
+  }
+
+  function renderCompareSection(focusActiveTab = false) {
+    cmpTabData = buildCompareTabsData();
+    const tab = cmpTabData.find(t => t.id === activeCmpTab) || cmpTabData[2];
+    activeCmpTab = tab.id;
+
+    // Render 4 tabs in matrix order
+    const tabBar = document.getElementById("cmp-tabs");
+    tabBar.innerHTML = cmpTabData.map(t => `
+      <button type="button" role="tab" aria-selected="${t.id === tab.id}" tabindex="${t.id === tab.id ? "0" : "-1"}" class="cmp-tab ${t.id === tab.id ? "active" : ""}" data-cmp="${t.id}">
+        ${icon(t.icon, "ico-sm")}
+        <span>${t.label}</span>
+        <span class="cmp-tab-tag ${t.tagCls}">${t.tag}</span>
+      </button>
+    `).join("");
+
+    const btns = Array.from(tabBar.querySelectorAll(".cmp-tab"));
+    const selectTab = (id, focusAfter = false) => {
+      activeCmpTab = id;
+      cmpUseStill = false;
+      cmpMode = "wipe";
+      renderCompareSection(focusAfter);
+    };
+    btns.forEach((b, idx) => {
+      b.addEventListener("click", () => selectTab(b.dataset.cmp, false));
+      b.addEventListener("keydown", e => {
+        if (e.key === "ArrowRight") { e.preventDefault(); selectTab(btns[(idx + 1) % btns.length].dataset.cmp, true); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); selectTab(btns[(idx - 1 + btns.length) % btns.length].dataset.cmp, true); }
+        else if (e.key === "Home") { e.preventDefault(); selectTab(btns[0].dataset.cmp, true); }
+        else if (e.key === "End") { e.preventDefault(); selectTab(btns[btns.length - 1].dataset.cmp, true); }
+      });
+    });
+    if (focusActiveTab) tabBar.querySelector(`.cmp-tab[data-cmp="${tab.id}"]`)?.focus();
+
+    // Load packed video + optional lossless still
+    const video = document.getElementById("cmp-video");
+    if (video.getAttribute("data-src") !== tab.video) {
+      video.setAttribute("data-src", tab.video);
+      video.src = tab.video;
+      video.load();
+    }
+    cmpPaused = prefersReducedMotion();
+    if (cmpPaused) video.pause();
+    else video.play().catch(() => {});
+
+    if (tab.stillUrl) {
+      cmpStillImg = new Image();
+      cmpStillImg.onload = () => drawCompareCanvas();
+      cmpStillImg.src = tab.stillUrl;
+    } else {
+      cmpStillImg = null;
+      cmpUseStill = false;
+    }
+
+    document.getElementById("cmp-caption").textContent = tab.caption;
+    document.getElementById("cmp-title").textContent = tab.title;
+    document.getElementById("cmp-p1").innerHTML = tab.p1;
+    document.getElementById("cmp-p2").innerHTML = tab.p2;
+    document.getElementById("cmp-stats").innerHTML = tab.stats.map(st => `
       <div>
-        <div class="stat-col-label" style="color:var(--pass)">${engineDisplayName(cy)} (PASS)</div>
-        <div class="stat-col-num">${cyT}</div>
-        <div class="stat-col-meta">Water ROI ${cyRoi.toFixed(3)} · ΔE ${cyDe.toFixed(2)} ✓</div>
+        <div class="stat-col-label" style="color:${st.col}">${st.label}</div>
+        <div class="stat-col-num" style="${st.strike ? "text-decoration:line-through;color:var(--fail)" : ""}">${st.num}</div>
+        <div class="stat-col-meta">${st.meta}</div>
       </div>
-      <div>
-        <div class="stat-col-label" style="color:var(--fail)">EEVEE Next (Unranked)</div>
-        <div class="stat-col-num" style="text-decoration:line-through;color:var(--fail)">${eeT}</div>
-        <div class="stat-col-meta">Water ROI ${eeRoi.toFixed(3)} · ΔE ${eeDe.toFixed(2)} ✕</div>
-      </div>
-    `;
+    `).join("");
+
+    const linksEl = document.getElementById("cmp-links");
+    linksEl.innerHTML = (tab.links || []).map(l => l.stepId
+      ? `<button type="button" data-open-step="${l.stepId}">${l.label}</button>`
+      : `<a href="${l.href}" target="_blank" rel="noopener" ${l.color ? `style="color:${l.color}"` : ""}>${l.label}</a>`
+    ).join("");
+    linksEl.querySelectorAll("button[data-open-step]").forEach(btn => {
+      btn.addEventListener("click", () => openInspector(btn.dataset.openStep, btn));
+    });
+
+    syncCompareOverlay();
+    startCompareLoop();
   }
 
   // ── Synced Split-Screen Video Wipe ──
@@ -3101,6 +3691,7 @@
               <div class="detail-actions">
                 <a href="${REPO_BLOB}${r.path}" target="_blank" rel="noopener">JSON on GitHub ↗</a>
                 ${r.parity.strip_url ? `<a href="${r.parity.strip_url}" target="_blank" rel="noopener">Full 4×3 Audit Strip ↗</a>` : ""}
+                <a href="https://github.com/skyzer/framebench/issues/new?title=${encodeURIComponent(`Dispute: ${engineDisplayName(r)} on ${machine} (${r.spec_id})`) }&amp;body=${encodeURIComponent(`**Receipt:** ${r.path}\n**Machine:** ${machine}\n**Tool:** ${engineDisplayName(r)} v${r.engine.version}\n**Warm median:** ${fmtS(warm.median)}\n\n**Issue / proposed correction:**\n`)}" target="_blank" rel="noopener" style="color:var(--fail)">Dispute this result ↗</a>
               </div>
             </div>
             <div>${r.parity.strip_url ? `<img class="detail-strip-img" src="${r.parity.strip_url}" alt="4×3 audit strip">` : ""}</div>
@@ -3129,9 +3720,15 @@
 
   // Static icon-enriched UI chrome (zero redundant filler labels!)
   document.getElementById("open-audit-btn").innerHTML = `${icon("filetext", "ico-sm")}Audit Log`;
+  document.getElementById("open-submit-btn").innerHTML = `${icon("upload", "ico-sm")}Submit a Run`;
+  document.getElementById("open-submit-machine-btn").innerHTML = `${icon("plus", "ico-sm")}Add your machine`;
   document.getElementById("audit-drawer-title").innerHTML = `${icon("filetext")}Audit Log`;
+  document.getElementById("submit-drawer-title").innerHTML = `${icon("upload")}Submit a Run or Dispute`;
+  document.getElementById("tag-submit-run").innerHTML = `${icon("terminal", "ico-sm")}1. Submit a Run`;
+  document.getElementById("tag-submit-dispute").innerHTML = `${icon("flag", "ico-sm")}2. Review or Dispute`;
   document.getElementById("drawer-close").innerHTML = `${icon("close", "ico-sm")}<span class="close-label">Close</span>`;
   document.getElementById("audit-close").innerHTML = `${icon("close", "ico-sm")}<span class="close-label">Close</span>`;
+  document.getElementById("submit-close").innerHTML = `${icon("close", "ico-sm")}<span class="close-label">Close</span>`;
   document.getElementById("tag-result").innerHTML = `${icon("play", "ico-sm")}1. Output`;
   document.getElementById("tag-job").innerHTML = `${icon("target", "ico-sm")}2. The Job`;
   document.getElementById("tag-hood").innerHTML = `${icon("workflow", "ico-sm")}3. Pipeline`;
@@ -3157,9 +3754,55 @@
   document.addEventListener("click", () => closeDropdowns(false));
   document.getElementById("open-audit-btn").addEventListener("click", e => openAuditDrawer(e.currentTarget));
   document.getElementById("footer-audit-btn").addEventListener("click", e => openAuditDrawer(e.currentTarget));
+  document.getElementById("open-submit-btn").addEventListener("click", e => openSubmitDrawer(e.currentTarget));
+  document.getElementById("open-submit-machine-btn").addEventListener("click", e => openSubmitDrawer(e.currentTarget));
+  document.getElementById("footer-submit-btn").addEventListener("click", e => openSubmitDrawer(e.currentTarget));
+  document.getElementById("submit-open-audit-btn").addEventListener("click", e => openAuditDrawer(e.currentTarget));
   document.getElementById("drawer-close").addEventListener("click", closeAllDrawers);
   document.getElementById("audit-close").addEventListener("click", closeAllDrawers);
+  document.getElementById("submit-close").addEventListener("click", closeAllDrawers);
   document.getElementById("drawer-backdrop").addEventListener("click", closeAllDrawers);
+
+  document.getElementById("copy-cmd-btn").addEventListener("click", e => {
+    const btn = e.currentTarget;
+    const txt = document.getElementById("submit-cmd-text").textContent;
+    navigator.clipboard?.writeText(txt).then(() => {
+      btn.textContent = "Copied ✓";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+    }).catch(() => {});
+  });
+
+  document.getElementById("cmp-range").addEventListener("input", () => syncCompareOverlay());
+  document.getElementById("cmp-mode-wipe").addEventListener("click", () => { cmpMode = "wipe"; syncCompareOverlay(); });
+  document.getElementById("cmp-mode-diff").addEventListener("click", () => {
+    cmpMode = "diff";
+    if (cmpStillImg) {
+      cmpUseStill = true;
+      cmpPaused = true;
+      document.getElementById("cmp-video").pause();
+    }
+    syncCompareOverlay();
+  });
+  document.getElementById("cmp-btn-play").addEventListener("click", () => {
+    const video = document.getElementById("cmp-video");
+    cmpPaused = !cmpPaused;
+    if (cmpPaused) {
+      video.pause();
+      if (cmpStillImg) cmpUseStill = true;
+    } else {
+      cmpUseStill = false;
+      video.play().catch(() => {});
+    }
+    syncCompareOverlay();
+  });
+  document.getElementById("cmp-btn-still").addEventListener("click", () => {
+    const video = document.getElementById("cmp-video");
+    cmpUseStill = !cmpUseStill;
+    if (cmpUseStill) { cmpPaused = true; video.pause(); }
+    else { cmpPaused = false; video.play().catch(() => {}); }
+    syncCompareOverlay();
+  });
+
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if (document.querySelector(".fb-dd-menu.open, .help-popover.open")) {
@@ -3168,6 +3811,10 @@
         closeAllDrawers();
       }
     }
+  });
+
+  window.addEventListener("hashchange", () => {
+    if (window.location.hash === "#submit" && openPanel !== "submit") openSubmitDrawer();
   });
 
   document.querySelectorAll("#speed-toggle button").forEach(btn => {
@@ -3186,15 +3833,14 @@
     });
   });
 
-  initWipe("spot-range", "spot-clip", "spot-div", "spot-knob", "spot-v-left", "spot-v-right");
-
   fetch("./data.json")
     .then(r => r.json())
     .then(payload => {
       ALL = payload.results || [];
       renderMachineSwitcher();
       renderMatrix();
-      renderSpotlight();
+      renderCompareSection();
+      if (window.location.hash === "#submit") openSubmitDrawer();
     })
     .catch(err => console.error("Failed to load data.json:", err));
 })();
