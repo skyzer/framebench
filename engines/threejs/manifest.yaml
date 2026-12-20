@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+name: threejs
+version: "0.187.0"
+latest_upstream_version: "0.187.0"
+spdx: MIT
+adapter_author: maintainer
+upstream_ref: "https://threejs.org/"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t3-c-galleon-ocean-world
+variants:
+  - id: webgl2-chromium-metal
+    flags: ["--use-gl=angle", "--use-angle=metal", "WebGLRenderer", "PCFShadowMap", "2048px", "AgX", "rt=off", "no-reflection-pass"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths: []

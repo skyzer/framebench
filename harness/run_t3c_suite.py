@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Track 3C (T3-C) Dutch Galleon Sunset Ocean World benchmark runner (Blender Cycles/EEVEE).
+"""Track 3C (T3-C) Dutch Galleon Sunset Ocean World — Offline Cycles Compatibility Gate (Blender).
 
-Renders the 230K-triangle CC0-1.0 Dutch Galleon + 4km displaced sunset ocean world
-across Cycles OptiX / CUDA / Metal / EEVEE Next, gates output fidelity against a
-high-sample converged Cycles reference (including dedicated water-reflection ROI SSIM),
-verifies determinism, writes 4x3 R2 audit strips, and emits schema-validated result.v1.json.
+Renders the 267,416-triangle CC0-1.0 Dutch Galleon + 4km displaced sunset ocean world
+across Cycles OptiX / CUDA / Metal / EEVEE Next, gates EVERY timed run (cold, warm, short)
+against converged 192-spp Cycles references (separate 18f and 6f references), verifies
+determinism, separates render-only vs canonical-encode vs end-to-end clocks, writes
+4x3 R2 audit strips, and emits schema-validated result.v1.json receipts.
 """
 from __future__ import annotations
 
@@ -76,6 +77,16 @@ def _ensure_blend(spec: dict[str, Any], blend_path: Path) -> Path:
     return blend_path
 
 
+def _combine_runs_with_offset(base_runs: list[dict[str, Any]], extra_s: list[float]) -> list[dict[str, Any]]:
+    combined = []
+    for i, r in enumerate(base_runs):
+        add = extra_s[i] if i < len(extra_s) else 0.0
+        nr = dict(r)
+        nr["value_s"] = round(float(r["value_s"]) + add, 5)
+        combined.append(nr)
+    return combined
+
+
 def run_t3c_suite(
     blender_bin: str,
     blend_path: Path,
@@ -104,25 +115,29 @@ def run_t3c_suite(
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         ref_backend = next((b for b in backends if b in ("OPTIX", "CUDA", "METAL")), backends[0])
-        print(f"[T3-C] Rendering converged {ref_samples}-spp reference via {ref_backend} ({long_frames}f)...", flush=True)
-        ref_dir = tmp / "ref_pngs"
-        subprocess.run(
-            [
-                blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
-                "--python", str(ADAPTER), "--",
-                "--spec", str(SPEC_PATH),
-                "--blend", str(blend),
-                "--out-dir", str(ref_dir),
-                "--backend", ref_backend,
-                "--samples", str(ref_samples),
-                "--frames", str(long_frames),
-            ],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-        ref_mkv = tmp / "ref_t3c.mkv"
-        _png_seq_to_ffv1(ref_dir, ref_mkv, fps=fps)
 
-        # Gate whole frame + water-reflection ROI box (catches missing ocean hull reflection in rasterizers)
+        def _render_ref(frames: int, out_mkv: Path) -> Path:
+            print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f)...", flush=True)
+            rdir = tmp / f"ref_{frames}f"
+            subprocess.run(
+                [
+                    blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
+                    "--python", str(ADAPTER), "--",
+                    "--spec", str(SPEC_PATH),
+                    "--blend", str(blend),
+                    "--out-dir", str(rdir),
+                    "--backend", ref_backend,
+                    "--samples", str(ref_samples),
+                    "--frames", str(frames),
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            _png_seq_to_ffv1(rdir, out_mkv, fps=fps)
+            return out_mkv
+
+        ref_long_mkv = _render_ref(long_frames, tmp / f"ref_t3c_{long_frames}f.mkv")
+        ref_short_mkv = _render_ref(short_frames, tmp / f"ref_t3c_{short_frames}f.mkv")
+
         roi_box = spec["reflection_roi_box"]
         parity_spec = {
             "width": spec["width"],
@@ -145,9 +160,14 @@ def run_t3c_suite(
         for backend in backends:
             subtrack = "raster-realtime" if backend == "EEVEE" else "pt-undenoised"
             variant = f"{backend.lower()}-{subtrack}-{samples}spp"
+            det_thresh = float(
+                spec["determinism_threshold_deterministic"]
+                if subtrack == "raster-realtime"
+                else spec["determinism_threshold_stochastic"]
+            )
             print(f"\n=== Track 3C Galleon Ocean World: Blender {bver} {variant} ===", flush=True)
 
-            def _run_render(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path]:
+            def _run_render(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
                 odir = tmp / f"{backend}_{tag}"
                 cmd = [
                     blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
@@ -162,70 +182,123 @@ def run_t3c_suite(
                 res = run_timed_subprocess(cmd, timeout_s=900)
                 mkv = tmp / f"{backend}_{tag}.mkv"
                 mp4 = tmp / f"{backend}_{tag}.mp4"
-                if res["returncode"] == 0:
+                enc_res: dict[str, Any] | None = None
+                if res["returncode"] == 0 and not res["timed_out"]:
                     _png_seq_to_ffv1(odir, mkv, fps=fps)
-                    enc = encode_canonical_x264(mkv, mp4)
-                    res["encode_s"] = enc["elapsed_s"]
-                else:
-                    res["encode_s"] = 0.0
-                return res, mkv, mp4
+                    enc_res = encode_canonical_x264(mkv, mp4)
+                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
+                        res["returncode"] = enc_res["returncode"] or 1
+                return res, mkv, mp4, enc_res
 
-            last_mp4: Path | None = None
-            enc_times: list[float] = []
+            cold_mp4s: list[Path] = []
+            warm_mp4s: list[Path] = []
+            short_mp4s: list[Path] = []
+            cold_enc_s: list[float] = []
+            warm_enc_s: list[float] = []
+            enc_records: list[dict[str, Any]] = []
+            gated_evals_long: list[dict[str, Any]] = []
+            gated_evals_short: list[dict[str, Any]] = []
+
+            def _record_enc(enc_res: dict[str, Any] | None) -> float:
+                if enc_res is None:
+                    enc_records.append({
+                        "instance_idx": 0, "run_idx": len(enc_records), "value_s": 0.0,
+                        "valid": False, "invalid_reason": "render_failed",
+                        "canary_drift_pct": None, "steal_pct": None,
+                    })
+                    return 0.0
+                ok_enc = (enc_res["returncode"] == 0 and not enc_res["timed_out"])
+                enc_records.append({
+                    "instance_idx": 0, "run_idx": len(enc_records),
+                    "value_s": round(float(enc_res["elapsed_s"]), 5),
+                    "valid": ok_enc,
+                    "invalid_reason": None if ok_enc else f"rc={enc_res['returncode']}",
+                    "canary_drift_pct": round(float(enc_res["canary_drift_pct"]), 4),
+                    "steal_pct": enc_res["steal_pct"],
+                })
+                return float(enc_res["elapsed_s"])
 
             def _cold(idx: int) -> dict[str, Any]:
-                nonlocal last_mp4
-                r, _, mp4 = _run_render(long_frames, f"cold_{idx}")
-                last_mp4 = mp4
-                enc_times.append(r["encode_s"])
+                r, _, mp4, enc_res = _run_render(long_frames, f"cold_{idx}")
+                es = _record_enc(enc_res)
+                cold_enc_s.append(es)
+                if r["returncode"] == 0 and mp4.exists():
+                    cold_mp4s.append(mp4)
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
             _run_render(long_frames, "warmup")
 
             def _warm(idx: int) -> dict[str, Any]:
-                r, _, _ = _run_render(long_frames, f"warm_{idx}")
-                enc_times.append(r["encode_s"])
+                r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
+                es = _record_enc(enc_res)
+                warm_enc_s.append(es)
+                if r["returncode"] == 0 and mp4.exists():
+                    warm_mp4s.append(mp4)
                 return r
 
             warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
+            _run_render(short_frames, "short_warmup")
 
             def _short(idx: int) -> dict[str, Any]:
-                r, _, _ = _run_render(short_frames, f"short_{idx}")
+                r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
+                if r["returncode"] == 0 and mp4.exists():
+                    short_mp4s.append(mp4)
                 return r
 
             short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
 
-            # Determinism across 2 independent runs
-            _, _, mp4_a = _run_render(short_frames, "det_a")
-            _, _, mp4_b = _run_render(short_frames, "det_b")
-            det = compute_video_determinism(mp4_a, mp4_b, threshold=0.985)
+            # Gate EVERY timed output (cold + warm against 18f ref; short against 6f ref)
+            for mp4 in cold_mp4s + warm_mp4s:
+                gated_evals_long.append(compute_track1_metrics(mp4, ref_long_mkv, parity_spec, check_container_tags=True))
+            for mp4 in short_mp4s:
+                gated_evals_short.append(compute_track1_metrics(mp4, ref_short_mkv, parity_spec, check_container_tags=True))
 
-            assert last_mp4 is not None
-            parity_eval = compute_track1_metrics(last_mp4, ref_mkv, parity_spec, check_container_tags=True)
+            # Determinism across 2 independent runs (6f)
+            _, _, mp4_a, _ = _run_render(short_frames, "det_a")
+            _, _, mp4_b, _ = _run_render(short_frames, "det_b")
+            det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
 
-            cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
-            warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
+            valid_timed_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
+            gated_total = len(gated_evals_long) + len(gated_evals_short)
+            all_timed_gated = (gated_total >= valid_timed_total and valid_timed_total > 0)
+
+            assert warm_mp4s and gated_evals_long, "No valid warm MP4 available for audit"
+            # Representative metrics from last warm trial; pass flag fails-closed across ALL timed trials!
+            rep_mp4 = warm_mp4s[-1]
+            rep_eval = gated_evals_long[-1]
+            all_long_ok = all(ev["passed"] for ev in gated_evals_long)
+            all_short_ok = all(ev["passed"] for ev in gated_evals_short)
+
+            cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
+            cold_total_stats = aggregate_timing_stats(_combine_runs_with_offset(cold_runs, cold_enc_s), min_valid=3)
+            render_only_stats = aggregate_timing_stats(warm_runs, min_valid=5)
+            warm_iter_stats = aggregate_timing_stats(_combine_runs_with_offset(warm_runs, warm_enc_s), min_valid=5)
             short_stats = aggregate_timing_stats(short_runs, min_valid=3)
-            enc_stats = aggregate_timing_stats(
-                [{"instance_idx": 0, "run_idx": i, "value_s": round(v, 5), "valid": True, "invalid_reason": None, "canary_drift_pct": 0.0, "steal_pct": None} for i, v in enumerate(enc_times)],
-                min_valid=3,
-            )
+            enc_stats = aggregate_timing_stats(enc_records, min_valid=3)
             slope = compute_steady_slope(
-                short_frames, short_stats["median"], long_frames, warm_stats["median"],
-                status="ok" if (short_stats["status"] == "ok" and warm_stats["status"] == "ok") else "noisy_invalid",
+                short_frames, short_stats["median"], long_frames, render_only_stats["median"],
+                status="ok" if (short_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
             )
 
             rel_strip = Path(round_id) / tier_id / f"t3c_{backend.lower()}_{subtrack.replace('-', '_')}.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_audit_strip(last_mp4, strip_path)
+            strip_sha = generate_audit_strip(rep_mp4, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
 
-            passed = bool(parity_eval["passed"] and det["passed"])
+            passed = bool(all_long_ok and all_short_ok and det["passed"] and all_timed_gated)
             all_runs = cold_runs + warm_runs + short_runs
             max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
             steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
-            status = "ok" if (passed and cold_stats["status"] == "ok" and warm_stats["status"] == "ok") else ("parity_fail" if not passed else "noisy_invalid")
+            status = (
+                "ok"
+                if (passed and warm_iter_stats["status"] == "ok" and render_only_stats["status"] == "ok")
+                else ("parity_fail" if not passed else "noisy_invalid")
+            )
+
+            flags = ["--backend", backend, "--samples", str(samples), "AgX-Punchy", "denoise=off"]
+            if backend == "EEVEE":
+                flags.append("eevee_raytracing=off")
 
             result = {
                 "schema_version": "1.0",
@@ -247,7 +320,7 @@ def run_t3c_suite(
                     "spdx": "GPL-3.0-or-later",
                     "codec_license_flags": ["libx264-gpl-canonical-profile"],
                     "adapter_author": "maintainer",
-                    "flags": ["--backend", backend, "--samples", str(samples), "AgX-Punchy", "denoise=off"],
+                    "flags": flags,
                     "daemon_used": False,
                     "lockfile_sha256": None,
                     "image_digest": None,
@@ -266,27 +339,27 @@ def run_t3c_suite(
                 "timings": {
                     "install_s": 0.0,
                     "build_s": 0.0,
-                    "cold_render_s": cold_stats,
+                    "cold_render_s": cold_render_stats,
                     "canonical_encode_s": enc_stats,
-                    "cold_total_s": cold_stats,
-                    "warm_iter_s": warm_stats,
-                    "render_only_s": warm_stats,
+                    "cold_total_s": cold_total_stats,
+                    "warm_iter_s": warm_iter_stats,
+                    "render_only_s": render_only_stats,
                     "steady_slope": slope,
                 },
                 "resources": {
                     "peak_rss_mb": max(rss_cold, rss_warm, rss_short),
                     "peak_vram_mb": None,
                     "install_size_mb": 0.0,
-                    "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_stats["median"], long_frames / float(fps)),
+                    "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_iter_stats["median"], long_frames / float(fps)),
                 },
                 "parity": {
                     "passed": passed,
-                    "all_timed_runs_gated": True,
-                    "frame_coverage": f"all_{long_frames}_frames",
+                    "all_timed_runs_gated": all_timed_gated,
+                    "frame_coverage": f"all_{long_frames}_frames_x_{len(gated_evals_long)}_and_{short_frames}f_x_{len(gated_evals_short)}",
                     "determinism": det,
-                    "max_dup_run": parity_eval["max_dup_run"],
-                    "metrics": parity_eval["metrics"],
-                    "output_sha256": parity_eval["output_sha256"],
+                    "max_dup_run": max(ev["max_dup_run"] for ev in gated_evals_long),
+                    "metrics": rep_eval["metrics"],
+                    "output_sha256": rep_eval["output_sha256"],
                     "strip_sha256": strip_sha,
                     "strip_url": strip_url,
                 },
@@ -301,17 +374,22 @@ def run_t3c_suite(
                     "max_canary_drift_pct": round(max_drift, 4),
                     "max_cpu_steal_pct": max(steals) if steals else None,
                     "ambient_load_1m": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
-                    "failure_reason": None if status == "ok" else f"status={status} parity={parity_eval['passed']} det={det['passed']} errs={parity_eval.get('container_errors', [])}",
+                    "failure_reason": (
+                        None
+                        if status == "ok"
+                        else f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/{valid_timed_total}"
+                    ),
                 },
             }
             out_json = validate_and_write_result(result, REPO_ROOT / "results")
             written.append(out_json)
-            s_med = next((m["value"] for m in parity_eval["metrics"] if m["name"] == "luma_ssim_non_text_median"), 0.0)
-            s_roi = next((m["value"] for m in parity_eval["metrics"] if m["name"] == "luma_ssim_text_roi_median"), 0.0)
-            de = next((m["value"] for m in parity_eval["metrics"] if m["name"] == "accent_delta_e2000_median"), 0.0)
+            s_med = next((m["value"] for m in rep_eval["metrics"] if m["name"] == "luma_ssim_non_text_median"), 0.0)
+            s_roi = next((m["value"] for m in rep_eval["metrics"] if m["name"] == "luma_ssim_text_roi_median"), 0.0)
+            de = next((m["value"] for m in rep_eval["metrics"] if m["name"] == "accent_delta_e2000_median"), 0.0)
             print(
-                f"  -> {variant}: status={status} warm={warm_stats['median']:.2f}s slope={slope['steady_fps']:.2f}fps "
-                f"ssim={s_med:.4f} refl_roi_ssim={s_roi:.4f} dE={de:.2f} -> {out_json.name}",
+                f"  -> {variant}: status={status} warm_iter={warm_iter_stats['median']:.2f}s render_only={render_only_stats['median']:.2f}s "
+                f"slope={slope['steady_fps']:.2f}fps({slope['status']}) ssim={s_med:.4f} roi={s_roi:.4f} dE={de:.2f} "
+                f"det={det['value']:.4f} gated={gated_total}/{valid_timed_total} -> {out_json.name}",
                 flush=True,
             )
     return written

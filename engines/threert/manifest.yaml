@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+name: threert
+version: "0.2.1"
+latest_upstream_version: "0.2.1"
+commit: "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92"
+spdx: MIT
+adapter_author: maintainer
+upstream_ref: "https://github.com/meshy-dev/ThreeRT"
+release_date_utc: "2026-12-20T16:28:41Z"
+tracks:
+  - t3-c-galleon-ocean-world
+variants:
+  - id: hybrid-rt-balanced
+    flags: ["--renderer", "hybrid", "--quality", "balanced", "--reflection-mode", "hardware", "--upscaler", "off", "--denoiser", "temporal", "--render-scale", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: hybrid-rt-ultra
+    flags: ["--renderer", "hybrid", "--quality", "ultra", "--reflection-mode", "hardware", "--upscaler", "off", "--denoiser", "temporal", "--render-scale", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: path-traced-denoised-64spp
+    flags: ["--renderer", "path", "--spp", "16", "--accum-passes", "4", "--bounces", "6", "--scale", "1", "AgX", "denoise=live"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: path-traced-live-4spp
+    flags: ["--renderer", "path", "--spp", "4", "--accum-passes", "1", "--bounces", "6", "--scale", "1", "AgX", "denoise=live"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths: []
