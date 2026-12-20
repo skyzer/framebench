@@ -9,6 +9,7 @@ dist/
 work/
 .wrangler/
 *.mp4
+!web/assets/videos/*.mp4
 *.mkv
 *.y4m
 *.exr

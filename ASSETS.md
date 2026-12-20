@@ -13,6 +13,18 @@ The 4 track preview illustrations below are original project-authored schematic 
 | `web/assets/t3_pathtrace_ref.jpg` | Track 3 (`T3-B`) | `1280×720` | `CC0-1.0` | `8392a478e55bf9b1ef83cf5211e02adfc26cc904033f5e8ef62bb12b994a022d` |
 | `web/assets/t4_encode_ref.jpg` | Track 4 (`T4-A`) | `1280×720` | `CC0-1.0` | `bea1754d8b6b7e5f8dd1c8c42573ac6d389156ae2b3c8cab832b919d20364abe` |
 
+## Web Frontend Looping Benchmark Outputs (`web/assets/videos/`)
+
+Lightweight H.264 looping preview clips derived directly from FrameBench's own `CC0-1.0` / `MIT` benchmark specs and rendered outputs so visitors can see every benchmark job in motion (including the real Cycles Metal vs. EEVEE Next parity comparison).
+
+| File | Track | Resolution | License | SHA-256 |
+|---|---|---:|---|---|
+| `web/assets/videos/t1_motion.mp4` | Step 2 (`T1-A` Motion) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
+| `web/assets/videos/t2_cad.mp4` | Step 1 (`T2-A1` CAD) | `960×540` | `MIT` | `4972898ecbaafb40dfa539cd4d4ad494f35995bb277b0ccdcd6ef8f5689b17d7` |
+| `web/assets/videos/t3_cycles.mp4` | Step 3 (`T3-B` Cycles Metal) | `960×540` | `CC0-1.0` | `7dd677585e14a089665ffdca1b31a4288a8a5d497a155f2060cf4cafe2342888` |
+| `web/assets/videos/t3_eevee.mp4` | Step 3 (`T3-B` EEVEE Next) | `960×540` | `CC0-1.0` | `276944743e664a9d15ce078e51d692e16a60ec5b37b9b158a1491484e9ff906a` |
+| `web/assets/videos/t4_encode.mp4` | Step 4 (`T4-A` Stress Y4M) | `960×540` | `CC0-1.0` | `4c2bf65e5aa33230f4e4b94315fba313950d9c85305a40dad2fe592bfa637c60` |
+
 ## Canonical SIL OFL 1.1 Fonts (`specs/t1-a-explainer-core/fonts/`)
 
 | File | Usage | License | SHA-256 |
