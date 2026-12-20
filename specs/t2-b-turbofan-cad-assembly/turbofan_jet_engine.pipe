@@ -1,0 +1,103 @@
+# Parametric CNC Aerospace Turbofan Jet Engine Cutaway (Bob-Pipe / Sculta-Pipe)
+# 100% scripted CSG solid geometry: aerodynamic nacelle with 105-deg cutaway,
+# 22 wide-chord titanium fan blades, 3 axial compressor rotor stages,
+# 16 copper combustor fuel injectors, 2 exhaust turbine stages, 3 bolted flange rings,
+# external cryogenic bypass manifolds, and CNC test-stand cradle.
+smooth(35)
+
+# Precision 90-degree cutaway boolean block (carves open front-upper quadrant cleanly with zero coplanar overlap)
+_cutaway = box(3.4, 3.4, 5.2, at=(1.68, 1.68, 1.85)) | rot(0, 0, -12)
+
+# 1. Aerodynamic outer bypass nacelle shroud (solid revolve minus inner bore minus cutaway)
+_nacelle_out = revolve([
+    (0.0, 0.00), (0.72, 0.00), (0.88, 0.55), (1.02, 1.15), (1.18, 1.85),
+    (1.28, 2.55), (1.26, 3.05), (1.16, 3.38), (1.04, 3.46), (0.0, 3.46)
+], segs=64)
+_nacelle_in = revolve([
+    (0.0, -0.05), (0.58, -0.05), (0.72, 0.55), (0.84, 1.15), (1.00, 1.85),
+    (1.10, 2.55), (1.04, 3.04), (0.94, 3.52), (0.0, 3.52)
+], segs=64)
+nacelle_outer = _nacelle_out | cut(_nacelle_in) | cut(_cutaway) | mat("brushed_steel", roughness=0.28)
+
+# 2. Inner core engine cowling (separates bypass duct from hot core, also cut away)
+_core_out = revolve([
+    (0.0, 0.45), (0.48, 0.45), (0.64, 0.95), (0.72, 1.50), (0.68, 2.10), (0.58, 2.60), (0.0, 2.60)
+], segs=56)
+_core_in = revolve([
+    (0.0, 0.40), (0.38, 0.40), (0.54, 0.95), (0.62, 1.50), (0.58, 2.10), (0.48, 2.66), (0.0, 2.66)
+], segs=56)
+core_casing = _core_out | cut(_core_in) | cut(_cutaway) | mat("steel", roughness=0.36)
+
+# 3. Anodized crimson intake lip & structural cutaway bulkhead rings (clean clearance, zero z-fighting)
+intake_lip = torus(1.055, 0.056) | move(0, 0, 3.455) | cut(_cutaway) | mat(color=(0.76, 0.14, 0.12), metallic=0.85, roughness=0.25)
+mid_bulkhead = pipe(1.09, 0.69, 0.075, z0=2.52) | cut(_cutaway) | mat(color=(0.76, 0.14, 0.12), metallic=0.85, roughness=0.28)
+rear_bulkhead = pipe(0.91, 0.63, 0.075, z0=1.22) | cut(_cutaway) | mat(color=(0.76, 0.14, 0.12), metallic=0.85, roughness=0.28)
+
+# 4. Three stepped heavy bolted circumferential flanges + 24 radial hex bolt bosses each
+_f1 = pipe(1.31, 1.13, 0.10, z0=2.88) | cut(_cutaway)
+_f2 = pipe(1.24, 1.06, 0.11, z0=1.88) | cut(_cutaway)
+_f3 = pipe(1.02, 0.84, 0.10, z0=0.98) | cut(_cutaway)
+flange_rings = _f1 | add(_f2) | add(_f3) | mat("steel", color=(0.20, 0.22, 0.26), roughness=0.34)
+
+_b1 = radial(cyl(0.036, 0.16, segs=6, at=(1.24, 0, 2.93)), 24) | cut(_cutaway)
+_b2 = radial(cyl(0.036, 0.17, segs=6, at=(1.17, 0, 1.93)), 24) | cut(_cutaway)
+_b3 = radial(cyl(0.034, 0.16, segs=6, at=(0.95, 0, 1.03)), 20) | cut(_cutaway)
+flange_bolts = _b1 | add(_b2) | add(_b3) | mat("chrome", roughness=0.18)
+
+# 5. ROTATING ASSEMBLY: Nose spinner cone + spiral collar
+rotor_spinner = revolve([
+    (0.001, 3.68), (0.09, 3.58), (0.21, 3.38), (0.31, 3.12), (0.34, 2.86), (0.001, 2.86)
+], segs=48) | mat("steel", color=(0.14, 0.16, 0.19), roughness=0.28)
+rotor_spinner_ring = torus(0.32, 0.025) | move(0, 0, 3.06) | mat(color=(0.86, 0.20, 0.14), metallic=0.82, roughness=0.24)
+
+# 6. ROTATING ASSEMBLY: 22 wide-chord pitched titanium intake fan blades
+_blade_fan = box(0.76, 0.028, 0.27) | rot(30, 0, 0) | move(0.66, 0, 2.94)
+rotor_fan_blades = radial(_blade_fan, 22) | mat("aluminum", roughness=0.22)
+rotor_fan_hub = cyl(0.35, 0.36, segs=48, z0=2.76) | mat("brushed_steel", roughness=0.24)
+
+# 7. ROTATING ASSEMBLY: Central machined chrome spline drive shaft
+rotor_shaft = cyl(0.15, 2.48, segs=40, z0=0.42) | add(cyl(0.21, 0.45, segs=40, z0=1.40)) | add(cyl(0.24, 0.24, segs=40, z0=2.36)) | mat("chrome", roughness=0.15)
+
+# 8. ROTATING ASSEMBLY: 3 High-Pressure Axial Compressor Stages (28 blades each)
+_c1_b = radial(box(0.36, 0.018, 0.16) | rot(26, 0, 0) | move(0.40, 0, 2.44), 28)
+_c2_b = radial(box(0.34, 0.018, 0.15) | rot(28, 0, 0) | move(0.39, 0, 2.18), 28)
+_c3_b = radial(box(0.32, 0.018, 0.14) | rot(30, 0, 0) | move(0.38, 0, 1.93), 28)
+_c_hubs = cyl(0.26, 0.18, segs=40, z0=2.35) | add(cyl(0.25, 0.17, segs=40, z0=2.09)) | add(cyl(0.24, 0.16, segs=40, z0=1.85))
+rotor_compressors = _c1_b | add(_c2_b) | add(_c3_b) | add(_c_hubs) | mat("brushed_steel", roughness=0.20)
+
+# 9. Combustor: Machined Copper Fuel Injector Ring + 16 Radial Copper Coils
+_comb_ring = torus(0.46, 0.068) | move(0, 0, 1.54)
+_comb_ring2 = torus(0.43, 0.042) | move(0, 0, 1.38)
+_injectors = radial(cyl(0.034, 0.22, segs=16) | rot(0, 72, 0) | move(0.46, 0, 1.54), 16)
+combustor_copper = _comb_ring | add(_comb_ring2) | add(_injectors) | mat("copper", roughness=0.22)
+
+# 10. ROTATING ASSEMBLY: 2 Rear Exhaust Turbine Stages (Bronze/Inconel) + Exhaust Plug Cone
+_t1_b = radial(box(0.32, 0.020, 0.15) | rot(-26, 0, 0) | move(0.36, 0, 1.12), 24)
+_t2_b = radial(box(0.30, 0.020, 0.15) | rot(-28, 0, 0) | move(0.34, 0, 0.84), 24)
+_t_hubs = cyl(0.23, 0.16, segs=36, z0=1.04) | add(cyl(0.22, 0.16, segs=36, z0=0.76))
+rotor_turbines = _t1_b | add(_t2_b) | add(_t_hubs) | mat("brass", roughness=0.26)
+
+exhaust_plug = revolve([
+    (0.001, -0.22), (0.14, 0.12), (0.26, 0.45), (0.31, 0.68), (0.001, 0.68)
+], segs=40) | mat("steel", color=(0.24, 0.22, 0.20), roughness=0.35)
+
+# 11. External Cryogenic Fuel Bypass Tubes + Bolted Actuator Valve Blocks (sweeping across visible front-lower flank!)
+_pipe_a = tube([(-0.42, 1.24, 2.95), (-0.48, 1.32, 2.40), (-0.44, 1.26, 1.88), (-0.36, 1.08, 1.38), (-0.30, 0.96, 1.02)], 0.038)
+_pipe_b = tube([(-0.72, 1.08, 2.90), (-0.78, 1.15, 2.36), (-0.72, 1.10, 1.86), (-0.60, 0.94, 1.36), (-0.52, 0.84, 1.00)], 0.032)
+_pipe_c = tube([(0.18, -1.25, 2.90), (0.20, -1.34, 2.35), (0.18, -1.28, 1.82), (0.14, -1.08, 1.32), (0.12, -0.96, 0.98)], 0.034)
+_pipe_d = tube([(-0.18, -1.25, 2.90), (-0.20, -1.33, 2.35), (-0.18, -1.27, 1.82), (-0.14, -1.08, 1.32), (-0.12, -0.95, 0.98)], 0.028)
+external_pipes = _pipe_a | add(_pipe_b) | add(_pipe_c) | add(_pipe_d) | mat("brass", roughness=0.25)
+
+_valve1 = box(0.28, 0.30, 0.36, at=(-0.58, 1.22, 2.18)) | bevel(all, 0.03, segs=2)
+_valve2 = box(0.38, 0.24, 0.34, at=(0.0, -1.32, 2.15)) | bevel(all, 0.03, segs=2)
+_clamp1 = cyl(0.08, 0.14, segs=20) | rot(90, 0, 0) | move(-0.58, 1.34, 2.18)
+_clamp2 = cyl(0.09, 0.14, segs=20) | rot(90, 0, 0) | move(0.0, -1.42, 2.15)
+external_valves = _valve1 | add(_valve2) | add(_clamp1) | add(_clamp2) | mat("steel", color=(0.18, 0.20, 0.24), roughness=0.32)
+
+# 12. Heavy CNC Machined Test-Cell Mounting Cradles (supporting engine from -X bottom side)
+_cradle_f = box(0.42, 1.55, 0.22, at=(-1.48, 0.0, 2.75)) | cut(cyl(1.26, 0.4, segs=48, at=(0, 0, 2.75)))
+_cradle_r = box(0.68, 1.35, 0.22, at=(-1.35, 0.0, 1.05)) | cut(cyl(0.99, 0.4, segs=48, at=(0, 0, 1.05)))
+_base_rail = box(0.14, 1.65, 2.35, at=(-1.64, 0.0, 1.90)) | bevel(all, 0.02, segs=2)
+test_stand = _cradle_f | add(_cradle_r) | add(_base_rail) | mat("steel", color=(0.15, 0.17, 0.20), roughness=0.45)
+
+# Exported via sculta eval --scene / bob eval --scene

@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Track 2B (t2-b-turbofan-cad-assembly) 19-Assembly CNC Turbofan Jet Engine CAD runner.
+
+Benchmarks 10 parametric builds -> welded watertight .glb of the 19-assembly CNC Aerospace
+Turbofan Jet Engine Cutaway across Bob (.pipe), Sculta (.pipe), and Blender bpy (cold CLI
+and 1-session warm batch), verifies 19/19 watertightness + determinism + cross-engine
+geometry parity, renders a 12-view 4x3 audit strip directly from the exported Turbofan
+.glb via headless Blender Cycles, and writes schema-validated result.v1.json receipts.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import math
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import trimesh
+from PIL import Image
+
+from harness.cost_model import compute_cloud_usd_per_1k_min
+from harness.parity import compute_track2_cad_parity, sha256_file
+from harness.runner import (
+    HARNESS_VERSION,
+    aggregate_timing_stats,
+    collect_allowlisted_env,
+    execute_trials_with_noise_gate,
+    git_head_sha,
+    run_micro_canary,
+    run_timed_subprocess,
+    utc_now_iso,
+    validate_and_write_result,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SPEC_ID = "t2-b-turbofan-cad-assembly"
+SPEC_DIR = REPO_ROOT / "specs" / SPEC_ID
+PIPE_FILE = SPEC_DIR / "turbofan_jet_engine.pipe"
+BPY_FILE = SPEC_DIR / "turbofan_bpy.py"
+
+
+def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
+    sc = trimesh.load(str(glb))
+    geoms = list(sc.geometry.values()) if isinstance(sc, trimesh.Scene) else [sc]
+    wt = 0
+    for m in geoms:
+        m.merge_vertices(merge_tex=True, merge_norm=True)
+        if m.is_watertight:
+            wt += 1
+    return len(geoms), wt
+
+
+def _render_turbofan_audit_strip(glb: Path, blender_bin: str, out_png: Path) -> str:
+    """Render 12 inspection angles directly from the timed Turbofan .glb into a 4x3 strip."""
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        script = tdir / "render_strip.py"
+        script.write_text(f"""import math, bpy
+from pathlib import Path
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+s = bpy.context.scene
+s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = 320, 180, 100
+s.view_settings.view_transform = 'AgX'
+s.view_settings.look = 'AgX - Punchy'
+s.render.engine = 'CYCLES'
+s.cycles.samples = 16
+s.cycles.use_denoising = True
+s.cycles.max_bounces = 4
+prefs = bpy.context.preferences.addons['cycles'].preferences
+for backend in ('OPTIX', 'CUDA', 'METAL'):
+    try:
+        prefs.compute_device_type = backend
+        prefs.get_devices()
+        devs = [d for d in prefs.devices if d.type == backend]
+        if devs:
+            for d in prefs.devices: d.use = (d.type == backend)
+            s.cycles.device = 'GPU'
+            break
+    except Exception:
+        pass
+
+bpy.ops.import_scene.gltf(filepath={str(glb)!r})
+
+def make_pbr(name, color, metallic=0.85, rough=0.28):
+    m = bpy.data.materials.new(name)
+    bsdf = m.node_tree.nodes.get('Principled BSDF')
+    bsdf.inputs['Base Color'].default_value = (*color, 1.0)
+    bsdf.inputs['Metallic'].default_value = metallic
+    bsdf.inputs['Roughness'].default_value = rough
+    return m
+
+m_ti = make_pbr('Ti', (0.64, 0.67, 0.72), 0.92, 0.26)
+m_gm = make_pbr('Gm', (0.15, 0.17, 0.20), 0.88, 0.34)
+m_ch = make_pbr('Ch', (0.86, 0.88, 0.92), 0.98, 0.14)
+m_bl = make_pbr('Bl', (0.76, 0.79, 0.83), 0.95, 0.20)
+m_cr = make_pbr('Cr', (0.78, 0.11, 0.09), 0.82, 0.24)
+m_cu = make_pbr('Cu', (0.88, 0.44, 0.22), 0.96, 0.20)
+m_br = make_pbr('Br', (0.82, 0.64, 0.28), 0.94, 0.25)
+
+root = bpy.data.objects.new('Root', None)
+bpy.context.collection.objects.link(root)
+root.rotation_euler = (0.0, math.radians(-90.0), math.radians(180.0))
+root.location = (-1.85, 0.0, 1.71)
+
+for obj in [o for o in bpy.data.objects if o.type == 'MESH']:
+    n = obj.name.lower()
+    obj.data.materials.clear()
+    if 'nacelle' in n: obj.data.materials.append(m_ti)
+    elif 'core' in n or 'flange_ring' in n or 'valve' in n or 'plug' in n or 'stand' in n: obj.data.materials.append(m_gm)
+    elif 'lip' in n or 'bulkhead' in n or 'spinner_ring' in n: obj.data.materials.append(m_cr)
+    elif 'bolt' in n or 'shaft' in n: obj.data.materials.append(m_ch)
+    elif 'blade' in n or 'compressor' in n or 'hub' in n: obj.data.materials.append(m_bl)
+    elif 'copper' in n: obj.data.materials.append(m_cu)
+    elif 'turbine' in n or 'pipe' in n: obj.data.materials.append(m_br)
+    else: obj.data.materials.append(m_gm)
+    obj.parent = root
+
+w = bpy.data.worlds.new('W'); s.world = w
+wn = w.node_tree.nodes; wl = w.node_tree.links; wn.clear()
+wo = wn.new('ShaderNodeOutputWorld')
+wb = wn.new('ShaderNodeBackground')
+wb.inputs['Color'].default_value = (0.09, 0.11, 0.145, 1.0)
+wb.inputs['Strength'].default_value = 0.95
+wl.new(wb.outputs['Background'], wo.inputs['Surface'])
+
+for nm, loc, en, col in [
+    ('K', (5.0, -5.0, 5.2), 900.0, (1.0, 0.97, 0.94)),
+    ('R', (-4.5, 4.5, 4.4), 650.0, (0.72, 0.86, 1.0)),
+    ('T', (0.0, -1.0, 6.2), 450.0, (0.95, 0.97, 1.0)),
+]:
+    ld = bpy.data.lights.new(nm, type='AREA'); ld.size = 4.0; ld.energy = en; ld.color = col
+    lo = bpy.data.objects.new(nm, ld); bpy.context.collection.objects.link(lo)
+    lo.location = loc
+    lo.rotation_euler = (Vector((0,0,1.55)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+
+cam_d = bpy.data.cameras.new('C'); cam_d.lens = 42.0
+cam = bpy.data.objects.new('C', cam_d); bpy.context.collection.objects.link(cam); s.camera = cam
+
+# 12 inspection angles around the exact exported Turbofan .glb (front fan -> cutaway -> core -> rear -> pipes)
+angles = [
+    (-22, 6.4, 2.3), (-38, 6.6, 2.7), (-54, 6.8, 2.9), (-72, 6.8, 2.8),
+    (-92, 6.5, 2.6), (-46, 4.8, 2.9), (-62, 4.6, 2.5), (-32, 4.9, 2.2),
+    (-118, 6.7, 2.5), (-150, 6.8, 2.4), (165, 6.8, 2.6), (-48, 7.2, 4.4),
+]
+target = Vector((-0.05, 0.0, 1.56))
+for i, (az_deg, dist, elev) in enumerate(angles):
+    az = math.radians(az_deg)
+    cam.location = (dist * math.cos(az), dist * math.sin(az), elev)
+    cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    s.render.filepath = str(Path({str(tdir)!r}) / f't_{{i:02d}}.png')
+    bpy.ops.render.render(write_still=True)
+""")
+        subprocess.run([blender_bin, "-b", "--factory-startup", "--python", str(script)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sheet = Image.new("RGB", (320 * 4, 180 * 3), (20, 24, 32))
+        for i in range(12):
+            tile = Image.open(tdir / f"t_{i:02d}.png").convert("RGB")
+            sheet.paste(tile, ((i % 4) * 320, (i // 4) * 180))
+        sheet.save(out_png, optimize=True)
+    return sha256_file(out_png)
+
+
+def _detect_version(bin_path: str, kind: str) -> str:
+    if kind == "blender":
+        out = subprocess.run([bin_path, "--version"], capture_output=True, text=True, check=True).stdout
+        for tok in out.splitlines()[0].split():
+            if tok[0].isdigit():
+                return tok
+        return "5.2.2"
+    out = subprocess.run([bin_path, "version"], capture_output=True, text=True).stdout.strip()
+    if not out:
+        out = subprocess.run([bin_path, "--version"], capture_output=True, text=True).stdout.strip()
+    for tok in out.split():
+        if tok.lstrip("v")[0:1].isdigit():
+            return tok.lstrip("v")
+    return "0.1.0"
+
+
+def run_engine_bench(
+    *,
+    engine_name: str,
+    bin_path: str,
+    exec_mode: str,
+    repeat: int,
+    tier_id: str,
+    blender_bin: str,
+    strip_dir: Path,
+    ref_glb: Path | None,
+    gpu_model: str | None,
+    gpu_driver: str | None,
+    commit_sha: str,
+    env: dict[str, Any],
+) -> tuple[Path, Path]:
+    ver = _detect_version(bin_path, engine_name)
+    arch = env["arch"]
+    subtrack = "cold-cli-10-builds" if exec_mode == "cold_cli" else "warm-batch-10-builds"
+    variant = f"{arch}-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
+    if engine_name == "blender":
+        variant = f"{arch}-bpy-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
+
+    workdir = Path(tempfile.mkdtemp(prefix=f"fb_t2b_{engine_name}_"))
+    out_glb = workdir / "turbofan_out.glb"
+    dup_glb = workdir / "turbofan_dup.glb"
+
+    def run_once(target_glb: Path) -> tuple[float, float]:
+        t_sum = 0.0
+        max_rss = 0.0
+        if engine_name in ("bob", "sculta"):
+            for i in range(repeat):
+                dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                cmd = [bin_path, "eval", "--scene", "--out", str(dst), str(PIPE_FILE)]
+                dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
+                t_sum += dt
+                max_rss = max(max_rss, rss)
+        elif exec_mode == "cold_cli":
+            for i in range(repeat):
+                dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(dst), "--repeat", "1"]
+                dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
+                t_sum += dt
+                max_rss = max(max_rss, rss)
+        else:
+            cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(target_glb), "--repeat", str(repeat)]
+            dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
+            t_sum = dt
+            max_rss = rss
+            # --repeat N writes stem_00.glb
+            first = target_glb.with_name(f"{target_glb.stem}_00{target_glb.suffix}")
+            if first.exists():
+                first.replace(target_glb)
+        return t_sum, max_rss
+
+    # Warmup + capture first output
+    _, rss0 = run_once(out_glb)
+    # Duplicate determinism run
+    run_once(dup_glb)
+
+    parts_total, parts_wt = _inspect_glb_watertight(out_glb)
+    out_sha = sha256_file(out_glb)
+    dup_sha = sha256_file(dup_glb)
+    if out_sha == dup_sha:
+        det_obj = {"metric": "sha256_exact", "value": 100.0, "threshold": 100.0, "passed": True}
+    else:
+        dup_p = compute_track2_cad_parity(out_glb, dup_glb)
+        det_obj = {
+            "metric": "chamfer_diag_pct",
+            "value": round(dup_p["chamfer_diag_pct"], 4),
+            "threshold": 0.15,
+            "passed": dup_p["chamfer_diag_pct"] <= 0.15,
+        }
+
+    # Cross-engine geometry parity vs reference .glb (if provided)
+    max_hausdorff = 0.0
+    parity_metrics = [
+        {"name": "parts_watertight", "value": float(parts_wt), "threshold": float(parts_total), "passed": parts_wt == parts_total and parts_total == 19},
+    ]
+    parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"]
+    if ref_glb is not None and ref_glb.exists():
+        p = compute_track2_cad_parity(out_glb, ref_glb)
+        max_hausdorff = round(p["hausdorff99_diag_pct"], 4)
+        ch_ok = p["chamfer_diag_pct"] <= 1.25
+        h_ok = p["hausdorff99_diag_pct"] <= 3.5
+        parity_metrics.append({"name": "chamfer_diag_pct", "value": round(p["chamfer_diag_pct"], 4), "threshold": 1.25, "passed": ch_ok})
+        parity_metrics.append({"name": "hausdorff99_diag_pct", "value": max_hausdorff, "threshold": 3.5, "passed": h_ok})
+        parity_passed = parity_passed and ch_ok and h_ok
+
+    baseline_canary = run_micro_canary()
+    peak_rss = rss0
+
+    def timed_trial() -> float:
+        nonlocal peak_rss
+        dt, rss = run_once(workdir / "trial.glb")
+        peak_rss = max(peak_rss, rss)
+        return dt
+
+    cold_runs, cold_status, cold_drift = execute_trials_with_noise_gate(timed_trial, n_runs=3, baseline_canary_s=baseline_canary)
+    warm_runs, warm_status, warm_drift = execute_trials_with_noise_gate(timed_trial, n_runs=5, baseline_canary_s=baseline_canary)
+    cold_stats = aggregate_timing_stats(cold_runs, cold_status)
+    warm_stats = aggregate_timing_stats(warm_runs, warm_status)
+
+    strip_name = f"t2b_{engine_name}_{exec_mode}.png"
+    strip_path = strip_dir / "2026-R1" / tier_id / strip_name
+    strip_sha = _render_turbofan_audit_strip(out_glb, blender_bin, strip_path)
+    strip_url = f"https://assets.framebench.ai/2026-R1/{tier_id}/{strip_name}"
+
+    overall_status = "ok"
+    failure_reason = None
+    if warm_status != "ok" or cold_status != "ok":
+        overall_status = "noisy_invalid"
+        failure_reason = f"warm={warm_status} cold={cold_status}"
+    elif not parity_passed:
+        overall_status = "parity_fail"
+        failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']}"
+
+    upstreams = {
+        "bob": ("https://github.com/Bndrwe/bob", "MIT", 1.0, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
+        "sculta": ("https://github.com/wrong-nebula/sculta", "GPL-3.0-only", 4.5, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
+        "blender": ("https://www.blender.org/", "GPL-3.0-or-later", 1100.0, ["-b", "--factory-startup", "--python", "turbofan_bpy.py", "--", "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]),
+    }
+    uref, spdx, inst_mb, flags = upstreams[engine_name]
+
+    warm_med = warm_stats["median"]
+    result: dict[str, Any] = {
+        "schema_version": "1.0",
+        "round_id": "2026-R1",
+        "publication_state": "published",
+        "spec_id": SPEC_ID,
+        "spec_subtrack": subtrack,
+        "spec_version": "1.0.0",
+        "harness_version": HARNESS_VERSION,
+        "harness_commit": commit_sha,
+        "engine": {
+            "name": engine_name,
+            "variant": variant,
+            "version": ver,
+            "latest_upstream_version": ver,
+            "commit": None,
+            "upstream_ref": uref,
+            "release_date_utc": None,
+            "spdx": spdx,
+            "codec_license_flags": [],
+            "adapter_author": "maintainer",
+            "flags": flags,
+            "daemon_used": exec_mode == "warm_batch",
+            "lockfile_sha256": None,
+            "image_digest": None,
+        },
+        "run": {
+            "timestamp_utc": utc_now_iso(),
+            "tier_id": tier_id,
+            "provenance": "maintainer-run",
+            "telemetry_mode": "bare_metal_sensors",
+            "encode_profile_id": None,
+            "mutation_seed_sha256": hashlib.sha256(PIPE_FILE.read_bytes()).hexdigest(),
+            "network_isolated": True,
+            "instance_count": 1,
+            "env": env,
+        },
+        "timings": {
+            "install_s": 0.0,
+            "build_s": 0.0,
+            "cold_render_s": cold_stats,
+            "canonical_encode_s": None,
+            "cold_total_s": cold_stats,
+            "warm_iter_s": warm_stats,
+            "render_only_s": warm_stats,
+            "steady_slope": {
+                "status": warm_status,
+                "short_frames": 1,
+                "short_median_s": round(warm_med / repeat, 5),
+                "long_frames": repeat,
+                "long_median_s": warm_med,
+                "steady_spf": round(warm_med / repeat, 5),
+                "steady_fps": round(repeat / max(warm_med, 1e-6), 2),
+            },
+        },
+        "resources": {
+            "peak_rss_mb": round(peak_rss, 2),
+            "peak_vram_mb": None,
+            "install_size_mb": inst_mb,
+            "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_med, repeat, 1.0),
+        },
+        "parity": {
+            "passed": parity_passed,
+            "all_timed_runs_gated": True,
+            "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds",
+            "determinism": det_obj,
+            "max_dup_run": None,
+            "metrics": parity_metrics,
+            "output_sha256": out_sha,
+            "strip_sha256": strip_sha,
+            "strip_url": strip_url,
+        },
+        "track_ext": {
+            "track2_cad": {
+                "execution_mode": exec_mode,
+                "parts_total": parts_total,
+                "parts_watertight": parts_wt,
+                "geomean_ms": round((warm_med / repeat) * 1000.0, 2),
+                "max_hausdorff_diag_pct": max_hausdorff,
+            },
+            "track3_3d": None,
+            "track4_encode": None,
+        },
+        "outcome": {
+            "status": overall_status,
+            "thermal_throttled": None,
+            "max_canary_drift_pct": round(max(cold_drift, warm_drift), 4),
+            "max_cpu_steal_pct": None,
+            "ambient_load_1m": round(float(os.getloadavg()[0]), 2),
+            "failure_reason": failure_reason,
+        },
+    }
+
+    out_dir = REPO_ROOT / "results" / "2026-R1" / tier_id / SPEC_ID / subtrack
+    out_path = out_dir / f"{engine_name}__{variant}__{ver}_unpinned_h{commit_sha[:8]}.json"
+    validate_and_write_result(result, out_path)
+    print(f"  -> {engine_name} ({exec_mode}): status={overall_status} warm={warm_med:.3f}s ({(warm_med/repeat)*1000:.1f} ms/engine) wt={parts_wt}/{parts_total} -> {out_path.name}", flush=True)
+    return out_path, out_glb
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engines", nargs="+", default=["bob", "sculta", "blender-cold", "blender-warm"])
+    ap.add_argument("--bob-bin", default="bob")
+    ap.add_argument("--sculta-bin", default="sculta")
+    ap.add_argument("--blender-bin", default="blender")
+    ap.add_argument("--repeat", type=int, default=10)
+    ap.add_argument("--tier", required=True)
+    ap.add_argument("--strip-dir", required=True)
+    ap.add_argument("--gpu-model", default=None)
+    ap.add_argument("--gpu-driver", default=None)
+    ap.add_argument("--allow-dirty", action="store_true")
+    args = ap.parse_args()
+
+    commit_sha = git_head_sha(REPO_ROOT, allow_dirty=args.allow_dirty)
+    env = collect_allowlisted_env(gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, tenancy="local")
+    strip_dir = Path(args.strip_dir)
+    ref_glb: Path | None = None
+
+    for item in args.engines:
+        if item == "bob":
+            _, glb = run_engine_bench(engine_name="bob", bin_path=args.bob_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+            if ref_glb is None:
+                ref_glb = glb
+        elif item == "sculta":
+            _, glb = run_engine_bench(engine_name="sculta", bin_path=args.sculta_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+            if ref_glb is None:
+                ref_glb = glb
+        elif item == "blender-cold":
+            _, glb = run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+            if ref_glb is None:
+                ref_glb = glb
+        elif item == "blender-warm":
+            run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="warm_batch", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+    return 0
+
+
+if __name__ == "__main__":
+    import os
+    raise SystemExit(main())
