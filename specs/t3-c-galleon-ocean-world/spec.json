@@ -1,0 +1,22 @@
+{
+  "spec_id": "t3-c-galleon-ocean-world",
+  "spec_version": "1.0.0",
+  "title": "17th-Century Dutch Galleon Ocean World (PBR Path Tracing)",
+  "license": "CC0-1.0",
+  "blend_url": "https://assets.framebench.ai/specs/t3-c-galleon-ocean-world/galleon_ocean_world.blend",
+  "blend_sha256": "e5930c30bba6353513dfede38e41bd323395f4e184804b69758b09294e358389",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "short_frames": 6,
+  "long_frames": 18,
+  "samples": 64,
+  "ref_samples": 192,
+  "max_bounces": 6,
+  "orbit_radius": 54.0,
+  "camera_z": 9.2,
+  "target": [0.0, -2.0, 11.8],
+  "arc_start_deg": -52.0,
+  "arc_end_deg": -10.0,
+  "reflection_roi_box": [380, 620, 1540, 1080]
+}

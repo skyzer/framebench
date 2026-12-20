@@ -163,6 +163,8 @@ def _build_encode_cmd(ref_src: Path, out_mp4: Path, codec: str, preset: str, par
         cmd.extend(["-preset", preset, "-crf", str(param), "-g", "60"])
     elif codec == "h264_videotoolbox":
         cmd.extend(["-q:v", str(param), "-g", "60"])
+    elif codec in ("h264_nvenc", "av1_nvenc"):
+        cmd.extend(["-preset", preset, "-rc", "vbr", "-cq", str(param), "-b:v", "0", "-g", "60"])
     cmd.extend(
         [
             "-pix_fmt",
@@ -246,12 +248,15 @@ def run_t4_suite(
 ) -> list[Path]:
     ff_ver = run_timed_subprocess(["ffmpeg", "-version"])["stdout"].splitlines()[0].split()[2]
     vmaf_model_sha = hashlib.sha256(b"libvmaf:builtin:vmaf_v0.6.1neg").hexdigest()
+    commit_sha = git_head_sha(REPO_ROOT, allow_dirty=allow_dirty)
     written: list[Path] = []
 
     preset_map = {
         "libx264": ("medium", ["veryfast", "medium", "slow"], "GPL-2.0-or-later", ["libx264-gpl"]),
         "libsvtav1": ("6", ["8", "6"], "BSD-3-Clause", ["svt-av1-bsd"]),
         "h264_videotoolbox": ("hw-qv", ["hw-qv"], "LGPL-2.1-or-later", ["apple-videotoolbox-hw"]),
+        "h264_nvenc": ("p5", ["p5"], "LGPL-2.1-or-later", ["nvidia-nvenc-hw"]),
+        "av1_nvenc": ("p5", ["p5"], "LGPL-2.1-or-later", ["nvidia-nvenc-hw"]),
     }
 
     with tempfile.TemporaryDirectory() as td:
@@ -347,7 +352,7 @@ def run_t4_suite(
                 "spec_subtrack": "1080p-vmaf95",
                 "spec_version": "1.0.0",
                 "harness_version": HARNESS_VERSION,
-                "harness_commit": git_head_sha(REPO_ROOT, allow_dirty=allow_dirty),
+                "harness_commit": commit_sha,
                 "engine": {
                     "name": "ffmpeg",
                     "variant": f"{codec}-{primary_preset}-vmaf95",
