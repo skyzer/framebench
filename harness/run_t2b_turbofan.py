@@ -15,6 +15,7 @@ import math
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,6 @@ from harness.runner import (
     execute_trials_with_noise_gate,
     git_head_sha,
     run_micro_canary,
-    run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
 )
@@ -207,51 +207,120 @@ def run_engine_bench(
     out_glb = workdir / "turbofan_out.glb"
     dup_glb = workdir / "turbofan_dup.glb"
 
-    def run_once(target_glb: Path) -> tuple[float, float]:
-        t_sum = 0.0
-        max_rss = 0.0
-        if engine_name in ("bob", "sculta"):
-            for i in range(repeat):
-                dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
-                cmd = [bin_path, "eval", "--scene", "--out", str(dst), str(PIPE_FILE)]
-                dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
-                t_sum += dt
-                max_rss = max(max_rss, rss)
-        elif exec_mode == "cold_cli":
-            for i in range(repeat):
-                dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
-                cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(dst), "--repeat", "1"]
-                dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
-                t_sum += dt
-                max_rss = max(max_rss, rss)
-        else:
-            cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(target_glb), "--repeat", str(repeat)]
-            dt, rss, _ = run_timed_subprocess(cmd, cwd=REPO_ROOT)
-            t_sum = dt
-            max_rss = rss
-            # --repeat N writes stem_00.glb
-            first = target_glb.with_name(f"{target_glb.stem}_00{target_glb.suffix}")
-            if first.exists():
-                first.replace(target_glb)
-        return t_sum, max_rss
+    def _measure_rss_mb(sample_cmd: list[str]) -> float:
+        try:
+            flag = "-l" if os.uname().sysname == "Darwin" else "-v"
+            tp = subprocess.run(["/usr/bin/time", flag, *sample_cmd], cwd=REPO_ROOT, capture_output=True, text=True, timeout=180)
+            for line in tp.stderr.splitlines():
+                if "maximum resident set size" in line.lower():
+                    nums = [int(tok) for tok in line.replace(":", " ").split() if tok.isdigit()]
+                    if nums:
+                        val = nums[0]
+                        return round(val / (1024 * 1024) if os.uname().sysname == "Darwin" else val / 1024.0, 2)
+        except Exception:
+            pass
+        return 0.0
 
-    # Warmup + capture first output
-    _, rss0 = run_once(out_glb)
+    # Measure representative peak RSS once on a single build (matching run_t2_suite.py)
+    if engine_name in ("bob", "sculta"):
+        rss_cmd = [bin_path, "eval", "--scene", "--out", str(workdir / "_rss.glb"), str(PIPE_FILE)]
+    else:
+        rss_cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
+    rep_rss_mb = _measure_rss_mb(rss_cmd)
+
+    def run_sweep(target_glb: Path) -> dict[str, Any]:
+        pre_canary = run_micro_canary()
+        t0 = time.perf_counter_ns()
+        rc_any = 0
+        timed_out = False
+        try:
+            if engine_name in ("bob", "sculta"):
+                for i in range(repeat):
+                    dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                    p = subprocess.run(
+                        [bin_path, "eval", "--scene", "--out", str(dst), str(PIPE_FILE)],
+                        cwd=REPO_ROOT,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.PIPE,
+                        timeout=60,
+                    )
+                    if p.returncode != 0:
+                        rc_any = p.returncode
+                        break
+            elif exec_mode == "cold_cli":
+                for i in range(repeat):
+                    dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                    p = subprocess.run(
+                        [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(dst), "--repeat", "1"],
+                        cwd=REPO_ROOT,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.PIPE,
+                        timeout=120,
+                    )
+                    if p.returncode != 0:
+                        rc_any = p.returncode
+                        break
+            else:
+                p = subprocess.run(
+                    [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(target_glb), "--repeat", str(repeat)],
+                    cwd=REPO_ROOT,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    timeout=300,
+                )
+                rc_any = p.returncode
+                first = target_glb.with_name(f"{target_glb.stem}_00{target_glb.suffix}")
+                if first.exists():
+                    first.replace(target_glb)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            rc_any = -1
+        elapsed_s = (time.perf_counter_ns() - t0) / 1e9
+        post_canary = run_micro_canary()
+        drift = abs(post_canary - pre_canary) / max(pre_canary, 1e-6) * 100.0
+        return {
+            "returncode": rc_any,
+            "timed_out": timed_out,
+            "elapsed_s": round(elapsed_s, 6),
+            "peak_rss_mb": rep_rss_mb,
+            "canary_drift_pct": round(drift, 4),
+            "steal_pct": None,
+        }
+
+    def _metric_val(parity_dict: dict[str, Any], name: str) -> float:
+        for m in parity_dict.get("metrics", []):
+            if m["name"] == name:
+                return float(m["value"])
+        return 0.0
+
+    # Timed cold trials (3 sweeps) + untimed warmup + timed warm trials (5 sweeps)
+    cold_runs, rss_cold = execute_trials_with_noise_gate(
+        lambda idx: run_sweep(workdir / f"cold_{idx}.glb"),
+        n_target=3,
+        telemetry_mode="bare_metal_sensors",
+    )
+    run_sweep(out_glb)  # warmup + canonical audited .glb
+    warm_runs, rss_warm = execute_trials_with_noise_gate(
+        lambda idx: run_sweep(workdir / f"warm_{idx}.glb"),
+        n_target=5,
+        telemetry_mode="bare_metal_sensors",
+    )
     # Duplicate determinism run
-    run_once(dup_glb)
+    run_sweep(dup_glb)
 
     parts_total, parts_wt = _inspect_glb_watertight(out_glb)
     out_sha = sha256_file(out_glb)
     dup_sha = sha256_file(dup_glb)
     if out_sha == dup_sha:
-        det_obj = {"metric": "sha256_exact", "value": 100.0, "threshold": 100.0, "passed": True}
+        det_obj = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
     else:
         dup_p = compute_track2_cad_parity(out_glb, dup_glb)
+        dup_ch = round(_metric_val(dup_p, "chamfer_diag_pct"), 4)
         det_obj = {
             "metric": "chamfer_diag_pct",
-            "value": round(dup_p["chamfer_diag_pct"], 4),
+            "value": dup_ch,
             "threshold": 0.15,
-            "passed": dup_p["chamfer_diag_pct"] <= 0.15,
+            "passed": dup_ch <= 0.15,
         }
 
     # Cross-engine geometry parity vs reference .glb (if provided)
@@ -262,26 +331,19 @@ def run_engine_bench(
     parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"]
     if ref_glb is not None and ref_glb.exists():
         p = compute_track2_cad_parity(out_glb, ref_glb)
-        max_hausdorff = round(p["hausdorff99_diag_pct"], 4)
-        ch_ok = p["chamfer_diag_pct"] <= 1.25
-        h_ok = p["hausdorff99_diag_pct"] <= 3.5
-        parity_metrics.append({"name": "chamfer_diag_pct", "value": round(p["chamfer_diag_pct"], 4), "threshold": 1.25, "passed": ch_ok})
+        ch_val = round(_metric_val(p, "chamfer_diag_pct"), 4)
+        max_hausdorff = round(_metric_val(p, "hausdorff99_diag_pct"), 4)
+        ch_ok = ch_val <= 1.0
+        h_ok = max_hausdorff <= 3.5
+        parity_metrics.append({"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok})
         parity_metrics.append({"name": "hausdorff99_diag_pct", "value": max_hausdorff, "threshold": 3.5, "passed": h_ok})
         parity_passed = parity_passed and ch_ok and h_ok
 
-    baseline_canary = run_micro_canary()
-    peak_rss = rss0
-
-    def timed_trial() -> float:
-        nonlocal peak_rss
-        dt, rss = run_once(workdir / "trial.glb")
-        peak_rss = max(peak_rss, rss)
-        return dt
-
-    cold_runs, cold_status, cold_drift = execute_trials_with_noise_gate(timed_trial, n_runs=3, baseline_canary_s=baseline_canary)
-    warm_runs, warm_status, warm_drift = execute_trials_with_noise_gate(timed_trial, n_runs=5, baseline_canary_s=baseline_canary)
-    cold_stats = aggregate_timing_stats(cold_runs, cold_status)
-    warm_stats = aggregate_timing_stats(warm_runs, warm_status)
+    cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
+    warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
+    peak_rss = max(rss_cold, rss_warm, rep_rss_mb)
+    all_runs = cold_runs + warm_runs
+    max_drift = round(max((r.get("canary_drift_pct") or 0.0) for r in all_runs), 4)
 
     strip_name = f"t2b_{engine_name}_{exec_mode}.png"
     strip_path = strip_dir / "2026-R1" / tier_id / strip_name
@@ -290,12 +352,12 @@ def run_engine_bench(
 
     overall_status = "ok"
     failure_reason = None
-    if warm_status != "ok" or cold_status != "ok":
+    if warm_stats["status"] != "ok" or cold_stats["status"] != "ok":
         overall_status = "noisy_invalid"
-        failure_reason = f"warm={warm_status} cold={cold_status}"
+        failure_reason = f"warm={warm_stats['status']} cold={cold_stats['status']}"
     elif not parity_passed:
         overall_status = "parity_fail"
-        failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']}"
+        failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff}"
 
     upstreams = {
         "bob": ("https://github.com/Bndrwe/bob", "MIT", 1.0, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
@@ -350,7 +412,7 @@ def run_engine_bench(
             "warm_iter_s": warm_stats,
             "render_only_s": warm_stats,
             "steady_slope": {
-                "status": warm_status,
+                "status": warm_stats["status"],
                 "short_frames": 1,
                 "short_median_s": round(warm_med / repeat, 5),
                 "long_frames": repeat,
@@ -363,7 +425,7 @@ def run_engine_bench(
             "peak_rss_mb": round(peak_rss, 2),
             "peak_vram_mb": None,
             "install_size_mb": inst_mb,
-            "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_med, repeat, 1.0),
+            "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_med, float(repeat)),
         },
         "parity": {
             "passed": parity_passed,
@@ -390,17 +452,15 @@ def run_engine_bench(
         "outcome": {
             "status": overall_status,
             "thermal_throttled": None,
-            "max_canary_drift_pct": round(max(cold_drift, warm_drift), 4),
+            "max_canary_drift_pct": max_drift,
             "max_cpu_steal_pct": None,
             "ambient_load_1m": round(float(os.getloadavg()[0]), 2),
             "failure_reason": failure_reason,
         },
     }
 
-    out_dir = REPO_ROOT / "results" / "2026-R1" / tier_id / SPEC_ID / subtrack
-    out_path = out_dir / f"{engine_name}__{variant}__{ver}_unpinned_h{commit_sha[:8]}.json"
-    validate_and_write_result(result, out_path)
-    print(f"  -> {engine_name} ({exec_mode}): status={overall_status} warm={warm_med:.3f}s ({(warm_med/repeat)*1000:.1f} ms/engine) wt={parts_wt}/{parts_total} -> {out_path.name}", flush=True)
+    out_path = validate_and_write_result(result, REPO_ROOT / "results")
+    print(f"  -> {engine_name} ({exec_mode}): status={overall_status} warm={warm_med:.3f}s ({(warm_med/repeat)*1000:.1f} ms/engine) wt={parts_wt}/{parts_total} haus99={max_hausdorff:.3f}% -> {out_path.name}", flush=True)
     return out_path, out_glb
 
 

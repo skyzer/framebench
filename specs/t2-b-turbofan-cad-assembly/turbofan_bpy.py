@@ -189,8 +189,13 @@ def _radial_cyls(name: str, r: float, h: float, segs: int, mx: float, mz: float,
 def build_turbofan_assembly(out_glb: Path) -> None:
     _clear_scene()
 
-    # Shared 90-degree cutaway boolean block
-    cutaway = _make_box("_cutaway", 3.4, 3.4, 5.2, loc=(1.68, 1.68, 1.85), rot_deg=(0.0, 0.0, -12.0))
+    # Shared 90-degree cutaway boolean block (translate then rotate around origin to match Bob .pipe `box(..., at=...) | rot(0,0,-12)`)
+    bm_cut = bmesh.new()
+    bmesh.ops.create_cube(bm_cut, size=1.0)
+    bmesh.ops.scale(bm_cut, vec=(3.4, 3.4, 5.2), verts=bm_cut.verts)
+    bmesh.ops.translate(bm_cut, vec=(1.68, 1.68, 1.85), verts=bm_cut.verts)
+    bmesh.ops.transform(bm_cut, matrix=Matrix.Rotation(math.radians(-12.0), 4, "Z"), verts=bm_cut.verts)
+    cutaway = _link_bm("_cutaway", bm_cut)
 
     # 1. Outer nacelle shroud (closed hollow profile revolve minus cutaway)
     nac_out = _make_revolve("nacelle_outer", [
