@@ -658,19 +658,21 @@
     flex-wrap: nowrap;
   }
   .step-tabs {
-    display: inline-flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: 1 1 auto;
     gap: 3px;
     background: var(--surface);
     padding: 3px;
     border-radius: 8px;
-    flex-wrap: wrap;
     min-width: 0;
   }
   .step-tab {
+    width: 100%;
+    min-width: 0;
     border: 0;
     background: transparent;
-    padding: 6px 11px;
+    padding: 6px 8px;
     border-radius: 6px;
     font-size: 12.5px;
     font-weight: 500;
@@ -678,8 +680,11 @@
     transition: all 0.12s;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 5px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .step-tab:hover { color: var(--ink); }
   .step-tab.active {
@@ -781,8 +786,8 @@
     object-fit: cover;
     display: block;
   }
-  .media-stage.strip-mode { background: #eef1f6; }
-  .media-stage.strip-mode img { object-fit: contain; }
+  .media-stage.strip-mode { aspect-ratio: auto; background: #111622; }
+  .media-stage.strip-mode img { width: 100%; height: auto; object-fit: contain; }
 
   .media-caption-bar {
     display: flex;
@@ -1222,21 +1227,34 @@
     .race-row { grid-template-columns: 140px 1fr 90px; }
     nav.navlinks { display: none; }
   }
-  @media (max-width: 560px) {
-    .wipe-badge { font-size: 9px; padding: 3px 6px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-    .topbar-inner { gap: 10px; }
-    .round-tag { display: none; }
-    .drawer-header { padding: 10px 14px; align-items: flex-start; }
+  @media (max-width: 680px) {
+    aside.slide-drawer { width: 100vw; border-left: 0; }
+    .drawer-header { padding: 10px 14px; align-items: flex-start; gap: 8px; }
+    .step-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+    }
+    .step-tab {
+      padding: 9px 6px;
+      font-size: 11.5px;
+      gap: 4px;
+    }
     .drawer-subbar { padding: 10px 14px; }
     .drawer-body { padding: 16px 14px 32px; }
     .drawer-close .close-label { display: none; }
-    .drawer-close { padding: 7px 9px; }
+    .drawer-close { padding: 0 11px; height: 38px; }
     .subbar-controls { width: 100%; flex-wrap: nowrap; gap: 6px; }
     .subbar-label { display: none; }
     .subbar-controls .fb-dropdown { flex: 1 1 auto; min-width: 0; }
     .subbar-controls .fb-dd-btn { width: 100%; justify-content: space-between; }
     .subbar-controls .fb-dd-btn > span:not(.ico):not(.dd-badge) { overflow: hidden; text-overflow: ellipsis; }
     .help-popover { left: auto; right: 0; width: min(320px, 88vw); }
+  }
+  @media (max-width: 560px) {
+    .wipe-badge { font-size: 9px; padding: 3px 6px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-inner { gap: 10px; }
+    .round-tag { display: none; }
   }
 </style>
 </head>
@@ -1419,7 +1437,7 @@
   <div class="drawer-subbar">
     <div class="filter-pills" id="receipt-filters">
       <button type="button" class="filter-pill active" data-spec="all">All Steps</button>
-      <button type="button" class="filter-pill" data-spec="t2-a1-cad-corpus-32-cold">Step 1 · CAD</button>
+      <button type="button" class="filter-pill" data-spec="t2">Step 1 · CAD</button>
       <button type="button" class="filter-pill" data-spec="t1-a-explainer-core">Step 2 · 2D Motion</button>
       <button type="button" class="filter-pill" data-spec="t3">Step 3 · 3D PBR</button>
       <button type="button" class="filter-pill" data-spec="t4">Step 4 · Encode</button>
@@ -1515,17 +1533,19 @@
 
   const TIER_META = {
     "tier-workstation-nvidia": {
-      label: "RTX PRO 6000 · Ryzen 9900X",
-      short: "RTX PRO 6000",
-      cadShort: "Ryzen 9 9900X",
-      sub: "Linux x86_64 · CAD, 3D World, Cinema Encode",
+      label: "RTX PRO 6000 PC",
+      short: "RTX PRO 6000 PC",
+      cadShort: "RTX PRO 6000 PC",
+      hwTag: "PRO 6000 PC",
+      sub: "NVIDIA RTX PRO 6000 GPU + AMD Ryzen 9 9900X CPU · Linux",
       icon: "gpu"
     },
     "tier-workstation-apple-silicon": {
       label: "Apple M5 Ultra",
       short: "Apple M5 Ultra",
       cadShort: "Apple M5 Ultra",
-      sub: "macOS arm64 · CAD, 2D Motion, 3D World, Encode",
+      hwTag: "M5 Ultra",
+      sub: "Apple M5 Ultra 30-core CPU + 80-core GPU · macOS",
       icon: "cpu"
     }
   };
@@ -1546,7 +1566,7 @@
     Gate: "shield"
   };
 
-  const tierMeta = tid => TIER_META[tid] || { label: tid, short: tid, cadShort: tid, icon: "cpu" };
+  const tierMeta = tid => TIER_META[tid] || { label: tid, short: tid, cadShort: tid, hwTag: tid, icon: "cpu" };
 
   let ALL = [];
   let activeMachine = "all";
@@ -1572,6 +1592,7 @@
   const getVmaf = r => { const v = getMetric(r, "vmaf_neg"); return v != null ? v : 0; };
   const findOne = pred => ALL.find(pred) || null;
 
+  const activeCadSpecId = () => ALL.some(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.outcome.status === "ok") ? "t2-b-turbofan-cad-assembly" : "t2-a1-cad-corpus-32-cold";
   const activePbrSpecId = () => ALL.some(r => r.spec_id === "t3-c-galleon-ocean-world") ? "t3-c-galleon-ocean-world" : "t3-b-pbr-orbit-anim";
   const activeEncodeSpecId = () => ALL.some(r => r.spec_id === "t4-b-cinema-encode-pareto") ? "t4-b-cinema-encode-pareto" : "t4-a-encode-pareto";
 
@@ -1606,6 +1627,7 @@
       return "fframes";
     }
     if (n === "blender") {
+      if (v.includes("cold-cli-10")) return "Blender bpy (10 cold CLIs)";
       if (v.includes("cold-cli")) return "Blender bpy (32 cold CLIs)";
       if (v.includes("warm-batch")) return "Blender bpy (1 warm session)";
       if (v.includes("metal")) return "Blender Cycles (Metal)";
@@ -1627,6 +1649,10 @@
   }
 
   function buildStepsConfig() {
+    const cadSpec = activeCadSpecId();
+    const isTurbofan = cadSpec === "t2-b-turbofan-cad-assembly";
+    const hasM5TurbofanCold = ALL.some(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-apple-silicon" && r.spec_subtrack === "cold-cli-10-builds" && r.engine.name === "blender" && r.outcome.status === "ok");
+    const hasM5TurbofanWarm = ALL.some(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-apple-silicon" && r.spec_subtrack === "warm-batch-10-builds" && r.engine.name === "blender" && r.outcome.status === "ok");
     const pbrSpec = activePbrSpecId();
     const encSpec = activeEncodeSpecId();
     const isGalleon = pbrSpec === "t3-c-galleon-ocean-world";
@@ -1635,6 +1661,19 @@
     const hasNvEnc = ALL.some(r => r.spec_id === encSpec && r.run.tier_id === "tier-workstation-nvidia" && r.outcome.status === "ok");
     const hasM5CinemaEnc = ALL.filter(r => r.spec_id === "t4-b-cinema-encode-pareto" && r.run.tier_id === "tier-workstation-apple-silicon" && r.outcome.status === "ok").length >= 2;
 
+    const corpusOverrides = {
+      specIdOverride: "t2-a1-cad-corpus-32-cold",
+      jobTitleOverride: "Generate 32 mechanical CAD parts from scripts (T2-A1)",
+      jobDescOverride: "Turn 32 parametric CAD part scripts (brackets, gears, flanges, manifolds, enclosures) into welded, watertight glTF 2.0 (.glb) meshes. Displays the verified 32-part 4×3 Audit Strip directly from the timed corpus.",
+      specsOverride: [
+        { k: "Input", v: "32 parametric CAD part scripts (.pipe / bpy)" },
+        { k: "Output", v: "32 welded glTF 2.0 (.glb) mechanical meshes" },
+        { k: "Gate", v: "32/32 watertight · 0.00% dup Chamfer" }
+      ],
+      mediaSpecOverride: "T2-A1 4×3 verified audit strip · 12 of 32 timed mechanical CAD parts",
+      forceStripOnly: true
+    };
+
     return [
       {
         id: "cad",
@@ -1642,118 +1681,122 @@
         icon: "box",
         short: "CAD → Mesh (.glb)",
         tab: "Step 1 · CAD",
-        specId: "t2-a1-cad-corpus-32-cold",
-        jobTitle: "Generate 32 watertight 3D CAD meshes from scripts",
-        jobDesc: "Turn 32 parametric CAD part scripts (brackets, gears, flanges, manifolds, enclosures) into welded, watertight glTF 2.0 (.glb) meshes. The looping preview showcases a 19-assembly scripted .pipe CNC turbofan jet cutaway; switch to 4×3 Audit Strip to inspect 12 actual timed corpus parts.",
-        specs: [
+        specId: cadSpec,
+        jobTitle: isTurbofan
+          ? "Build a 19-assembly CNC Turbofan Jet Engine from scripts"
+          : "Generate 32 watertight 3D CAD meshes from scripts",
+        jobDesc: isTurbofan
+          ? "Generate 10 complete parametric builds of a 19-assembly CNC Aerospace Turbofan Jet Engine Cutaway (nacelle shroud, 22 fan blades, 3 axial compressor stages, 16 copper injectors, 2 turbine stages, external bypass pipes, and test stand) into welded, watertight glTF 2.0 (.glb) assemblies."
+          : "Turn 32 parametric CAD part scripts (brackets, gears, flanges, manifolds, enclosures) into welded, watertight glTF 2.0 (.glb) meshes.",
+        specs: isTurbofan ? [
+          { k: "Input", v: "19-assembly CNC Turbofan script (.pipe / bpy)" },
+          { k: "Output", v: "10× welded glTF 2.0 (.glb) jet-engine assemblies" },
+          { k: "Gate", v: "19/19 watertight · Hausdorff99 ≤ 3.5% · deterministic" }
+        ] : [
           { k: "Input", v: "32 parametric CAD scripts (.pipe / bpy)" },
           { k: "Output", v: "32 welded glTF 2.0 (.glb) meshes" },
           { k: "Gate", v: "32/32 watertight · 0.00% dup Chamfer" }
         ],
         video: "./assets/videos/t2_cad_turbofan_v4.mp4",
-        mediaSpec: "Showcase: 19-assembly scripted .pipe CNC Turbofan Cutaway (100% watertight CSG) · Timed corpus: 32 parts (4×3 Audit Strip)",
-        modes: [
+        mediaSpec: isTurbofan
+          ? "19-assembly scripted CNC Turbofan Cutaway (100% watertight CSG) · 10× timed .glb builds · Switch to 4×3 Audit Strip for 12 timed .glb angles"
+          : "T2-A1 32-part mechanical CAD corpus",
+        modes: isTurbofan ? [
           {
             id: "nvidia-cold",
-            label: "Ryzen 9 9900X · 32 Cold CLIs",
-            sub: "Linux x86_64 · 32 fresh CLI launches (Bob, Sculta, Blender 5.2)",
-            help: "<strong>Ryzen 9 9900X · 32 Cold CLIs:</strong> Runs each of the 32 CAD scripts as a fresh CLI launch—the exact pattern when AI agents or build hooks invoke a CAD tool one file at a time. Switch to <strong>1 Warm Session</strong> to see Blender amortized in a single long-lived process, or switch to <strong>Apple M5 Ultra</strong> for macOS arm64.",
+            label: "RTX PRO 6000 PC · 10 Cold CLIs",
+            sub: "Ryzen 9 9900X CPU · Linux · 10 fresh Turbofan CLI builds (Bob, Sculta, Blender 5.2)",
+            help: "<strong>RTX PRO 6000 PC · 10 Cold CLIs:</strong> Runs on the AMD Ryzen 9 9900X CPU inside our RTX PRO 6000 Linux workstation. Invokes each tool as a fresh CLI 10 times to build the full 19-assembly CNC Turbofan Jet Engine—matching AI agent &amp; build-hook workflows. Switch to <strong>1 Warm Session</strong> to amortize Blender startup.",
             icon: "gpu",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["cold-cli-10-builds"],
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-10-builds",
+            refLabel: "Blender 5.2.2 bpy (10 cold CLIs)",
+            machineLabel: "RTX PRO 6000 PC · Ryzen 9 9900X CPU (Linux)",
+            dynamicCadHood: true
+          },
+          {
+            id: "nvidia-warm",
+            label: "RTX PRO 6000 PC · 1 Warm Session",
+            sub: "Ryzen 9 9900X CPU · Linux · 1 persistent Blender process vs. 10 cold native CLIs",
+            help: "<strong>RTX PRO 6000 PC · 1 Warm Session:</strong> Keeps one Blender 5.2.2 Python process open across all 10 Turbofan builds on the Ryzen 9 9900X CPU to amortize Blender startup, compared against Bob and Sculta still paying 10 cold starts.",
+            icon: "gpu",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["warm-batch-10-builds", "cold-cli-10-builds"],
+            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds") || r.engine.name !== "blender",
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds",
+            refLabel: "Blender 5.2.2 bpy (1 warm session)",
+            machineLabel: "RTX PRO 6000 PC · Ryzen 9 9900X CPU (Linux)",
+            dynamicCadHood: true
+          },
+          ...(hasM5TurbofanCold ? [{
+            id: "m5-cold",
+            label: "Apple M5 Ultra · 10 Cold CLIs",
+            sub: "M5 Ultra CPU · macOS · 10 fresh Turbofan CLI builds (Sculta vs. Blender 5.3)",
+            help: "<strong>Apple M5 Ultra · 10 Cold CLIs:</strong> Launches Sculta and Blender 5.3.0 fresh 10 times on macOS arm64 to build the 19-assembly CNC Turbofan Jet Engine. Switch to <strong>1 Warm Session</strong> to remove macOS app-bundle boot overhead from Blender.",
+            icon: "cpu",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["cold-cli-10-builds"],
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-10-builds",
+            refLabel: "Blender 5.3.0 bpy (10 cold CLIs)",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            dynamicCadHood: true
+          }] : []),
+          ...(hasM5TurbofanWarm ? [{
+            id: "m5-warm",
+            label: "Apple M5 Ultra · 1 Warm Session",
+            sub: "M5 Ultra CPU · macOS · 1 persistent Blender 5.3 session vs. 10 cold Sculta CLIs",
+            help: "<strong>Apple M5 Ultra · 1 Warm Session:</strong> Keeps one Blender 5.3.0 session open across all 10 Turbofan builds on macOS arm64, compared against Sculta's 10 cold CLI launches.",
+            icon: "cpu",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["warm-batch-10-builds", "cold-cli-10-builds"],
+            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds") || r.engine.name !== "blender",
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds",
+            refLabel: "Blender 5.3.0 bpy (1 warm session)",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            dynamicCadHood: true
+          }] : []),
+          {
+            id: "nvidia-t2a1",
+            label: "RTX PRO 6000 PC · 32-Part Corpus (T2-A1)",
+            sub: "Ryzen 9 9900X CPU · Legacy 32 small mechanical parts (cold CLIs)",
+            help: "<strong>RTX PRO 6000 PC · 32-Part Corpus (T2-A1):</strong> Runs 32 smaller mechanical part scripts (brackets, gears, flanges) on the Ryzen 9 9900X CPU inside our RTX PRO 6000 PC. Shows the matching 32-part 4×3 Audit Strip.",
+            icon: "gpu",
+            ...corpusOverrides,
             tier: "tier-workstation-nvidia",
             subtracks: ["cold-cli-32-parts"],
             refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
             refLabel: "Blender 5.2.2 bpy (32 cold CLIs)",
-            machineLabel: "Ryzen 9 9900X (Linux x86_64)",
-            hoodRefName: "◆ Blender 5.2.2 bpy (32 cold CLIs)",
-            hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
-            hoodRef: [
-              { ico: "terminal", title: "32× Blender + Python Boot", sub: "~314 ms startup × 32 · ~1.1 GB app", cls: "hot" },
-              { ico: "box", title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
-              { ico: "output", title: "Python glTF Exporter", sub: "Scene graph → 32× .glb (~316 MB RSS)", cls: "" }
-            ],
-            hoodFast: [
-              { ico: "zap", title: "1 MB Native C++ Binary", sub: "<1 ms cold start · ~2.1 MB RSS", cls: "fast" },
-              { ico: "box", title: "Direct CSG Kernel", sub: ".pipe parser → native booleans", cls: "" },
-              { ico: "output", title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.071s total", cls: "" }
-            ],
-            hoodWhy: "<strong>Why 153× faster:</strong> Launching Blender once per part pays ~314 ms of Python + app startup 32 times. Bob boots a 1 MB native C++ binary in under a millisecond—and even against 1 persistent warm Blender session (toggle above), Bob stays <strong>16.9× faster</strong>."
+            machineLabel: "RTX PRO 6000 PC · Ryzen 9 9900X CPU (Linux)",
+            dynamicCadHood: true
           },
           {
-            id: "nvidia-warm",
-            label: "Ryzen 9 9900X · 1 Warm Session",
-            sub: "Linux x86_64 · 1 persistent Blender process vs. 32 cold native CLIs",
-            help: "<strong>Ryzen 9 9900X · 1 Warm Session:</strong> Keeps one Blender Python session open across all 32 parts to amortize Blender's ~0.9s startup cost, compared against Bob and Sculta still paying 32 separate cold starts.",
-            icon: "gpu",
-            tier: "tier-workstation-nvidia",
-            subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
-            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
-            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
-            refLabel: "Blender 5.2.2 bpy (1 warm session)",
-            machineLabel: "Ryzen 9 9900X (Linux x86_64)",
-            hoodRefName: "◆ Blender 5.2.2 bpy (1 persistent session)",
-            hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
-            hoodRef: [
-              { ico: "terminal", title: "1× Blender Boot + Init", sub: "~0.9s startup + Python/glTF load", cls: "hot" },
-              { ico: "box", title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
-              { ico: "output", title: "32× .glb Export", sub: "1.204s total (amortized 1 session)", cls: "" }
-            ],
-            hoodFast: [
-              { ico: "zap", title: "32× Native C++ Launches", sub: "Even paying 32 cold process boots", cls: "fast" },
-              { ico: "box", title: "Direct CSG Kernel", sub: "1.57 ms geomean/part (Bob)", cls: "" },
-              { ico: "output", title: "Direct Binary .glb Write", sub: "0.071s total · 2.1 MB peak RSS", cls: "" }
-            ],
-            hoodWhy: "<strong>Fair amortized check:</strong> Keeping Blender open cuts 10.94s → 1.20s, yet single-session startup still takes ~0.9s of the 1.20s total. Inside the loop, Bob (1.57 ms/part) and Sculta (3.18 ms/part) still outpace Blender (8.0 ms/part), though the multiplier narrows on huge batches."
-          },
-          {
-            id: "m5-cold",
-            label: "Apple M5 Ultra · 32 Cold CLIs",
-            sub: "macOS arm64 · 32 fresh CLI launches (Sculta vs. Blender 5.3)",
-            help: "<strong>Apple M5 Ultra · 32 Cold CLIs:</strong> Launches Sculta and Blender 5.3.0 fresh once per part across all 32 CAD scripts on macOS arm64. Switch to <strong>1 Warm Session</strong> to remove macOS app-bundle launch overhead from Blender.",
+            id: "m5-t2a1",
+            label: "Apple M5 Ultra · 32-Part Corpus (T2-A1)",
+            sub: "M5 Ultra CPU · Legacy 32 small mechanical parts (cold CLIs)",
+            help: "<strong>Apple M5 Ultra · 32-Part Corpus (T2-A1):</strong> Runs 32 smaller mechanical part scripts on macOS arm64, showing the matching 32-part 4×3 Audit Strip.",
             icon: "cpu",
+            ...corpusOverrides,
             tier: "tier-workstation-apple-silicon",
             subtracks: ["cold-cli-32-parts"],
             refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
             refLabel: "Blender 5.3.0 bpy (32 cold CLIs)",
             machineLabel: "Apple M5 Ultra (macOS arm64)",
-            hoodRefName: "◆ Blender 5.3.0 bpy (32 cold CLIs)",
-            hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
-            hoodRef: [
-              { ico: "terminal", title: "32× Blender.app Launch", sub: "~600 ms macOS bundle boot × 32", cls: "hot" },
-              { ico: "box", title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
-              { ico: "output", title: "Python glTF Exporter", sub: "20.43s total (~258 MB peak RSS)", cls: "" }
-            ],
-            hoodFast: [
-              { ico: "zap", title: "Native Rust CLI Binary", sub: "~6.3 MB peak RSS · instant launch", cls: "fast" },
-              { ico: "box", title: "Direct CSG Kernel", sub: ".pipe → native Rust/C++ booleans", cls: "" },
-              { ico: "output", title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.206s total", cls: "" }
-            ],
-            hoodWhy: "<strong>Why 99.3× faster on macOS:</strong> macOS app-bundle launch overhead costs ~600 ms per Blender CLI call. Sculta's native arm64 binary completes all 32 cold runs in 0.206s (and still beats Blender's 1-session warm batch by <strong>7.06×</strong>)."
-          },
+            dynamicCadHood: true
+          }
+        ] : [
           {
-            id: "m5-warm",
-            label: "Apple M5 Ultra · 1 Warm Session",
-            sub: "macOS arm64 · 1 persistent Blender 5.3 session vs. 32 cold Sculta CLIs",
-            help: "<strong>Apple M5 Ultra · 1 Warm Session:</strong> Keeps one Blender 5.3.0 session open for all 32 parts so macOS startup is paid once instead of 32 times, compared against Sculta's 32 cold CLI invocations.",
-            icon: "cpu",
-            tier: "tier-workstation-apple-silicon",
-            subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
-            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
-            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
-            refLabel: "Blender 5.3.0 bpy (1 warm session)",
-            machineLabel: "Apple M5 Ultra (macOS arm64)",
-            hoodRefName: "◆ Blender 5.3.0 bpy (1 persistent session)",
-            hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
-            hoodRef: [
-              { ico: "terminal", title: "1× Blender.app Boot", sub: "~1.2s macOS bundle + Python init", cls: "hot" },
-              { ico: "box", title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
-              { ico: "output", title: "32× .glb Export", sub: "1.453s total (amortized 1 session)", cls: "" }
-            ],
-            hoodFast: [
-              { ico: "zap", title: "32× Native Rust Launches", sub: "Still paying 32 separate cold boots", cls: "fast" },
-              { ico: "box", title: "Direct CSG Kernel", sub: "6.05 ms geomean/part (Sculta)", cls: "" },
-              { ico: "output", title: "Direct Binary .glb Write", sub: "0.206s total · 6.3 MB peak RSS", cls: "" }
-            ],
-            hoodWhy: "<strong>Amortized check on Apple Silicon:</strong> Keeping Blender open drops 20.43s → 1.45s, where ~1.2s is one-time boot. Per-part modeling is close (8.0 ms Blender vs 6.05 ms Sculta), so the <strong>7.06×</strong> 32-part gap is mostly startup and shrinks on large batches."
+            id: "nvidia-cold",
+            label: "RTX PRO 6000 PC · 32 Cold CLIs",
+            sub: "Ryzen 9 9900X CPU · Linux · 32 fresh CLI launches",
+            help: "<strong>RTX PRO 6000 PC · 32 Cold CLIs:</strong> Runs 32 CAD scripts on the Ryzen 9 9900X CPU inside our RTX PRO 6000 Linux workstation.",
+            icon: "gpu",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["cold-cli-32-parts"],
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
+            refLabel: "Blender 5.2.2 bpy (32 cold CLIs)",
+            machineLabel: "RTX PRO 6000 PC · Ryzen 9 9900X CPU (Linux)",
+            dynamicCadHood: true
           }
         ]
       },
@@ -1820,15 +1863,15 @@
         modes: [
           ...(hasNvGalleon ? [{
             id: "nv-t3c",
-            label: "RTX PRO 6000 · Galleon World",
-            sub: "Linux · Cycles OptiX & CUDA vs. EEVEE Next (230K-tri ship + ocean)",
-            help: "<strong>RTX PRO 6000 · Galleon World:</strong> Path-traces 18 frames of the 230K-triangle Dutch Galleon sunset ocean world at 64 spp AgX using OptiX RT cores, CUDA, and EEVEE Next on NVIDIA Blackwell. Switch to <strong>Apple M5 Ultra</strong> to see Metal vs. EEVEE.",
+            label: "RTX PRO 6000 PC · Galleon World",
+            sub: "RTX PRO 6000 GPU · Linux · Cycles OptiX & CUDA vs. EEVEE Next",
+            help: "<strong>RTX PRO 6000 PC · Galleon World:</strong> Path-traces 18 frames of the 230K-triangle Dutch Galleon sunset ocean world at 64 spp AgX using OptiX RT cores, CUDA, and EEVEE Next on the NVIDIA RTX PRO 6000 Blackwell GPU inside our Linux PC.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
             subtracks: ["pt-undenoised", "raster-realtime"],
             refMatch: r => r.engine.variant.includes("cuda"),
             refLabel: "Blender 5.2.2 Cycles CUDA",
-            machineLabel: "NVIDIA RTX PRO 6000 Blackwell (Linux)",
+            machineLabel: "RTX PRO 6000 PC · Blackwell GPU (Linux)",
             isWipe: true,
             dynamicPbrHood: true
           }] : []),
@@ -1899,15 +1942,15 @@
         modes: [
           ...(hasNvEnc ? [{
             id: "nv-t4",
-            label: "RTX PRO 6000 · NVENC & CPU",
-            sub: "Linux · 120f Galleon Cinema Y4M (AV1/H.264 NVENC, x264, SVT-AV1)",
-            help: "<strong>RTX PRO 6000 · NVENC & CPU:</strong> Encodes our 120-frame 1080p30 Dutch Galleon cinema clip with 35mm grain on NVIDIA Blackwell NVENC (AV1 & H.264) vs. Ryzen 9 9900X software encoders, all binary-searched into VMAF-NEG 95.0 ± 0.5.",
+            label: "RTX PRO 6000 PC · NVENC & CPU",
+            sub: "RTX PRO 6000 GPU + Ryzen 9 9900X CPU · Linux · 120f Galleon Cinema Y4M",
+            help: "<strong>RTX PRO 6000 PC · NVENC &amp; CPU:</strong> Encodes our 120-frame 1080p30 Dutch Galleon cinema clip with 35mm grain on the NVIDIA Blackwell NVENC hardware block vs. the Ryzen 9 9900X CPU software encoders inside the same Linux PC, all binary-searched into VMAF-NEG 95.0 ± 0.5.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
             subtracks: ["1080p-vmaf95"],
             refMatch: r => r.engine.variant.includes("libx264"),
             refLabel: "FFmpeg libx264 (medium)",
-            machineLabel: "NVIDIA RTX PRO 6000 · Ryzen 9 9900X",
+            machineLabel: "RTX PRO 6000 PC · Blackwell NVENC + Ryzen 9 9900X (Linux)",
             dynamicEncodeHood: true
           }] : []),
           {
@@ -2062,17 +2105,22 @@
 
   // ── Render Section 1: Pipeline Coverage Matrix ──
   function renderMatrix() {
+    const cadSpec = activeCadSpecId();
+    const isTurbofan = cadSpec === "t2-b-turbofan-cad-assembly";
     const pbrSpec = activePbrSpecId();
     const encSpec = activeEncodeSpecId();
     const scopeAll = activeMachine === "all";
     const tierFor = (stepId, fallback) => scopeAll ? fallback : activeMachine;
 
-    // Step 1 CAD
+    // Step 1 CAD (Hero: 19-assembly Turbofan t2-b, fallback: 32-part corpus t2-a1)
     const cadTier = tierFor("cad", "tier-workstation-nvidia");
-    const blCadCold = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts");
-    const blCadWarm = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts");
-    const bobCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "bob");
-    const scuCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "sculta");
+    const cadColdSub = isTurbofan ? "cold-cli-10-builds" : "cold-cli-32-parts";
+    const cadWarmSub = isTurbofan ? "warm-batch-10-builds" : "warm-batch-32-parts";
+    const blCadCold = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === cadColdSub && r.outcome.status === "ok");
+    const blCadWarm = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === cadWarmSub && r.outcome.status === "ok");
+    const blCadPrimary = blCadCold || blCadWarm;
+    const bobCad = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "bob" && r.outcome.status === "ok");
+    const scuCad = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "sculta" && r.outcome.status === "ok");
 
     // Step 2 Motion
     const motTier = tierFor("motion", "tier-workstation-apple-silicon");
@@ -2107,8 +2155,8 @@
         num: "Step 1",
         ico: "box",
         title: "CAD → Mesh (.glb)",
-        meta: `32 parts · ${tierMeta(cadTier).cadShort}`,
-        ref: blCadCold ? `◆ ref: Blender ${blCadCold.engine.version} bpy` : "Not measured on machine"
+        meta: `${isTurbofan ? "Turbofan" : "32 parts"} · ${tierMeta(cadTier).short}`,
+        ref: blCadPrimary ? `◆ ref: Blender ${blCadPrimary.engine.version} bpy` : "Not measured on machine"
       },
       {
         id: "motion",
@@ -2124,8 +2172,8 @@
         ico: "raytrace",
         title: (!scopeAll && activeMachine === "tier-workstation-nvidia" && !hasNvGalleon) ? "PBR Scene → Frames" : "3D World → Frames",
         meta: scopeAll
-          ? (hasNvGalleon ? "230K-tri Galleon · GPU & Metal" : "230K-tri Galleon · Apple M5 Ultra")
-          : (activeMachine === "tier-workstation-nvidia" && !hasNvGalleon ? "T3-B Studio · RTX PRO 6000" : `230K-tri Galleon · ${tierMeta(activeMachine).short}`),
+          ? (hasNvGalleon ? "230K-tri Galleon · PC & M5" : "230K-tri Galleon · Apple M5 Ultra")
+          : (activeMachine === "tier-workstation-nvidia" && !hasNvGalleon ? "T3-B Studio · RTX PRO 6000 PC" : `230K-tri Galleon · ${tierMeta(activeMachine).short}`),
         ref: scopeAll
           ? (hasNvGalleon ? "◆ ref: Cycles (same-machine)" : "◆ ref: Blender 5.3 Cycles")
           : (activeMachine === "tier-workstation-nvidia" ? "◆ ref: Blender 5.2 Cycles" : "◆ ref: Blender 5.3 Cycles")
@@ -2136,7 +2184,7 @@
         ico: "codec",
         title: "Frames → MP4",
         meta: scopeAll
-          ? (hasNvEnc ? (hasM5CinemaEnc ? "120f Galleon · NVENC & VT" : "120f Galleon · RTX PRO 6000") : "VMAF 95.0 · Apple M5 Ultra")
+          ? (hasNvEnc ? (hasM5CinemaEnc ? "120f Galleon · NVENC & VT" : "120f Galleon · RTX PRO 6000 PC") : "VMAF 95.0 · Apple M5 Ultra")
           : (encTier === "tier-workstation-apple-silicon" && !hasM5CinemaEnc ? "T4-A Stress · Apple M5 Ultra" : `120f Galleon · ${tierMeta(encTier).short}`),
         ref: encRef ? "◆ ref: FFmpeg libx264" : "Not measured on machine"
       }
@@ -2171,10 +2219,10 @@
         const rsNv = pbrNvCuda ? ratioStatus(pbrNvOptix, pbrNvCuda) : null;
         blenderPbrHtml = `
           <div class="cell-main">
-            ${rsNv && rsNv.kind === "fast" ? `<span class="pill pill-fast">▲ ${fmtX(rsNv.ratio)} OptiX</span><span class="hw-tag">RTX 6000</span>` : `<span class="pill pill-ref">◆ 1.0× Cycles</span><span class="hw-tag">RTX 6000</span>`}
+            ${rsNv && rsNv.kind === "fast" ? `<span class="pill pill-fast">▲ ${fmtX(rsNv.ratio)} OptiX</span><span class="hw-tag">PRO 6000 PC</span>` : `<span class="pill pill-ref">◆ 1.0× Cycles</span><span class="hw-tag">PRO 6000 PC</span>`}
             ${failOne ? `<span class="pill pill-fail">✕ EEVEE ${fmtS(failOne.timings.warm_iter_s.median)}</span>` : ""}
           </div>
-          <span class="cell-sub">RTX <strong>${fmtS(pbrNvOptix.timings.warm_iter_s.median)}</strong> · M5 <strong>${fmtS(pbrM5Metal.timings.warm_iter_s.median)}</strong></span>`;
+          <span class="cell-sub">PC <strong>${fmtS(pbrNvOptix.timings.warm_iter_s.median)}</strong> · M5 <strong>${fmtS(pbrM5Metal.timings.warm_iter_s.median)}</strong></span>`;
       } else if (pbrM5Metal) {
         blenderPbrHtml = `
           <div class="cell-main">
@@ -2214,12 +2262,12 @@
       let secondLine = `<strong>${fmtS(encFast.timings.warm_iter_s.median)}</strong> HW · ◆ <strong>${fmtS(encRef.timings.warm_iter_s.median)}</strong> x264`;
       if (scopeAll && encTier === "tier-workstation-nvidia" && hasM5CinemaEnc && m5Vt && m5X264) {
         const m5x = m5X264.timings.warm_iter_s.median / m5Vt.timings.warm_iter_s.median;
-        secondLine = `RTX <strong>${fmtS(encFast.timings.warm_iter_s.median)}</strong> · M5 VT <strong>${fmtX(m5x)}</strong> (${fmtS(m5Vt.timings.warm_iter_s.median)})`;
+        secondLine = `PC <strong>${fmtS(encFast.timings.warm_iter_s.median)}</strong> · M5 VT <strong>${fmtX(m5x)}</strong> (${fmtS(m5Vt.timings.warm_iter_s.median)})`;
       }
       ffmpegEncHtml = `
         <div class="cell-main">
           <span class="pill pill-fast">▲ ${fmtX(x)} ${fastLabel}</span>
-          ${scopeAll ? `<span class="hw-tag">${encTier === "tier-workstation-nvidia" ? "RTX 6000" : "M5 Ultra"}</span>` : (encTier === "tier-workstation-apple-silicon" && !hasM5CinemaEnc ? `<span class="hw-tag">T4-A</span>` : "")}
+          ${scopeAll ? `<span class="hw-tag">${tierMeta(encTier).hwTag}</span>` : (encTier === "tier-workstation-apple-silicon" && !hasM5CinemaEnc ? `<span class="hw-tag">T4-A</span>` : "")}
           ${tradePill}
         </div>
         <span class="cell-sub">${secondLine}</span>`;
@@ -2227,11 +2275,12 @@
       ffmpegEncHtml = pendCell("Not measured on this machine");
     }
 
-    const bobColdX = blCadCold && bobCad ? blCadCold.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
+    const bobPrimaryX = blCadPrimary && bobCad ? blCadPrimary.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
     const bobWarmX = blCadWarm && bobCad ? blCadWarm.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
-    const scuColdX = blCadCold && scuCad ? blCadCold.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
+    const scuPrimaryX = blCadPrimary && scuCad ? blCadPrimary.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
     const scuWarmX = blCadWarm && scuCad ? blCadWarm.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
     const ffT1X = pwT1 && ffT1 ? pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median : 0;
+    const cadHwTag = tierMeta(cadTier).hwTag;
 
     const rows = [
       {
@@ -2240,10 +2289,10 @@
         steps: "2 of 4",
         multi: true,
         cells: {
-          cad: blCadCold ? {
+          cad: blCadPrimary ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(blCadCold.timings.warm_iter_s.median)}</strong> cold · <strong>${fmtS(blCadWarm.timings.warm_iter_s.median)}</strong> warm</span>`
+            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub">${blCadCold ? `<strong>${fmtS(blCadCold.timings.warm_iter_s.median)}</strong> cold` : ""}${blCadCold && blCadWarm ? " · " : ""}${blCadWarm ? `<strong>${fmtS(blCadWarm.timings.warm_iter_s.median)}</strong> warm` : ""}</span>`
           } : { html: pendCell("Not measured on selected machine") },
           motion: { html: pendCell("Blender VSE / Grease Pencil not measured yet") },
           pbr: { step: "pbr", html: blenderPbrHtml },
@@ -2255,10 +2304,10 @@
         ver: "0.1.0 · MIT",
         steps: "1 of 4",
         cells: {
-          cad: bobCad && blCadCold ? {
+          cad: bobCad && blCadPrimary ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(bobColdX)} faster</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(bobCad.timings.warm_iter_s.median)}</strong> · ${fmtX(bobWarmX)} vs warm</span>`
+            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(bobPrimaryX)} faster</span>${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub"><strong>${fmtS(bobCad.timings.warm_iter_s.median)}</strong>${blCadCold && blCadWarm ? ` · ${fmtX(bobWarmX)} vs warm` : ""}</span>`
           } : { html: pendCell("Linux x86_64 receipt only so far; arm64 open", "not on M5 yet") },
           motion: { html: naCell(DOCS.bob, "Bob is a parametric CAD solid-modeling CLI") },
           pbr: { html: naCell(DOCS.bob, "Bob exports .glb meshes; CPU tracer not in T3-C") },
@@ -2270,10 +2319,10 @@
         ver: "0.4.7 · GPL-3.0",
         steps: "1 of 4",
         cells: {
-          cad: scuCad && blCadCold ? {
+          cad: scuCad && blCadPrimary ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(scuColdX)} faster</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(scuCad.timings.warm_iter_s.median)}</strong> · ${fmtX(scuWarmX)} vs warm</span>`
+            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(scuPrimaryX)} faster</span>${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub"><strong>${fmtS(scuCad.timings.warm_iter_s.median)}</strong>${blCadCold && blCadWarm ? ` · ${fmtX(scuWarmX)} vs warm` : ""}</span>`
           } : { html: pendCell("Not measured on selected machine") },
           motion: { html: naCell(DOCS.sculta, "Sculta is a parametric CAD mesh CLI") },
           pbr: { html: naCell(DOCS.sculta, "Sculta exports .glb meshes only") },
@@ -2290,7 +2339,7 @@
             step: "motion",
             html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(ffT1X)} faster</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(ffT1.timings.warm_iter_s.median)}</strong> · SSIM 0.992 ✓</span>`
-          } : { html: pendCell("Measured on Apple M5 Ultra; Linux x86_64 pending", "not on RTX box yet") },
+          } : { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") },
           pbr: { html: naCell(DOCS.fframes, "fframes renders 2D SVG/Skia scenes, not 3D PBR path tracing") },
           encode: { html: naCell(DOCS.fframes, "fframes compiles Rust video compositions, not raw Y4M transcodes") }
         }
@@ -2305,7 +2354,7 @@
             step: "motion",
             html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(pwT1.timings.warm_iter_s.median)}</strong> · SSIM 0.993 ✓</span>`
-          } : { html: pendCell("Measured on Apple M5 Ultra; Linux x86_64 pending", "not on RTX box yet") },
+          } : { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") },
           pbr: { html: pendCell("Headless WebGL2 / Three.js planned for Round 2") },
           encode: { html: naCell(DOCS.playwright, "Playwright pipes frames to FFmpeg for MP4 encoding") }
         }
@@ -2323,7 +2372,7 @@
             step: "motion",
             html: `<div class="cell-main"><span class="pill pill-floor">⌊ single-proc x264</span></div>
                    <span class="cell-sub"><strong>${fmtS(fmT1.timings.warm_iter_s.median)}</strong> encode-only ref</span>`
-          } : { html: pendCell("Encode-only ref measured on Apple M5 Ultra", "not on RTX box yet") },
+          } : { html: pendCell("Encode-only ref measured on Apple M5 Ultra", "not on PRO 6000 PC yet") },
           pbr: { html: naCell(DOCS.ffmpeg, "FFmpeg does not render 3D PBR scenes") },
           encode: { step: "encode", html: ffmpegEncHtml }
         }
@@ -2434,23 +2483,33 @@
     const items = getModeReceipts(step, mode);
     const ref = items.find(mode.refMatch) || items[0];
 
-    // Step Tabs (plain Step 1..4 + industry SVG icons!)
-    document.getElementById("drawer-step-tabs").innerHTML = steps.map(s => `
-      <button type="button" role="tab" aria-selected="${s.id === step.id}" class="step-tab ${s.id === step.id ? "active" : ""}" data-step="${s.id}">
+    // Step Tabs (plain Step 1..4 + industry SVG icons + ArrowLeft/ArrowRight tablist nav)
+    const tabHost = document.getElementById("drawer-step-tabs");
+    tabHost.innerHTML = steps.map(s => `
+      <button type="button" role="tab" aria-selected="${s.id === step.id}" tabindex="${s.id === step.id ? "0" : "-1"}" class="step-tab ${s.id === step.id ? "active" : ""}" data-step="${s.id}">
         ${icon(s.icon, "ico-sm")}${s.tab}
       </button>
     `).join("");
-    document.querySelectorAll("#drawer-step-tabs .step-tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        activeStepId = btn.dataset.step;
-        mediaView = "video";
-        const st = steps.find(x => x.id === activeStepId);
-        if (activeMachine !== "all" && st) {
-          const m = st.modes.find(x => x.tier === activeMachine);
-          if (m) activeModeByStep[activeStepId] = m.id;
-        }
-        renderMatrix();
-        renderDrawer();
+    const tabBtns = Array.from(tabHost.querySelectorAll(".step-tab"));
+    const activateTab = (stepId, focusAfter = false) => {
+      activeStepId = stepId;
+      mediaView = "video";
+      const st = steps.find(x => x.id === activeStepId);
+      if (activeMachine !== "all" && st) {
+        const m = st.modes.find(x => x.tier === activeMachine);
+        if (m) activeModeByStep[activeStepId] = m.id;
+      }
+      renderMatrix();
+      renderDrawer();
+      if (focusAfter) document.querySelector(`#drawer-step-tabs .step-tab[data-step="${stepId}"]`)?.focus();
+    };
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.step, false));
+      btn.addEventListener("keydown", e => {
+        if (e.key === "ArrowRight") { e.preventDefault(); activateTab(tabBtns[(idx + 1) % tabBtns.length].dataset.step, true); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); activateTab(tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length].dataset.step, true); }
+        else if (e.key === "Home") { e.preventDefault(); activateTab(tabBtns[0].dataset.step, true); }
+        else if (e.key === "End") { e.preventDefault(); activateTab(tabBtns[tabBtns.length - 1].dataset.step, true); }
       });
     });
 
@@ -2604,6 +2663,38 @@
     let hoodRefName = mode.hoodRefName, hoodFastName = mode.hoodFastName;
     let hoodRefPills = mode.hoodRef, hoodFastPills = mode.hoodFast, hoodWhyHtml = mode.hoodWhy;
 
+    if (mode.dynamicCadHood && ref) {
+      const activeSpec = mode.specIdOverride || step.specId;
+      const isTf = activeSpec === "t2-b-turbofan-cad-assembly";
+      const fast = passedRows[0] || ref;
+      const refT = ref.timings.warm_iter_s.median;
+      const fastT = fast.timings.warm_iter_s.median;
+      const ratio = refT / Math.max(fastT, 1e-6);
+      const isWarmRef = ref.spec_subtrack.includes("warm-batch");
+      const nCount = isTf ? 10 : 32;
+      const refMs = ref.track_ext.track2_cad.geomean_ms;
+      const fastMs = fast.track_ext.track2_cad.geomean_ms;
+      const refRss = ref.resources.peak_rss_mb ? `${Math.round(ref.resources.peak_rss_mb)} MB` : "~300 MB";
+      const fastRss = fast.resources.peak_rss_mb ? `${fast.resources.peak_rss_mb.toFixed(1)} MB` : "~4 MB";
+      const fastBinNote = fast.engine.name === "bob" ? "1 MB native C++ binary" : "4.5 MB native Rust binary";
+      const unitLbl = isTf ? "engine" : "part";
+      hoodRefName = `◆ ${engineDisplayName(ref)} (v${ref.engine.version})`;
+      hoodFastName = `▲ ${engineDisplayName(fast)} (v${fast.engine.version})`;
+      hoodRefPills = [
+        { ico: "terminal", title: isWarmRef ? "1× Blender + Python Boot" : `${nCount}× Blender + Python Boot`, sub: isWarmRef ? `1 persistent session · ~1.1 GB app` : `Fresh app + Python boot × ${nCount}`, cls: "hot" },
+        { ico: "box", title: "BMesh + Manifold Booleans", sub: `${refMs.toFixed(1)} ms/${unitLbl} · Python bpy stack`, cls: "" },
+        { ico: "output", title: `${fmtS(refT)} · ${nCount}× .glb`, sub: `${refRss} peak RSS · ${isTf ? "19/19" : "32/32"} watertight`, cls: "" }
+      ];
+      hoodFastPills = [
+        { ico: "zap", title: `${nCount}× Native CLI Launch`, sub: `${fastBinNote} · ${fastRss} RSS`, cls: "fast" },
+        { ico: "box", title: "Direct CSG Kernel", sub: `${fastMs.toFixed(1)} ms/${unitLbl} · native booleans`, cls: "" },
+        { ico: "output", title: `${fmtS(fastT)} · ${fmtX(ratio)} faster`, sub: `Direct binary .glb · ${isTf ? "19/19" : "32/32"} WT`, cls: "" }
+      ];
+      hoodWhyHtml = isWarmRef
+        ? `<strong>Fair amortized check:</strong> Keeping one Blender session open drops startup overhead to once per batch (${fmtS(refT)} total, ${refMs.toFixed(1)} ms/${unitLbl}), yet ${engineDisplayName(fast)} still completes ${nCount} cold native CLI builds in <strong>${fmtS(fastT)}</strong> (${fastMs.toFixed(1)} ms/${unitLbl})—<strong>${fmtX(ratio)} faster</strong> at ${fastRss} peak RSS.`
+        : `<strong>Why ${fmtX(ratio)} faster:</strong> Launching Blender fresh for each ${unitLbl} pays Python + app startup ${nCount} times (${fmtS(refT)} total). ${engineDisplayName(fast)} boots a ${fastBinNote} in under a millisecond and finishes all ${nCount} verified watertight .glb builds in <strong>${fmtS(fastT)}</strong> (${fastMs.toFixed(1)} ms/${unitLbl}).`;
+    }
+
     if (mode.dynamicPbrHood && ref) {
       const activeSpec = mode.specIdOverride || step.specId;
       const isGalleon = activeSpec === "t3-c-galleon-ocean-world";
@@ -2693,19 +2784,22 @@
     document.getElementById("stage-hood-why").innerHTML = hoodWhyHtml;
 
     // Part 4: Comparison Table
+    const activeSpec = mode.specIdOverride || step.specId;
+    const isTfCad = activeSpec === "t2-b-turbofan-cad-assembly";
     document.getElementById("stage-baseline-banner").innerHTML =
       `Baseline: <strong>◆ 1.0× ${mode.refLabel}</strong> · ${mode.machineLabel}`;
     document.getElementById("stage-clock-note").textContent = step.id === "cad"
-      ? "Clock note: \"Warm Wall\" = median of 5 repeat sweeps after OS cache warm-up; \"32 Cold CLIs\" = 32 fresh process launches inside each sweep."
+      ? (isTfCad
+        ? "Clock note: \"Warm Wall\" = median of 5 repeat sweeps (each sweep builds 10 complete 19-assembly Turbofan .glb engines); \"10 Cold CLIs\" = 10 fresh CLI launches inside each sweep."
+        : "Clock note: \"Warm Wall\" = median of 5 repeat sweeps after OS cache warm-up; \"32 Cold CLIs\" = 32 fresh process launches inside each sweep.")
       : step.id === "encode"
         ? "Clock note: 120f/180f sub-second encodes include FFmpeg/HW session init; bitrates are matched inside VMAF-NEG 95.0 ± 0.5 (≥ 94.5). Contended Apple M5 Ultra T4-B runs were withheld under our CV > 10% noise gate."
         : "Clock note: \"Warm Wall\" = median of 5 repeat runs after 1 untimed warm-up; single clock used for every × ratio.";
 
     const refBitrate = (step.id === "encode" && ref) ? getBitrateMbps(ref) : null;
-    const extraColTitle = step.id === "cad" ? "Parts/s · RSS"
+    const extraColTitle = step.id === "cad" ? (isTfCad ? "Engines/s · RSS" : "Parts/s · RSS")
       : step.id === "encode" ? "Bitrate (vs x264)"
       : "Effective Wall FPS";
-    const activeSpec = mode.specIdOverride || step.specId;
     const totalFrames = step.id === "motion" ? 600 : (activeSpec === "t3-c-galleon-ocean-world" ? 18 : 30);
 
     function buildRow(r, isFailed) {
@@ -2724,9 +2818,15 @@
       let tradeBadge = "";
       let extraVal = "";
       if (step.id === "cad") {
-        const pps = (32 / w.median).toFixed(1);
         const rss = r.resources.peak_rss_mb ? `${r.resources.peak_rss_mb.toFixed(1)} MB` : "—";
-        extraVal = `<span class="mono">${pps} parts/s</span><span class="iqr-sub">${rss} RSS</span>`;
+        if (isTfCad) {
+          const eps = (10 / w.median).toFixed(1);
+          const mpe = r.track_ext.track2_cad.geomean_ms.toFixed(0);
+          extraVal = `<span class="mono">${eps} eng/s</span><span class="iqr-sub">${mpe} ms/eng · ${rss}</span>`;
+        } else {
+          const pps = (32 / w.median).toFixed(1);
+          extraVal = `<span class="mono">${pps} parts/s</span><span class="iqr-sub">${rss} RSS</span>`;
+        }
       } else if (step.id === "encode") {
         const bps = getBitrateMbps(r);
         const pctRef = refBitrate ? Math.round(((bps - refBitrate) / refBitrate) * 100) : 0;
@@ -2740,10 +2840,15 @@
 
       let gateHtml = "";
       if (step.id === "cad") {
-        const wt = r.track_ext.track2_cad.parts_watertight;
+        const cadExt = r.track_ext.track2_cad;
+        const wt = cadExt.parts_watertight;
+        const tot = cadExt.parts_total;
         const det = r.parity.determinism;
-        const detTxt = det.metric === "sha256_exact" ? "SHA-256 100%" : `dup Chamfer ${det.value}%`;
-        gateHtml = `<span class="mono" style="color:var(--pass)">${wt}/32 WT ✓</span><span class="iqr-sub">${detTxt}</span>`;
+        const haus = cadExt.max_hausdorff_diag_pct;
+        const subTxt = isTfCad && haus > 0
+          ? `Haus99 ${haus.toFixed(2)}% ≤ 3.5%`
+          : (det.metric === "sha256_exact" ? "SHA-256 100%" : `dup Chamfer ${det.value}%`);
+        gateHtml = `<span class="mono" style="color:var(--pass)">${wt}/${tot} WT ✓</span><span class="iqr-sub">${subTxt}</span>`;
       } else if (step.id === "encode") {
         const vmaf = getVmaf(r);
         gateHtml = `<span class="mono" style="color:var(--pass)">VMAF-NEG ${vmaf.toFixed(2)} ✓</span><span class="iqr-sub">band 95.0 ± 0.5</span>`;
@@ -2937,7 +3042,8 @@
 
   // ── Secondary Audit Log Drawer (Hidden off the main face!) ──
   function stepShortForSpec(specId) {
-    if (specId === "t2-a1-cad-corpus-32-cold") return "Step 1 · CAD";
+    if (specId === "t2-b-turbofan-cad-assembly") return "Step 1 · Turbofan";
+    if (specId === "t2-a1-cad-corpus-32-cold") return "Step 1 · 32 Parts";
     if (specId === "t1-a-explainer-core") return "Step 2 · Motion";
     if (specId === "t3-c-galleon-ocean-world") return "Step 3 · Galleon";
     if (specId === "t3-b-pbr-orbit-anim") return "Step 3 · T3-B";
@@ -2947,7 +3053,7 @@
   }
 
   function gateSummary(r) {
-    if (r.spec_id === "t2-a1-cad-corpus-32-cold") return `${r.track_ext.track2_cad.parts_watertight}/32 WT · ${r.track_ext.track2_cad.geomean_ms.toFixed(1)} ms`;
+    if (r.spec_id.startsWith("t2-")) return `${r.track_ext.track2_cad.parts_watertight}/${r.track_ext.track2_cad.parts_total} WT · ${r.track_ext.track2_cad.geomean_ms.toFixed(1)} ms`;
     if (r.spec_id.startsWith("t4-")) return `VMAF-NEG ${getVmaf(r).toFixed(2)} · ${getBitrateMbps(r).toFixed(1)} Mbps`;
     const ssim = getMetric(r, "luma_ssim_non_text_median");
     const roi = getMetric(r, "luma_ssim_text_roi_median");
@@ -2959,6 +3065,7 @@
   function renderReceipts() {
     const filtered = ALL.filter(r => {
       if (activeMachine !== "all" && r.run.tier_id !== activeMachine) return false;
+      if (receiptFilter === "t2") return r.spec_id.startsWith("t2-");
       if (receiptFilter === "t3") return r.spec_id.startsWith("t3-");
       if (receiptFilter === "t4") return r.spec_id.startsWith("t4-");
       if (receiptFilter !== "all" && r.spec_id !== receiptFilter) return false;
@@ -2975,8 +3082,8 @@
       const warm = r.timings.warm_iter_s, cold = r.timings.cold_total_s;
       const isOpen = expandedPath === r.path;
       const slope = r.timings.steady_slope;
-      const slopeUnit = r.spec_id === "t2-a1-cad-corpus-32-cold" ? "parts/s" : "fps";
-      const machine = r.spec_id === "t2-a1-cad-corpus-32-cold" ? tierMeta(r.run.tier_id).cadShort : tierMeta(r.run.tier_id).short;
+      const slopeUnit = r.spec_id === "t2-b-turbofan-cad-assembly" ? "engines/s" : (r.spec_id === "t2-a1-cad-corpus-32-cold" ? "parts/s" : "fps");
+      const machine = tierMeta(r.run.tier_id).short;
 
       let detailRow = "";
       if (isOpen) {
@@ -3038,7 +3145,7 @@
     </div>
     <div class="method-item">
       <h3>${icon("shield", "ico-muted")}2. Speed only counts if output matches</h3>
-      <p>Every timed receipt carries automated output verification: 32/32 welded watertightness &amp; determinism for CAD, calibrated SSIM + ROI + ΔE2000 for 2D &amp; 3D worlds, and binary-searched VMAF-NEG 95.0 ± 0.5 for encoding. Failed outputs are unranked.</p>
+      <p>Every timed receipt carries automated output verification: 100% welded watertightness &amp; Hausdorff99 geometry parity for CAD, calibrated SSIM + ROI + ΔE2000 for 2D &amp; 3D worlds, and binary-searched VMAF-NEG 95.0 ± 0.5 for encoding. Failed outputs are unranked.</p>
     </div>
     <div class="method-item">
       <h3>${icon("filetext", "ico-muted")}3. Open harness, verifiable audit log</h3>

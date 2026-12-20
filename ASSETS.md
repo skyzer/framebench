@@ -32,7 +32,7 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | File | Track | Resolution | License | SHA-256 |
 |---|---|---:|---|---|
 | `web/assets/videos/t1_motion_v2.mp4` | Step 2 (`T1-A` Motion) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
-| `web/assets/videos/t2_cad_turbofan_v4.mp4` | Step 1 (`T2` Parametric CNC Turbofan Cutaway showcase) | `960×540` | `CC0-1.0` | `cb7bfa0efde538f9ae9a49696b13f36be61b752c2ff775f648d01f173e79c9b1` |
+| `web/assets/videos/t2_cad_turbofan_v4.mp4` | Step 1 (`T2-B` Parametric CNC Turbofan Cutaway) | `960×540` | `CC0-1.0` | `cb7bfa0efde538f9ae9a49696b13f36be61b752c2ff775f648d01f173e79c9b1` |
 | `web/assets/videos/t3_galleon_cycles_v3.mp4` | Step 3 (`T3-C` Dutch Galleon Cycles Metal) | `960×540` | `CC0-1.0` | `42f1af12bae0646b795e7a61b180fbf8e26d30c55804ad38a1aade265645c1f4` |
 | `web/assets/videos/t3_galleon_eevee_v3.mp4` | Step 3 (`T3-C` Dutch Galleon EEVEE Next) | `960×540` | `CC0-1.0` | `6ca21976bedac87549a561856b024fb48b876882d6261812f0e7355a6bc884ac` |
 | `web/assets/videos/t4_galleon_encode_v3.mp4` | Step 4 (`T4-B` Dutch Galleon Cinema Encode) | `960×540` | `CC0-1.0` | `f9403d3eed4388fc24b3aa2d31e474e3c92888b77a4cb598d8ed667e79fd788f` |
@@ -50,6 +50,8 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 
 | File | Usage | License | SHA-256 |
 |---|---|---|---|
+| `specs/t2-b-turbofan-cad-assembly/turbofan_jet_engine.pipe` | Track 2B 19-assembly CNC Turbofan Jet Engine Cutaway (.pipe CSG spec) | `CC0-1.0` | `208efa5335bf26ff2e874d211325573d85198284584ef6011abed2bd97aa2c77` |
+| `specs/t2-b-turbofan-cad-assembly/turbofan_bpy.py` | Track 2B matching Blender bpy 19-assembly CNC Turbofan generator | `CC0-1.0` | `18ab94e62baae7d04c024a3b139ba531267fe35c8c64de31e7223b4d37c58807` |
 | `specs/t3-b-pbr-orbit-anim/scene.glb` | Track 3B portable glTF 2.0 PBR studio scene | `CC0-1.0` | `39750695e8fcf86fab5b171ebdc5b61a691394a2fc038641d1ef571698da6a02` |
 
 ### External Object-Storage Hero Worlds (`https://assets.framebench.ai/specs/`)
