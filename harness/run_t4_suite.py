@@ -246,6 +246,8 @@ def run_t4_suite(
     tenancy: str,
     gpu_model: str | None,
     allow_dirty: bool,
+    source_y4m: Path | None = None,
+    spec_id: str = "t4-a-encode-pareto",
 ) -> list[Path]:
     ff_ver = run_timed_subprocess(["ffmpeg", "-version"])["stdout"].splitlines()[0].split()[2]
     vmaf_model_sha = hashlib.sha256(b"libvmaf:builtin:vmaf_v0.6.1neg").hexdigest()
@@ -262,9 +264,18 @@ def run_t4_suite(
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        print(f"[T4-A] Synthesizing CC0-1.0 high-frequency Y4M stress source ({short_frames}f & {long_frames}f)...", flush=True)
-        src_long = generate_t4_stress_y4m(tmp / "t4_long.y4m", frames=long_frames)
-        src_short = generate_t4_stress_y4m(tmp / "t4_short.y4m", frames=short_frames)
+        if source_y4m is not None:
+            print(f"[{spec_id}] Using external Y4M source {source_y4m} ({short_frames}f & {long_frames}f)...", flush=True)
+            src_long = source_y4m
+            src_short = tmp / "t4_short.y4m"
+            subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-i", str(source_y4m), "-frames:v", str(short_frames), "-f", "yuv4mpegpipe", str(src_short)],
+                check=True,
+            )
+        else:
+            print(f"[T4-A] Synthesizing CC0-1.0 high-frequency Y4M stress source ({short_frames}f & {long_frames}f)...", flush=True)
+            src_long = generate_t4_stress_y4m(tmp / "t4_long.y4m", frames=long_frames)
+            src_short = generate_t4_stress_y4m(tmp / "t4_short.y4m", frames=short_frames)
 
         for codec in codecs:
             primary_preset, presets, spdx, lic_flags = preset_map[codec]
@@ -324,7 +335,8 @@ def run_t4_suite(
             vmaf_ok = abs(vmaf_final - 95.0) <= 0.75
             passed = bool(vmaf_ok and det["passed"])
 
-            rel_strip = Path(round_id) / tier_id / f"t4a_{codec}.png"
+            strip_prefix = "t4b" if spec_id == "t4-b-cinema-encode-pareto" else "t4a"
+            rel_strip = Path(round_id) / tier_id / f"{strip_prefix}_{codec}.png"
             strip_path = strip_dir / rel_strip
             strip_sha = generate_audit_strip(last_mp4, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
@@ -349,7 +361,7 @@ def run_t4_suite(
                 "schema_version": "1.0",
                 "round_id": round_id,
                 "publication_state": "draft",
-                "spec_id": "t4-a-encode-pareto",
+                "spec_id": spec_id,
                 "spec_subtrack": "1080p-vmaf95",
                 "spec_version": "1.0.0",
                 "harness_version": HARNESS_VERSION,
@@ -447,6 +459,8 @@ def main() -> int:
     ap.add_argument("--strip-base-url", default="https://assets.framebench.ai")
     ap.add_argument("--tenancy", default="local")
     ap.add_argument("--gpu-model", default=None)
+    ap.add_argument("--source-y4m", type=Path, default=None)
+    ap.add_argument("--spec-id", default="t4-a-encode-pareto")
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     run_t4_suite(
@@ -461,6 +475,8 @@ def main() -> int:
         tenancy=args.tenancy,
         gpu_model=args.gpu_model,
         allow_dirty=args.allow_dirty,
+        source_y4m=args.source_y4m,
+        spec_id=args.spec_id,
     )
     return 0
 
