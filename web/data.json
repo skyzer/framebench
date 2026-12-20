@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "total_results": 35,
+  "total_results": 40,
   "results": [
     {
       "path": "results/2026-R1/tier-workstation-apple-silicon/t1-a-explainer-core/1080p-landscape/ffmpeg__encode-floor-canonical-x264__9.1_unpinned_h1ef98eab.json",
@@ -3771,13 +3771,1751 @@
       }
     },
     {
-      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/pt-undenoised/blender__metal-pt-undenoised-64spp__5.3.0_unpinned_h8a329f49.json",
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/hybrid-rt/threert__hybrid-rt-balanced__0.2.1_7b6cda7f_h4318a481.json",
+      "round_id": "2026-R1",
+      "publication_state": "draft",
+      "spec_id": "t3-c-galleon-ocean-world",
+      "spec_subtrack": "hybrid-rt",
+      "spec_version": "1.0.0",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
+      "engine": {
+        "name": "threert",
+        "variant": "hybrid-rt-balanced",
+        "version": "0.2.1",
+        "latest_upstream_version": "0.2.1",
+        "commit": "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92",
+        "upstream_ref": "https://github.com/meshy-dev/ThreeRT",
+        "release_date_utc": "2026-12-21T00:28:41+08:00",
+        "spdx": "MIT",
+        "codec_license_flags": [
+          "libx264-gpl-canonical-profile"
+        ],
+        "adapter_author": "maintainer",
+        "flags": [
+          "--renderer",
+          "hybrid",
+          "--quality",
+          "balanced",
+          "--reflection-mode",
+          "hardware",
+          "--upscaler",
+          "off",
+          "--denoiser",
+          "temporal",
+          "--render-scale",
+          "1",
+          "AgX",
+          "verified_rt=hardware",
+          "ray=960x540",
+          "denoiser=temporal",
+          "tris=267416",
+          "glb_sha256=80394f1efbff"
+        ],
+        "daemon_used": false,
+        "lockfile_sha256": null,
+        "image_digest": null
+      },
+      "run": {
+        "timestamp_utc": "2026-12-20T19:33:07Z",
+        "tier_id": "tier-workstation-apple-silicon",
+        "provenance": "maintainer-run",
+        "telemetry_mode": "bare_metal_sensors",
+        "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+        "mutation_seed_sha256": null,
+        "network_isolated": false,
+        "instance_count": 1,
+        "env": {
+          "os_name": "macos",
+          "os_version": "27.2",
+          "arch": "arm64",
+          "cpu_model": "Apple M5 Ultra",
+          "cpu_cores": 30,
+          "ram_gb": 256.0,
+          "gpu_model": "Apple M5 Ultra",
+          "gpu_driver": null,
+          "cloud_provider": null,
+          "cloud_sku": null,
+          "cloud_region": null,
+          "tenancy": "local"
+        }
+      },
+      "timings": {
+        "install_s": 0.0,
+        "build_s": 0.4536,
+        "cold_render_s": {
+          "status": "noisy_invalid",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 5.44284,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.1889,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 2.79713,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0229,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 2.80212,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2151,
+              "steal_pct": null
+            }
+          ],
+          "median": 2.80212,
+          "p25": 2.79962,
+          "p75": 4.12248,
+          "min": 2.79713,
+          "max": 5.44284,
+          "cv_pct": 41.4613,
+          "inter_instance_cv_pct": null
+        },
+        "canonical_encode_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 0.29155,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.6275,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 0.29081,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.6001,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 0.28646,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1539,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 0.29022,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.6074,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 0.28738,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0386,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 5,
+              "value_s": 0.28904,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.077,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 6,
+              "value_s": 0.28935,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.9846,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 7,
+              "value_s": 0.29151,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.451,
+              "steal_pct": null
+            }
+          ],
+          "median": 0.28978,
+          "p25": 0.28863,
+          "p75": 0.29098,
+          "min": 0.28646,
+          "max": 0.29155,
+          "cv_pct": 0.6453,
+          "inter_instance_cv_pct": null
+        },
+        "cold_total_s": {
+          "status": "noisy_invalid",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 6.18798,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.1889,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.54153,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0229,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.54217,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2151,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.54217,
+          "p25": 3.54185,
+          "p75": 4.86508,
+          "min": 3.54153,
+          "max": 6.18798,
+          "cv_pct": 34.5339,
+          "inter_instance_cv_pct": null
+        },
+        "warm_iter_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.08006,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0924,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.07432,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.425,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.05386,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.3989,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.07555,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1154,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.08354,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.1916,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.07555,
+          "p25": 3.07432,
+          "p75": 3.08006,
+          "min": 3.05386,
+          "max": 3.08354,
+          "cv_pct": 0.3761,
+          "inter_instance_cv_pct": null
+        },
+        "render_only_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 2.78985,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0924,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 2.78694,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.425,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 2.76482,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.3989,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 2.7862,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1154,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 2.79203,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.1916,
+              "steal_pct": null
+            }
+          ],
+          "median": 2.78694,
+          "p25": 2.7862,
+          "p75": 2.78985,
+          "min": 2.76482,
+          "max": 2.79203,
+          "cv_pct": 0.3935,
+          "inter_instance_cv_pct": null
+        },
+        "steady_slope": {
+          "status": "ok",
+          "short_frames": 6,
+          "short_median_s": 2.10288,
+          "long_frames": 18,
+          "long_median_s": 2.78694,
+          "steady_spf": 0.057005,
+          "steady_fps": 17.542
+        }
+      },
+      "resources": {
+        "peak_rss_mb": 615.03,
+        "peak_vram_mb": null,
+        "install_size_mb": 0.0,
+        "cloud_usd_per_1k_min": null
+      },
+      "parity": {
+        "passed": false,
+        "all_timed_runs_gated": true,
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+        "determinism": {
+          "metric": "ssim",
+          "value": 0.99641,
+          "threshold": 0.985,
+          "passed": true
+        },
+        "max_dup_run": 1,
+        "metrics": [
+          {
+            "name": "luma_ssim_non_text_median",
+            "value": 0.97135,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_non_text_min",
+            "value": 0.93172,
+            "threshold": 0.92,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_text_roi_median",
+            "value": 0.83894,
+            "threshold": 0.9,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_min",
+            "value": 0.8012,
+            "threshold": 0.88,
+            "passed": false
+          },
+          {
+            "name": "chroma_ssim_non_text_median",
+            "value": 0.98383,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "accent_delta_e2000_median",
+            "value": 10.4148,
+            "threshold": 4.0,
+            "passed": false
+          }
+        ],
+        "output_sha256": "3cabc2bcb223fe0f334bf2308a9e5a1466231c81274125e337e7818300f735e7",
+        "strip_sha256": "b898ec0c5f92fdde808771178d0d2f587ece4ca905c5dd59ef5f46b545197f6c",
+        "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threert_hybrid_balanced.png"
+      },
+      "track_ext": {
+        "track2_cad": null,
+        "track3_3d": {
+          "calibrated_quality_param": {
+            "name": "ray_width_px",
+            "value": 960.0
+          },
+          "calibration_search_s": 0.0
+        },
+        "track4_encode": null
+      },
+      "outcome": {
+        "status": "parity_fail",
+        "thermal_throttled": null,
+        "max_canary_drift_pct": 4.425,
+        "max_cpu_steal_pct": null,
+        "ambient_load_1m": 3.37,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
+      }
+    },
+    {
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/hybrid-rt/threert__hybrid-rt-ultra__0.2.1_7b6cda7f_h4318a481.json",
+      "round_id": "2026-R1",
+      "publication_state": "draft",
+      "spec_id": "t3-c-galleon-ocean-world",
+      "spec_subtrack": "hybrid-rt",
+      "spec_version": "1.0.0",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
+      "engine": {
+        "name": "threert",
+        "variant": "hybrid-rt-ultra",
+        "version": "0.2.1",
+        "latest_upstream_version": "0.2.1",
+        "commit": "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92",
+        "upstream_ref": "https://github.com/meshy-dev/ThreeRT",
+        "release_date_utc": "2026-12-21T00:28:41+08:00",
+        "spdx": "MIT",
+        "codec_license_flags": [
+          "libx264-gpl-canonical-profile"
+        ],
+        "adapter_author": "maintainer",
+        "flags": [
+          "--renderer",
+          "hybrid",
+          "--quality",
+          "ultra",
+          "--reflection-mode",
+          "hardware",
+          "--upscaler",
+          "off",
+          "--denoiser",
+          "temporal",
+          "--render-scale",
+          "1",
+          "AgX",
+          "verified_rt=hardware",
+          "ray=1920x1080",
+          "denoiser=temporal",
+          "tris=267416",
+          "glb_sha256=80394f1efbff"
+        ],
+        "daemon_used": false,
+        "lockfile_sha256": null,
+        "image_digest": null
+      },
+      "run": {
+        "timestamp_utc": "2026-12-20T19:34:13Z",
+        "tier_id": "tier-workstation-apple-silicon",
+        "provenance": "maintainer-run",
+        "telemetry_mode": "bare_metal_sensors",
+        "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+        "mutation_seed_sha256": null,
+        "network_isolated": false,
+        "instance_count": 1,
+        "env": {
+          "os_name": "macos",
+          "os_version": "27.2",
+          "arch": "arm64",
+          "cpu_model": "Apple M5 Ultra",
+          "cpu_cores": 30,
+          "ram_gb": 256.0,
+          "gpu_model": "Apple M5 Ultra",
+          "gpu_driver": null,
+          "cloud_provider": null,
+          "cloud_sku": null,
+          "cloud_region": null,
+          "tenancy": "local"
+        }
+      },
+      "timings": {
+        "install_s": 0.0,
+        "build_s": 0.4567,
+        "cold_render_s": {
+          "status": "noisy_invalid",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 5.40389,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.4005,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.06852,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0922,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.07386,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.8261,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.07386,
+          "p25": 3.07119,
+          "p75": 4.23888,
+          "min": 3.06852,
+          "max": 5.40389,
+          "cv_pct": 34.9928,
+          "inter_instance_cv_pct": null
+        },
+        "canonical_encode_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 0.28162,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0231,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 0.29825,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.3957,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 0.29671,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0769,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 0.29294,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0078,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 0.29186,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0923,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 5,
+              "value_s": 0.29604,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0078,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 6,
+              "value_s": 0.29754,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0771,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 7,
+              "value_s": 0.29453,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0772,
+              "steal_pct": null
+            }
+          ],
+          "median": 0.29529,
+          "p25": 0.29267,
+          "p75": 0.29692,
+          "min": 0.28162,
+          "max": 0.29825,
+          "cv_pct": 1.8226,
+          "inter_instance_cv_pct": null
+        },
+        "cold_total_s": {
+          "status": "noisy_invalid",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 6.1422,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 4.4005,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.82347,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0922,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.82726,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.8261,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.82726,
+          "p25": 3.82536,
+          "p75": 4.98473,
+          "min": 3.82347,
+          "max": 6.1422,
+          "cv_pct": 29.0937,
+          "inter_instance_cv_pct": null
+        },
+        "warm_iter_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.39546,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0769,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.37485,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1077,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.33289,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0386,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.3642,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0384,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.35764,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.3241,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.3642,
+          "p25": 3.35764,
+          "p75": 3.37485,
+          "min": 3.33289,
+          "max": 3.39546,
+          "cv_pct": 0.6826,
+          "inter_instance_cv_pct": null
+        },
+        "render_only_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.10252,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0769,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.08299,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1077,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.03685,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0386,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.06666,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0384,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.06311,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.3241,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.06666,
+          "p25": 3.06311,
+          "p75": 3.08299,
+          "min": 3.03685,
+          "max": 3.10252,
+          "cv_pct": 0.7949,
+          "inter_instance_cv_pct": null
+        },
+        "steady_slope": {
+          "status": "ok",
+          "short_frames": 6,
+          "short_median_s": 2.18676,
+          "long_frames": 18,
+          "long_median_s": 3.06666,
+          "steady_spf": 0.073325,
+          "steady_fps": 13.638
+        }
+      },
+      "resources": {
+        "peak_rss_mb": 630.42,
+        "peak_vram_mb": null,
+        "install_size_mb": 0.0,
+        "cloud_usd_per_1k_min": null
+      },
+      "parity": {
+        "passed": false,
+        "all_timed_runs_gated": true,
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+        "determinism": {
+          "metric": "ssim",
+          "value": 1.0,
+          "threshold": 0.985,
+          "passed": true
+        },
+        "max_dup_run": 1,
+        "metrics": [
+          {
+            "name": "luma_ssim_non_text_median",
+            "value": 0.97221,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_non_text_min",
+            "value": 0.93203,
+            "threshold": 0.92,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_text_roi_median",
+            "value": 0.84381,
+            "threshold": 0.9,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_min",
+            "value": 0.808,
+            "threshold": 0.88,
+            "passed": false
+          },
+          {
+            "name": "chroma_ssim_non_text_median",
+            "value": 0.98384,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "accent_delta_e2000_median",
+            "value": 10.457,
+            "threshold": 4.0,
+            "passed": false
+          }
+        ],
+        "output_sha256": "74b35c5f135788f46eeabca9ddefbb3f60360e93c240a5fa3a63de6b9bf9c0e7",
+        "strip_sha256": "c76caa2c09d7b3f20e0d04099ae5d9e683a850d7020854eb3745a92562a2e0f9",
+        "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threert_hybrid_ultra.png"
+      },
+      "track_ext": {
+        "track2_cad": null,
+        "track3_3d": {
+          "calibrated_quality_param": {
+            "name": "ray_width_px",
+            "value": 1920.0
+          },
+          "calibration_search_s": 0.0
+        },
+        "track4_encode": null
+      },
+      "outcome": {
+        "status": "parity_fail",
+        "thermal_throttled": null,
+        "max_canary_drift_pct": 4.5592,
+        "max_cpu_steal_pct": null,
+        "ambient_load_1m": 5.39,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
+      }
+    },
+    {
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/pt-denoised/threert__path-traced-denoised-64spp__0.2.1_7b6cda7f_h4318a481.json",
+      "round_id": "2026-R1",
+      "publication_state": "draft",
+      "spec_id": "t3-c-galleon-ocean-world",
+      "spec_subtrack": "pt-denoised",
+      "spec_version": "1.0.0",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
+      "engine": {
+        "name": "threert",
+        "variant": "path-traced-denoised-64spp",
+        "version": "0.2.1",
+        "latest_upstream_version": "0.2.1",
+        "commit": "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92",
+        "upstream_ref": "https://github.com/meshy-dev/ThreeRT",
+        "release_date_utc": "2026-12-21T00:28:41+08:00",
+        "spdx": "MIT",
+        "codec_license_flags": [
+          "libx264-gpl-canonical-profile"
+        ],
+        "adapter_author": "maintainer",
+        "flags": [
+          "--renderer",
+          "path",
+          "--spp",
+          "16",
+          "--accum-passes",
+          "4",
+          "--bounces",
+          "6",
+          "--scale",
+          "1",
+          "AgX",
+          "denoise=live-temporal",
+          "glb_sha256=80394f1efbff"
+        ],
+        "daemon_used": false,
+        "lockfile_sha256": null,
+        "image_digest": null
+      },
+      "run": {
+        "timestamp_utc": "2026-12-20T19:52:58Z",
+        "tier_id": "tier-workstation-apple-silicon",
+        "provenance": "maintainer-run",
+        "telemetry_mode": "bare_metal_sensors",
+        "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+        "mutation_seed_sha256": null,
+        "network_isolated": false,
+        "instance_count": 1,
+        "env": {
+          "os_name": "macos",
+          "os_version": "27.2",
+          "arch": "arm64",
+          "cpu_model": "Apple M5 Ultra",
+          "cpu_cores": 30,
+          "ram_gb": 256.0,
+          "gpu_model": "Apple M5 Ultra",
+          "gpu_driver": null,
+          "cloud_provider": null,
+          "cloud_sku": null,
+          "cloud_region": null,
+          "tenancy": "local"
+        }
+      },
+      "timings": {
+        "install_s": 0.0,
+        "build_s": 0.1964,
+        "cold_render_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 7.40783,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 5.3318,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 6.7089,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 10.9352,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 6.77587,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.529,
+              "steal_pct": null
+            }
+          ],
+          "median": 6.77587,
+          "p25": 6.74239,
+          "p75": 7.09185,
+          "min": 6.7089,
+          "max": 7.40783,
+          "cv_pct": 5.5376,
+          "inter_instance_cv_pct": null
+        },
+        "canonical_encode_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 0.35262,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0146,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 0.35658,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0953,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 0.35413,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.4494,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 0.35379,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0615,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 0.35399,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.7367,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 5,
+              "value_s": 0.35391,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0692,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 6,
+              "value_s": 0.35667,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.0049,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 7,
+              "value_s": 0.35584,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1384,
+              "steal_pct": null
+            }
+          ],
+          "median": 0.35406,
+          "p25": 0.35388,
+          "p75": 0.35602,
+          "min": 0.35262,
+          "max": 0.35667,
+          "cv_pct": 0.4171,
+          "inter_instance_cv_pct": null
+        },
+        "cold_total_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 7.95686,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 5.3318,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 7.26189,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 10.9352,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 7.32641,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.529,
+              "steal_pct": null
+            }
+          ],
+          "median": 7.32641,
+          "p25": 7.29415,
+          "p75": 7.64163,
+          "min": 7.26189,
+          "max": 7.95686,
+          "cv_pct": 5.1094,
+          "inter_instance_cv_pct": null
+        },
+        "warm_iter_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 8.12689,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.1975,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 7.14001,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.5335,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 7.11696,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.4648,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 7.1855,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.5871,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 7.18259,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2846,
+              "steal_pct": null
+            }
+          ],
+          "median": 7.18259,
+          "p25": 7.14001,
+          "p75": 7.1855,
+          "min": 7.11696,
+          "max": 8.12689,
+          "cv_pct": 5.9186,
+          "inter_instance_cv_pct": null
+        },
+        "render_only_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 7.7731,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 1.1975,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 6.78602,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.5335,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 6.76305,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.4648,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 6.82883,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.5871,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 6.82675,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2846,
+              "steal_pct": null
+            }
+          ],
+          "median": 6.82675,
+          "p25": 6.78602,
+          "p75": 6.82883,
+          "min": 6.76305,
+          "max": 7.7731,
+          "cv_pct": 6.2262,
+          "inter_instance_cv_pct": null
+        },
+        "steady_slope": {
+          "status": "ok",
+          "short_frames": 6,
+          "short_median_s": 3.54164,
+          "long_frames": 18,
+          "long_median_s": 6.82675,
+          "steady_spf": 0.273759,
+          "steady_fps": 3.653
+        }
+      },
+      "resources": {
+        "peak_rss_mb": 1037.77,
+        "peak_vram_mb": null,
+        "install_size_mb": 0.0,
+        "cloud_usd_per_1k_min": null
+      },
+      "parity": {
+        "passed": false,
+        "all_timed_runs_gated": true,
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+        "determinism": {
+          "metric": "ssim",
+          "value": 0.99092,
+          "threshold": 0.985,
+          "passed": true
+        },
+        "max_dup_run": 1,
+        "metrics": [
+          {
+            "name": "luma_ssim_non_text_median",
+            "value": 0.95591,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_non_text_min",
+            "value": 0.90807,
+            "threshold": 0.92,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_median",
+            "value": 0.81083,
+            "threshold": 0.9,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_min",
+            "value": 0.76391,
+            "threshold": 0.88,
+            "passed": false
+          },
+          {
+            "name": "chroma_ssim_non_text_median",
+            "value": 0.98325,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "accent_delta_e2000_median",
+            "value": 11.3635,
+            "threshold": 4.0,
+            "passed": false
+          }
+        ],
+        "output_sha256": "1d5062bab3477c07c3ce55eedd34cfe46c89ed9bfb754c1fe414da290a56592e",
+        "strip_sha256": "a863bba598426b6826a1ad5a7f71c9c418000354cd6dc86bd98cef126b389ba4",
+        "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threert_path_64spp.png"
+      },
+      "track_ext": {
+        "track2_cad": null,
+        "track3_3d": {
+          "calibrated_quality_param": {
+            "name": "samples",
+            "value": 64.0
+          },
+          "calibration_search_s": 0.0
+        },
+        "track4_encode": null
+      },
+      "outcome": {
+        "status": "parity_fail",
+        "thermal_throttled": null,
+        "max_canary_drift_pct": 10.9352,
+        "max_cpu_steal_pct": null,
+        "ambient_load_1m": 2.29,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
+      }
+    },
+    {
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/pt-denoised/threert__path-traced-live-4spp__0.2.1_7b6cda7f_h4318a481.json",
+      "round_id": "2026-R1",
+      "publication_state": "draft",
+      "spec_id": "t3-c-galleon-ocean-world",
+      "spec_subtrack": "pt-denoised",
+      "spec_version": "1.0.0",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
+      "engine": {
+        "name": "threert",
+        "variant": "path-traced-live-4spp",
+        "version": "0.2.1",
+        "latest_upstream_version": "0.2.1",
+        "commit": "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92",
+        "upstream_ref": "https://github.com/meshy-dev/ThreeRT",
+        "release_date_utc": "2026-12-21T00:28:41+08:00",
+        "spdx": "MIT",
+        "codec_license_flags": [
+          "libx264-gpl-canonical-profile"
+        ],
+        "adapter_author": "maintainer",
+        "flags": [
+          "--renderer",
+          "path",
+          "--spp",
+          "4",
+          "--accum-passes",
+          "1",
+          "--bounces",
+          "6",
+          "--scale",
+          "1",
+          "AgX",
+          "denoise=live-temporal",
+          "glb_sha256=80394f1efbff"
+        ],
+        "daemon_used": false,
+        "lockfile_sha256": null,
+        "image_digest": null
+      },
+      "run": {
+        "timestamp_utc": "2026-12-20T19:37:13Z",
+        "tier_id": "tier-workstation-apple-silicon",
+        "provenance": "maintainer-run",
+        "telemetry_mode": "bare_metal_sensors",
+        "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+        "mutation_seed_sha256": null,
+        "network_isolated": false,
+        "instance_count": 1,
+        "env": {
+          "os_name": "macos",
+          "os_version": "27.2",
+          "arch": "arm64",
+          "cpu_model": "Apple M5 Ultra",
+          "cpu_cores": 30,
+          "ram_gb": 256.0,
+          "gpu_model": "Apple M5 Ultra",
+          "gpu_driver": null,
+          "cloud_provider": null,
+          "cloud_sku": null,
+          "cloud_region": null,
+          "tenancy": "local"
+        }
+      },
+      "timings": {
+        "install_s": 0.0,
+        "build_s": 0.1891,
+        "cold_render_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.21467,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.9622,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.2094,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.9817,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.21433,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.4688,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.21433,
+          "p25": 3.21186,
+          "p75": 3.2145,
+          "min": 3.2094,
+          "max": 3.21467,
+          "cv_pct": 0.0918,
+          "inter_instance_cv_pct": null
+        },
+        "canonical_encode_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 0.33299,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2055,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 0.33375,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.044,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 0.33459,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0072,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 0.33722,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0662,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 0.34309,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.7205,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 5,
+              "value_s": 0.34159,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.5115,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 6,
+              "value_s": 0.33425,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2841,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 7,
+              "value_s": 0.3392,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0306,
+              "steal_pct": null
+            }
+          ],
+          "median": 0.33591,
+          "p25": 0.33413,
+          "p75": 0.3398,
+          "min": 0.33299,
+          "max": 0.34309,
+          "cv_pct": 1.138,
+          "inter_instance_cv_pct": null
+        },
+        "cold_total_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.73672,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.9622,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.7322,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.9817,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.73797,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.4688,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.73672,
+          "p25": 3.73446,
+          "p75": 3.73734,
+          "min": 3.7322,
+          "max": 3.73797,
+          "cv_pct": 0.0813,
+          "inter_instance_cv_pct": null
+        },
+        "warm_iter_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.55217,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 7.6505,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.67731,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 8.3902,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.71063,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.9159,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.70819,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.4431,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.86812,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.2859,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.70819,
+          "p25": 3.67731,
+          "p75": 3.71063,
+          "min": 3.55217,
+          "max": 3.86812,
+          "cv_pct": 3.0419,
+          "inter_instance_cv_pct": null
+        },
+        "render_only_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.21495,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 7.6505,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.33422,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 8.3902,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.36904,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 3.9159,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.37394,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.4431,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.52891,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.2859,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.36904,
+          "p25": 3.33422,
+          "p75": 3.37394,
+          "min": 3.21495,
+          "max": 3.52891,
+          "cv_pct": 3.3373,
+          "inter_instance_cv_pct": null
+        },
+        "steady_slope": {
+          "status": "ok",
+          "short_frames": 6,
+          "short_median_s": 2.39482,
+          "long_frames": 18,
+          "long_median_s": 3.36904,
+          "steady_spf": 0.081185,
+          "steady_fps": 12.318
+        }
+      },
+      "resources": {
+        "peak_rss_mb": 1038.41,
+        "peak_vram_mb": null,
+        "install_size_mb": 0.0,
+        "cloud_usd_per_1k_min": null
+      },
+      "parity": {
+        "passed": false,
+        "all_timed_runs_gated": true,
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+        "determinism": {
+          "metric": "ssim",
+          "value": 0.99175,
+          "threshold": 0.985,
+          "passed": true
+        },
+        "max_dup_run": 1,
+        "metrics": [
+          {
+            "name": "luma_ssim_non_text_median",
+            "value": 0.93726,
+            "threshold": 0.94,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_non_text_min",
+            "value": 0.89091,
+            "threshold": 0.92,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_median",
+            "value": 0.76373,
+            "threshold": 0.9,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_min",
+            "value": 0.63099,
+            "threshold": 0.88,
+            "passed": false
+          },
+          {
+            "name": "chroma_ssim_non_text_median",
+            "value": 0.9821,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "accent_delta_e2000_median",
+            "value": 12.043,
+            "threshold": 4.0,
+            "passed": false
+          }
+        ],
+        "output_sha256": "7c4a94152f8d27f0453c84c55a193cbe64b17ecce0ee68cb6c85d4fea90f4f9a",
+        "strip_sha256": "6f5e8ec5f1ad60206bd24b794577669b91b0d9d9767ca6bd46a4335b3ed6b743",
+        "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threert_path_4spp.png"
+      },
+      "track_ext": {
+        "track2_cad": null,
+        "track3_3d": {
+          "calibrated_quality_param": {
+            "name": "samples",
+            "value": 4.0
+          },
+          "calibration_search_s": 0.0
+        },
+        "track4_encode": null
+      },
+      "outcome": {
+        "status": "parity_fail",
+        "thermal_throttled": null,
+        "max_canary_drift_pct": 8.3902,
+        "max_cpu_steal_pct": null,
+        "ambient_load_1m": 3.65,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
+      }
+    },
+    {
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/pt-undenoised/blender__metal-pt-undenoised-64spp__5.3.0_unpinned_h4318a481.json",
       "round_id": "2026-R1",
       "publication_state": "draft",
       "spec_id": "t3-c-galleon-ocean-world",
       "spec_subtrack": "pt-undenoised",
       "spec_version": "1.0.0",
-      "harness_commit": "8a329f49838ed2ee4c7a52c1243473c7ee0e7beb",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
       "engine": {
         "name": "blender",
         "variant": "metal-pt-undenoised-64spp",
@@ -3804,7 +5542,7 @@
         "image_digest": null
       },
       "run": {
-        "timestamp_utc": "2026-12-20T01:58:57Z",
+        "timestamp_utc": "2026-12-20T19:28:06Z",
         "tier_id": "tier-workstation-apple-silicon",
         "provenance": "maintainer-run",
         "telemetry_mode": "bare_metal_sensors",
@@ -3836,37 +5574,37 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 17.64362,
+              "value_s": 17.30844,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.469,
+              "canary_drift_pct": 0.2693,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 17.50153,
+              "value_s": 19.05712,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0769,
+              "canary_drift_pct": 0.0999,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 17.69557,
+              "value_s": 18.11942,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1921,
+              "canary_drift_pct": 4.2166,
               "steal_pct": null
             }
           ],
-          "median": 17.64362,
-          "p25": 17.57258,
-          "p75": 17.6696,
-          "min": 17.50153,
-          "max": 17.69557,
-          "cv_pct": 0.5703,
+          "median": 18.11942,
+          "p25": 17.71393,
+          "p75": 18.58827,
+          "min": 17.30844,
+          "max": 19.05712,
+          "cv_pct": 4.8184,
           "inter_instance_cv_pct": null
         },
         "canonical_encode_s": {
@@ -3875,82 +5613,82 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 0.34826,
+              "value_s": 0.34023,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 0.0769,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 0.34105,
+              "value_s": 0.34046,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 0.0998,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 0.33797,
+              "value_s": 0.33762,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 0.0614,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 0.34257,
+              "value_s": 0.34098,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 3.8809,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 0.33862,
+              "value_s": 0.34162,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 3.9236,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 5,
-              "value_s": 0.34224,
+              "value_s": 0.33794,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 0.0842,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 6,
-              "value_s": 0.35177,
+              "value_s": 0.34177,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 0.0076,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 7,
-              "value_s": 0.34332,
+              "value_s": 0.34166,
               "valid": true,
               "invalid_reason": null,
               "canary_drift_pct": 0.0,
               "steal_pct": null
             }
           ],
-          "median": 0.3424,
-          "p25": 0.34044,
-          "p75": 0.34456,
-          "min": 0.33797,
-          "max": 0.35177,
-          "cv_pct": 1.3636,
+          "median": 0.34072,
+          "p25": 0.33966,
+          "p75": 0.34163,
+          "min": 0.33762,
+          "max": 0.34177,
+          "cv_pct": 0.4841,
           "inter_instance_cv_pct": null
         },
         "cold_total_s": {
@@ -3959,37 +5697,37 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 17.64362,
+              "value_s": 17.64867,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.469,
+              "canary_drift_pct": 0.2693,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 17.50153,
+              "value_s": 19.39758,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0769,
+              "canary_drift_pct": 0.0999,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 17.69557,
+              "value_s": 18.45704,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1921,
+              "canary_drift_pct": 4.2166,
               "steal_pct": null
             }
           ],
-          "median": 17.64362,
-          "p25": 17.57258,
-          "p75": 17.6696,
-          "min": 17.50153,
-          "max": 17.69557,
-          "cv_pct": 0.5703,
+          "median": 18.45704,
+          "p25": 18.05286,
+          "p75": 18.92731,
+          "min": 17.64867,
+          "max": 19.39758,
+          "cv_pct": 4.731,
           "inter_instance_cv_pct": null
         },
         "warm_iter_s": {
@@ -3998,55 +5736,55 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 17.50854,
+              "value_s": 17.96305,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1537,
+              "canary_drift_pct": 0.3153,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 19.06764,
+              "value_s": 17.88305,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1075,
+              "canary_drift_pct": 0.1306,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 18.89338,
+              "value_s": 19.45731,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0923,
+              "canary_drift_pct": 0.2686,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 18.00045,
+              "value_s": 18.36954,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.385,
+              "canary_drift_pct": 0.0689,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 18.19356,
+              "value_s": 17.47142,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0077,
+              "canary_drift_pct": 4.3557,
               "steal_pct": null
             }
           ],
-          "median": 18.19356,
-          "p25": 18.00045,
-          "p75": 18.89338,
-          "min": 17.50854,
-          "max": 19.06764,
-          "cv_pct": 3.5177,
+          "median": 17.96305,
+          "p25": 17.88305,
+          "p75": 18.36954,
+          "min": 17.47142,
+          "max": 19.45731,
+          "cv_pct": 4.1533,
           "inter_instance_cv_pct": null
         },
         "render_only_s": {
@@ -4055,69 +5793,69 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 17.50854,
+              "value_s": 17.62207,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1537,
+              "canary_drift_pct": 0.3153,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 19.06764,
+              "value_s": 17.54143,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1075,
+              "canary_drift_pct": 0.1306,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 18.89338,
+              "value_s": 19.11937,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0923,
+              "canary_drift_pct": 0.2686,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 18.00045,
+              "value_s": 18.02777,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.385,
+              "canary_drift_pct": 0.0689,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 18.19356,
+              "value_s": 17.12976,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0077,
+              "canary_drift_pct": 4.3557,
               "steal_pct": null
             }
           ],
-          "median": 18.19356,
-          "p25": 18.00045,
-          "p75": 18.89338,
-          "min": 17.50854,
-          "max": 19.06764,
-          "cv_pct": 3.5177,
+          "median": 17.62207,
+          "p25": 17.54143,
+          "p75": 18.02777,
+          "min": 17.12976,
+          "max": 19.11937,
+          "cv_pct": 4.2405,
           "inter_instance_cv_pct": null
         },
         "steady_slope": {
           "status": "ok",
           "short_frames": 6,
-          "short_median_s": 6.66806,
+          "short_median_s": 6.47921,
           "long_frames": 18,
-          "long_median_s": 18.19356,
-          "steady_spf": 0.960458,
-          "steady_fps": 1.041
+          "long_median_s": 17.62207,
+          "steady_spf": 0.928572,
+          "steady_fps": 1.077
         }
       },
       "resources": {
-        "peak_rss_mb": 2758.2,
+        "peak_rss_mb": 2755.41,
         "peak_vram_mb": null,
         "install_size_mb": 0.0,
         "cloud_usd_per_1k_min": null
@@ -4125,7 +5863,7 @@
       "parity": {
         "passed": true,
         "all_timed_runs_gated": true,
-        "frame_coverage": "all_18_frames",
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
         "determinism": {
           "metric": "ssim",
           "value": 0.99222,
@@ -4136,43 +5874,43 @@
         "metrics": [
           {
             "name": "luma_ssim_non_text_median",
-            "value": 0.99403,
+            "value": 0.99406,
             "threshold": 0.94,
             "passed": true
           },
           {
             "name": "luma_ssim_non_text_min",
-            "value": 0.98887,
+            "value": 0.98882,
             "threshold": 0.92,
             "passed": true
           },
           {
             "name": "luma_ssim_text_roi_median",
-            "value": 0.97501,
+            "value": 0.97481,
             "threshold": 0.9,
             "passed": true
           },
           {
             "name": "luma_ssim_text_roi_min",
-            "value": 0.97293,
+            "value": 0.97279,
             "threshold": 0.88,
             "passed": true
           },
           {
             "name": "chroma_ssim_non_text_median",
-            "value": 0.99129,
+            "value": 0.9913,
             "threshold": 0.94,
             "passed": true
           },
           {
             "name": "accent_delta_e2000_median",
-            "value": 3.5083,
+            "value": 3.4739,
             "threshold": 4.0,
             "passed": true
           }
         ],
-        "output_sha256": "c3c74afd7f88e5b73d8352dd3235e3cafd0ad61ccf7e431d0727a30afe3fa1e5",
-        "strip_sha256": "1043ca95a4441f76edb676060f0f68d370a666dc8bcff328b96dcf69142b49ac",
+        "output_sha256": "88baabe7a884c798a5e7a2683dd34a4eb0622ad84f9663369cf287793e7f6337",
+        "strip_sha256": "4caff0a7303ee5741ff7741faa6d1b153db77e37795d4cec877d42968528fcd7",
         "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_metal_pt_undenoised.png"
       },
       "track_ext": {
@@ -4189,20 +5927,20 @@
       "outcome": {
         "status": "ok",
         "thermal_throttled": null,
-        "max_canary_drift_pct": 3.385,
+        "max_canary_drift_pct": 4.3915,
         "max_cpu_steal_pct": null,
-        "ambient_load_1m": 3.73,
+        "ambient_load_1m": 5.56,
         "failure_reason": null
       }
     },
     {
-      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/raster-realtime/blender__eevee-raster-realtime-64spp__5.3.0_unpinned_h8a329f49.json",
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/raster-realtime/blender__eevee-raster-realtime-64spp__5.3.0_unpinned_h4318a481.json",
       "round_id": "2026-R1",
       "publication_state": "draft",
       "spec_id": "t3-c-galleon-ocean-world",
       "spec_subtrack": "raster-realtime",
       "spec_version": "1.0.0",
-      "harness_commit": "8a329f49838ed2ee4c7a52c1243473c7ee0e7beb",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
       "engine": {
         "name": "blender",
         "variant": "eevee-raster-realtime-64spp",
@@ -4222,14 +5960,15 @@
           "--samples",
           "64",
           "AgX-Punchy",
-          "denoise=off"
+          "denoise=off",
+          "eevee_raytracing=off"
         ],
         "daemon_used": false,
         "lockfile_sha256": null,
         "image_digest": null
       },
       "run": {
-        "timestamp_utc": "2026-12-20T02:01:44Z",
+        "timestamp_utc": "2026-12-20T19:31:14Z",
         "tier_id": "tier-workstation-apple-silicon",
         "provenance": "maintainer-run",
         "telemetry_mode": "bare_metal_sensors",
@@ -4261,37 +6000,37 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 15.23539,
+              "value_s": 13.91299,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0462,
+              "canary_drift_pct": 3.2578,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 13.87105,
+              "value_s": 16.26866,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.6925,
+              "canary_drift_pct": 0.1537,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 13.86638,
+              "value_s": 13.64676,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 4.0626,
+              "canary_drift_pct": 0.6533,
               "steal_pct": null
             }
           ],
-          "median": 13.87105,
-          "p25": 13.86871,
-          "p75": 14.55322,
-          "min": 13.86638,
-          "max": 15.23539,
-          "cv_pct": 5.5085,
+          "median": 13.91299,
+          "p25": 13.77988,
+          "p75": 15.09083,
+          "min": 13.64676,
+          "max": 16.26866,
+          "cv_pct": 9.8775,
           "inter_instance_cv_pct": null
         },
         "canonical_encode_s": {
@@ -4300,82 +6039,82 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 0.31008,
+              "value_s": 0.31038,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 3.7674,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 0.30824,
+              "value_s": 0.3103,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 4.8137,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 0.30657,
+              "value_s": 0.30638,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 2.7656,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 0.30639,
+              "value_s": 0.31315,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 4.6358,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 0.30953,
+              "value_s": 0.314,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 2.4989,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 5,
-              "value_s": 0.30331,
+              "value_s": 0.31348,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 1.6307,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 6,
-              "value_s": 0.31004,
+              "value_s": 0.31005,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 4.0968,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 7,
-              "value_s": 0.30993,
+              "value_s": 0.31409,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0,
+              "canary_drift_pct": 4.0573,
               "steal_pct": null
             }
           ],
-          "median": 0.30889,
-          "p25": 0.30652,
-          "p75": 0.30996,
-          "min": 0.30331,
-          "max": 0.31008,
-          "cv_pct": 0.7881,
+          "median": 0.31176,
+          "p25": 0.31024,
+          "p75": 0.31361,
+          "min": 0.30638,
+          "max": 0.31409,
+          "cv_pct": 0.8632,
           "inter_instance_cv_pct": null
         },
         "cold_total_s": {
@@ -4384,37 +6123,37 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 15.23539,
+              "value_s": 14.22337,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.0462,
+              "canary_drift_pct": 3.2578,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 13.87105,
+              "value_s": 16.57896,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.6925,
+              "canary_drift_pct": 0.1537,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 13.86638,
+              "value_s": 13.95314,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 4.0626,
+              "canary_drift_pct": 0.6533,
               "steal_pct": null
             }
           ],
-          "median": 13.87105,
-          "p25": 13.86871,
-          "p75": 14.55322,
-          "min": 13.86638,
-          "max": 15.23539,
-          "cv_pct": 5.5085,
+          "median": 14.22337,
+          "p25": 14.08826,
+          "p75": 15.40116,
+          "min": 13.95314,
+          "max": 16.57896,
+          "cv_pct": 9.6816,
           "inter_instance_cv_pct": null
         },
         "warm_iter_s": {
@@ -4423,55 +6162,55 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 14.18144,
+              "value_s": 14.66303,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.1506,
+              "canary_drift_pct": 4.4821,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 14.33209,
+              "value_s": 14.66412,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 4.186,
+              "canary_drift_pct": 0.2065,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 16.06401,
+              "value_s": 13.96813,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.6981,
+              "canary_drift_pct": 2.3293,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 16.85165,
+              "value_s": 13.96867,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.4339,
+              "canary_drift_pct": 3.9794,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 13.82323,
+              "value_s": 15.68715,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1767,
+              "canary_drift_pct": 0.0613,
               "steal_pct": null
             }
           ],
-          "median": 14.33209,
-          "p25": 14.18144,
-          "p75": 16.06401,
-          "min": 13.82323,
-          "max": 16.85165,
-          "cv_pct": 8.8202,
+          "median": 14.66303,
+          "p25": 13.96867,
+          "p75": 14.66412,
+          "min": 13.96813,
+          "max": 15.68715,
+          "cv_pct": 4.8311,
           "inter_instance_cv_pct": null
         },
         "render_only_s": {
@@ -4480,69 +6219,69 @@
             {
               "instance_idx": 0,
               "run_idx": 0,
-              "value_s": 14.18144,
+              "value_s": 14.34988,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.1506,
+              "canary_drift_pct": 4.4821,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 1,
-              "value_s": 14.33209,
+              "value_s": 14.35011,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 4.186,
+              "canary_drift_pct": 0.2065,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 2,
-              "value_s": 16.06401,
+              "value_s": 13.65465,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.6981,
+              "canary_drift_pct": 2.3293,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 3,
-              "value_s": 16.85165,
+              "value_s": 13.65862,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 3.4339,
+              "canary_drift_pct": 3.9794,
               "steal_pct": null
             },
             {
               "instance_idx": 0,
               "run_idx": 4,
-              "value_s": 13.82323,
+              "value_s": 15.37306,
               "valid": true,
               "invalid_reason": null,
-              "canary_drift_pct": 0.1767,
+              "canary_drift_pct": 0.0613,
               "steal_pct": null
             }
           ],
-          "median": 14.33209,
-          "p25": 14.18144,
-          "p75": 16.06401,
-          "min": 13.82323,
-          "max": 16.85165,
-          "cv_pct": 8.8202,
+          "median": 14.34988,
+          "p25": 13.65862,
+          "p75": 14.35011,
+          "min": 13.65465,
+          "max": 15.37306,
+          "cv_pct": 4.93,
           "inter_instance_cv_pct": null
         },
         "steady_slope": {
-          "status": "ok",
+          "status": "noisy_invalid",
           "short_frames": 6,
-          "short_median_s": 5.19261,
+          "short_median_s": 6.24728,
           "long_frames": 18,
-          "long_median_s": 14.33209,
-          "steady_spf": 0.761623,
-          "steady_fps": 1.313
+          "long_median_s": 14.34988,
+          "steady_spf": 0.675217,
+          "steady_fps": 1.481
         }
       },
       "resources": {
-        "peak_rss_mb": 1117.8,
+        "peak_rss_mb": 1121.53,
         "peak_vram_mb": null,
         "install_size_mb": 0.0,
         "cloud_usd_per_1k_min": null
@@ -4550,11 +6289,11 @@
       "parity": {
         "passed": false,
         "all_timed_runs_gated": true,
-        "frame_coverage": "all_18_frames",
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
         "determinism": {
           "metric": "ssim",
           "value": 1.0,
-          "threshold": 0.985,
+          "threshold": 0.999,
           "passed": true
         },
         "max_dup_run": 1,
@@ -4567,37 +6306,37 @@
           },
           {
             "name": "luma_ssim_non_text_min",
-            "value": 0.9745,
+            "value": 0.97451,
             "threshold": 0.92,
             "passed": true
           },
           {
             "name": "luma_ssim_text_roi_median",
-            "value": 0.80864,
+            "value": 0.8086,
             "threshold": 0.9,
             "passed": false
           },
           {
             "name": "luma_ssim_text_roi_min",
-            "value": 0.78337,
+            "value": 0.78317,
             "threshold": 0.88,
             "passed": false
           },
           {
             "name": "chroma_ssim_non_text_median",
-            "value": 0.98731,
+            "value": 0.98732,
             "threshold": 0.94,
             "passed": true
           },
           {
             "name": "accent_delta_e2000_median",
-            "value": 11.1194,
+            "value": 11.1265,
             "threshold": 4.0,
             "passed": false
           }
         ],
-        "output_sha256": "d5a79dfb968cbc884083b85b9dba177240e9cf0bb7704fe4d72bf00b9e13d9ec",
-        "strip_sha256": "5009005385ab1196760ecfff16850b68c1d5865c4613c4aafbfbe66c1aca292d",
+        "output_sha256": "749a62f67ac6f48294e84e72d2fca15a64bfdc7467fe1ac6b8fa7d4f790aa070",
+        "strip_sha256": "7f1442c0aaa400350259fa153fcbe1021d99a4d73a652dea8565d80f6a53f204",
         "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_eevee_raster_realtime.png"
       },
       "track_ext": {
@@ -4614,10 +6353,438 @@
       "outcome": {
         "status": "parity_fail",
         "thermal_throttled": null,
-        "max_canary_drift_pct": 13.1345,
+        "max_canary_drift_pct": 4.4821,
         "max_cpu_steal_pct": null,
-        "ambient_load_1m": 3.27,
-        "failure_reason": "status=parity_fail parity=False det=True errs=[]"
+        "ambient_load_1m": 3.79,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
+      }
+    },
+    {
+      "path": "results/2026-R1/tier-workstation-apple-silicon/t3-c-galleon-ocean-world/raster-realtime/threejs__webgl2-chromium-metal__0.187.0_unpinned_h4318a481.json",
+      "round_id": "2026-R1",
+      "publication_state": "draft",
+      "spec_id": "t3-c-galleon-ocean-world",
+      "spec_subtrack": "raster-realtime",
+      "spec_version": "1.0.0",
+      "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
+      "engine": {
+        "name": "threejs",
+        "variant": "webgl2-chromium-metal",
+        "version": "0.187.0",
+        "latest_upstream_version": "0.187.0",
+        "commit": null,
+        "upstream_ref": "https://threejs.org/",
+        "release_date_utc": "2026-12-01T00:00:00Z",
+        "spdx": "MIT",
+        "codec_license_flags": [
+          "libx264-gpl-canonical-profile"
+        ],
+        "adapter_author": "maintainer",
+        "flags": [
+          "--use-gl=angle",
+          "--use-angle=metal",
+          "WebGLRenderer",
+          "PCFShadowMap",
+          "2048px",
+          "AgX",
+          "rt=off",
+          "no-reflection-pass",
+          "glb_sha256=80394f1efbff"
+        ],
+        "daemon_used": false,
+        "lockfile_sha256": null,
+        "image_digest": null
+      },
+      "run": {
+        "timestamp_utc": "2026-12-20T19:38:16Z",
+        "tier_id": "tier-workstation-apple-silicon",
+        "provenance": "maintainer-run",
+        "telemetry_mode": "bare_metal_sensors",
+        "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+        "mutation_seed_sha256": null,
+        "network_isolated": false,
+        "instance_count": 1,
+        "env": {
+          "os_name": "macos",
+          "os_version": "27.2",
+          "arch": "arm64",
+          "cpu_model": "Apple M5 Ultra",
+          "cpu_cores": 30,
+          "ram_gb": 256.0,
+          "gpu_model": "Apple M5 Ultra",
+          "gpu_driver": null,
+          "cloud_provider": null,
+          "cloud_sku": null,
+          "cloud_region": null,
+          "tenancy": "local"
+        }
+      },
+      "timings": {
+        "install_s": 0.0,
+        "build_s": 0.2031,
+        "cold_render_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.46667,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.9424,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.30425,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.9373,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.32521,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.146,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.32521,
+          "p25": 3.31473,
+          "p75": 3.39594,
+          "min": 3.30425,
+          "max": 3.46667,
+          "cv_pct": 2.6252,
+          "inter_instance_cv_pct": null
+        },
+        "canonical_encode_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 0.28351,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.5932,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 0.27926,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2922,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 0.28372,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2464,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 0.28529,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0614,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 0.27795,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.8006,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 5,
+              "value_s": 0.27805,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1076,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 6,
+              "value_s": 0.28398,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.4852,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 7,
+              "value_s": 0.27885,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0538,
+              "steal_pct": null
+            }
+          ],
+          "median": 0.28138,
+          "p25": 0.27865,
+          "p75": 0.28379,
+          "min": 0.27795,
+          "max": 0.28529,
+          "cv_pct": 1.0897,
+          "inter_instance_cv_pct": null
+        },
+        "cold_total_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.95325,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.9424,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.78658,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 2.9373,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.812,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.146,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.812,
+          "p25": 3.79929,
+          "p75": 3.88262,
+          "min": 3.78658,
+          "max": 3.95325,
+          "cv_pct": 2.3319,
+          "inter_instance_cv_pct": null
+        },
+        "warm_iter_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.67468,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0076,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.53873,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1308,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.4251,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0384,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.69212,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2074,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.62713,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.1519,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.62713,
+          "p25": 3.53873,
+          "p75": 3.67468,
+          "min": 3.4251,
+          "max": 3.69212,
+          "cv_pct": 3.0749,
+          "inter_instance_cv_pct": null
+        },
+        "render_only_s": {
+          "status": "ok",
+          "runs": [
+            {
+              "instance_idx": 0,
+              "run_idx": 0,
+              "value_s": 3.38939,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0076,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 1,
+              "value_s": 3.26078,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.1308,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 2,
+              "value_s": 3.14705,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.0384,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 3,
+              "value_s": 3.40814,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 0.2074,
+              "steal_pct": null
+            },
+            {
+              "instance_idx": 0,
+              "run_idx": 4,
+              "value_s": 3.34828,
+              "valid": true,
+              "invalid_reason": null,
+              "canary_drift_pct": 6.1519,
+              "steal_pct": null
+            }
+          ],
+          "median": 3.34828,
+          "p25": 3.26078,
+          "p75": 3.38939,
+          "min": 3.14705,
+          "max": 3.40814,
+          "cv_pct": 3.2522,
+          "inter_instance_cv_pct": null
+        },
+        "steady_slope": {
+          "status": "ok",
+          "short_frames": 6,
+          "short_median_s": 1.73154,
+          "long_frames": 18,
+          "long_median_s": 3.34828,
+          "steady_spf": 0.134728,
+          "steady_fps": 7.422
+        }
+      },
+      "resources": {
+        "peak_rss_mb": 1338.8,
+        "peak_vram_mb": null,
+        "install_size_mb": 0.0,
+        "cloud_usd_per_1k_min": null
+      },
+      "parity": {
+        "passed": false,
+        "all_timed_runs_gated": true,
+        "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+        "determinism": {
+          "metric": "ssim",
+          "value": 1.0,
+          "threshold": 0.999,
+          "passed": true
+        },
+        "max_dup_run": 1,
+        "metrics": [
+          {
+            "name": "luma_ssim_non_text_median",
+            "value": 0.96631,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_non_text_min",
+            "value": 0.92646,
+            "threshold": 0.92,
+            "passed": true
+          },
+          {
+            "name": "luma_ssim_text_roi_median",
+            "value": 0.7542,
+            "threshold": 0.9,
+            "passed": false
+          },
+          {
+            "name": "luma_ssim_text_roi_min",
+            "value": 0.71122,
+            "threshold": 0.88,
+            "passed": false
+          },
+          {
+            "name": "chroma_ssim_non_text_median",
+            "value": 0.98462,
+            "threshold": 0.94,
+            "passed": true
+          },
+          {
+            "name": "accent_delta_e2000_median",
+            "value": 11.4169,
+            "threshold": 4.0,
+            "passed": false
+          }
+        ],
+        "output_sha256": "cfe068d43bfebee47f9d853e3c7a815a619b809cd4f5612f591ff27c56f732fb",
+        "strip_sha256": "a22c9eee1a1a8742adf8aad85068e27d7e3a904a513b60782e11cfa8899fcbd9",
+        "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threejs_webgl2_metal.png"
+      },
+      "track_ext": {
+        "track2_cad": null,
+        "track3_3d": {
+          "calibrated_quality_param": {
+            "name": "shadow_map_px",
+            "value": 2048.0
+          },
+          "calibration_search_s": 0.0
+        },
+        "track4_encode": null
+      },
+      "outcome": {
+        "status": "parity_fail",
+        "thermal_throttled": null,
+        "max_canary_drift_pct": 6.1519,
+        "max_cpu_steal_pct": null,
+        "ambient_load_1m": 4.59,
+        "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
       }
     },
     {

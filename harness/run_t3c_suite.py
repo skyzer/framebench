@@ -114,7 +114,9 @@ def run_t3c_suite(
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        ref_backend = next((b for b in backends if b in ("OPTIX", "CUDA", "METAL")), backends[0])
+        ref_backend = next((b for b in backends if b in ("OPTIX", "CUDA", "METAL", "CPU")), None)
+        if ref_backend is None:
+            raise ValueError("Refusing to use EEVEE as its own Cycles reference; pass at least one Cycles backend (OPTIX, CUDA, METAL, or CPU).")
 
         def _render_ref(frames: int, out_mkv: Path) -> Path:
             print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f)...", flush=True)

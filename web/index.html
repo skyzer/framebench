@@ -76,7 +76,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .ico-sm svg { width: 13px; height: 13px; }
+  .ico-sm svg { width: 14px; height: 14px; }
   .ico-muted { color: var(--ink-3); }
 
   /* ── Top Navigation (clean executive bar — zero debug badges) ── */
@@ -385,8 +385,9 @@
   .help-popover {
     position: absolute;
     top: calc(100% + 8px);
-    left: 0;
-    width: min(360px, 84vw);
+    right: 0;
+    left: auto;
+    width: min(360px, calc(100vw - 36px));
     background: #ffffff;
     border: 1px solid var(--line-strong);
     border-radius: 10px;
@@ -491,7 +492,7 @@
     cursor: pointer;
     position: relative;
     transition: background 0.12s;
-    border-top: 2px solid transparent;
+    border-top: 1px solid transparent;
   }
   .th-step:hover { background: var(--surface); }
   .th-step.is-active {
@@ -1193,6 +1194,56 @@
   }
   .cmp-tab-tag.fail { background: var(--fail-bg); color: var(--fail); }
   .cmp-tab-tag.fast { background: var(--pass-bg); color: var(--pass); }
+  .cmp-tab-tag.info { background: var(--accent-soft); color: var(--accent); }
+
+  .cmp-subtabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin: -12px 0 20px;
+  }
+  .cmp-subtab {
+    border: 1px solid var(--line-strong);
+    background: #ffffff;
+    color: var(--ink-2);
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.12s;
+  }
+  .cmp-subtab:hover { background: var(--surface); color: var(--ink); }
+  .cmp-subtab.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .drawer-pair-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .drawer-pair-btn {
+    border: 1px solid var(--line-strong);
+    background: #ffffff;
+    color: var(--ink-2);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    transition: all 0.12s;
+  }
+  .drawer-pair-btn:hover { background: var(--surface); color: var(--ink); }
+  .drawer-pair-btn.active { background: var(--ink); border-color: var(--ink); color: #ffffff; font-weight: 600; }
 
   .wipe-wrap canvas.cmp-canvas {
     position: absolute;
@@ -1203,8 +1254,22 @@
     transition: filter 0.15s ease;
   }
   .wipe-wrap.is-diff-mode canvas.cmp-canvas {
-    filter: brightness(8) contrast(1.35);
+    filter: brightness(8);
   }
+  .cmp-err-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-items: center;
+    padding: 16px;
+    text-align: center;
+    background: rgba(11, 17, 32, 0.86);
+    color: #f8fafc;
+    font-family: var(--mono);
+    font-size: 12px;
+    z-index: 6;
+  }
+  .wipe-wrap.has-media-error .cmp-err-overlay { display: grid; }
   .wipe-wrap.is-diff-mode .wipe-divider,
   .wipe-wrap.is-diff-mode .wipe-knob,
   .wipe-wrap.is-diff-mode .wipe-range,
@@ -1456,6 +1521,8 @@
   @media (max-width: 680px) {
     aside.slide-drawer { width: 100vw; border-left: 0; }
     .cmp-tabs-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cmp-subtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -10px; }
+    .cmp-subtab { font-size: 11px; padding: 6px 6px; }
     .cmp-tab { padding: 8px 6px; font-size: 12px; gap: 5px; }
     .cmp-tab-tag { display: none; }
     .topbar-right .gh-top-link { display: none; }
@@ -1566,6 +1633,7 @@
     <span id="fast-but-wrong" aria-hidden="true"></span>
     <div class="wrap">
       <div class="cmp-tabs-bar" id="cmp-tabs" role="tablist" aria-label="Visual output comparisons"></div>
+      <div class="cmp-subtabs" id="cmp-subtabs" role="tablist" aria-label="3D engine pairs" style="display:none"></div>
       <div class="spotlight-grid">
         <div>
           <div class="wipe-wrap" id="cmp-wipe">
@@ -1575,7 +1643,8 @@
             <div class="wipe-knob" id="cmp-knob">⇄</div>
             <span class="wipe-badge left" id="cmp-badge-left"></span>
             <span class="wipe-badge right" id="cmp-badge-right"></span>
-            <input type="range" min="4" max="96" value="52" class="wipe-range" id="cmp-range" aria-label="Drag divider to compare left and right outputs">
+            <div class="cmp-err-overlay" id="cmp-err-overlay">Preview video failed to load. Inspect the verified 4×3 Audit Strip below.</div>
+            <input type="range" min="4" max="96" value="52" class="wipe-range" id="cmp-range" aria-label="Compare left and right outputs">
           </div>
           <div class="cmp-controls-bar">
             <div class="cmp-btn-group">
@@ -1611,7 +1680,7 @@
 <div class="drawer-backdrop" id="drawer-backdrop"></div>
 
 <!-- ZERO-SCROLL COHESIVE RIGHT SLIDE-OVER JOB INSPECTOR DRAWER -->
-<aside class="slide-drawer" id="inspector-drawer" aria-hidden="true" aria-modal="true" role="dialog" aria-label="Job Inspector">
+<aside class="slide-drawer" id="inspector-drawer" inert aria-hidden="true" aria-modal="true" role="dialog" aria-label="Job Inspector">
   <div class="drawer-header">
     <div class="step-tabs" id="drawer-step-tabs" role="tablist"></div>
     <button type="button" class="drawer-close" id="drawer-close" aria-label="Close panel">Close</button>
@@ -1671,7 +1740,7 @@
 </aside>
 
 <!-- SECONDARY AUDIT LOG & RAW RECEIPTS DRAWER -->
-<aside class="slide-drawer" id="audit-drawer" aria-hidden="true" aria-modal="true" role="dialog" aria-label="Audit Log and Raw Receipts">
+<aside class="slide-drawer" id="audit-drawer" inert aria-hidden="true" aria-modal="true" role="dialog" aria-label="Audit Log and Raw Receipts">
   <div class="drawer-header">
     <span style="font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:8px" id="audit-drawer-title">Audit Log</span>
     <button type="button" class="drawer-close" id="audit-close" aria-label="Close audit log">Close</button>
@@ -1710,7 +1779,7 @@
 </aside>
 
 <!-- SUBMIT A RUN / DISPUTE A RESULT DRAWER (#submit) -->
-<aside class="slide-drawer" id="submit-drawer" aria-hidden="true" aria-modal="true" role="dialog" aria-label="Submit a benchmark run or dispute a result">
+<aside class="slide-drawer" id="submit-drawer" inert aria-hidden="true" aria-modal="true" role="dialog" aria-label="Submit a benchmark run or dispute a result">
   <div class="drawer-header">
     <span style="font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:8px" id="submit-drawer-title">Submit a Run or Dispute</span>
     <button type="button" class="drawer-close" id="submit-close" aria-label="Close submit panel">Close</button>
@@ -1763,13 +1832,15 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 <script>
 (function () {
   const REPO_BLOB = "https://github.com/skyzer/framebench/blob/main/";
-  const SUBMIT_URL = "https://github.com/skyzer/framebench#submit-a-result";
+  const SUBMIT_URL = "https://github.com/skyzer/framebench/issues/new?title=Benchmark+Submission";
   const DOCS = {
     blender: "https://docs.blender.org/manual/en/latest/",
     bob: "https://github.com/Bndrwe/bob",
     sculta: "https://github.com/wrong-nebula/sculta",
     fframes: "https://fframes.studio/",
     playwright: "https://playwright.dev/docs/intro",
+    threert: "https://github.com/meshy-dev/ThreeRT",
+    threejs: "https://threejs.org/",
     ffmpeg: "https://ffmpeg.org/ffmpeg.html"
   };
 
@@ -1836,6 +1907,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     "Sculta": "box",
     "fframes": "vector",
     "Playwright Chromium": "browser",
+    "ThreeRT": "raytrace",
+    "Three.js (WebGL2)": "globe",
     "FFmpeg": "codec"
   };
 
@@ -1853,8 +1926,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   let activeStepId = "pbr";
   let openPanel = null; // null | "inspector" | "audit"
   let lastTriggerEl = null;
-  const DEFAULT_MODES = { cad: "nvidia-cold", motion: "m5-t1", pbr: "nv-t3c", encode: "nv-t4" };
+  const DEFAULT_MODES = { cad: "nvidia-cold", motion: "m5-t1", pbr: "m5-t3c", encode: "nv-t4" };
   let activeModeByStep = { ...DEFAULT_MODES };
+  let activeDrawerPbrPair = "cycles-vs-threert-hybrid";
+  let drawerCmpRaf = null;
+  let cmpVfcId = null;
+  let cmpOffscreen = false;
   let mediaView = "video";
   let replaySpeed = 10;
   let replayRaf = null;
@@ -1882,12 +1959,25 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   }
 
   function ratioStatus(cand, ref) {
-    if (!ref) return { kind: "same", ratio: 1, label: "measured" };
+    if (!ref || !cand) return { kind: "same", ratio: null, label: "measured" };
+    if (cand === ref) {
+      if (cand.outcome.status !== "ok" || cand.timings.warm_iter_s.status !== "ok") {
+        return { kind: "fail", ratio: null, label: "✕ invalid reference" };
+      }
+      return { kind: "ref", ratio: 1.0, label: "◆ 1.0× reference" };
+    }
+    if (cand.run.tier_id !== ref.run.tier_id || cand.spec_id !== ref.spec_id) {
+      return { kind: "fail", ratio: null, label: "— cross-tier invalid" };
+    }
+    if (cand.outcome.status !== "ok" || ref.outcome.status !== "ok") {
+      return { kind: "fail", ratio: null, label: "✕ unranked (parity fail)" };
+    }
+    if (cand.timings.warm_iter_s.status !== "ok" || ref.timings.warm_iter_s.status !== "ok") {
+      return { kind: "fail", ratio: null, label: "✕ noisy (unranked)" };
+    }
     const tc = cand.timings.warm_iter_s.median;
     const tr = ref.timings.warm_iter_s.median;
     const r = tr / tc;
-    if (cand === ref) return { kind: "ref", ratio: 1.0, label: "◆ 1.0× reference" };
-    if (cand.outcome.status !== "ok") return { kind: "fail", ratio: null, label: "✕ unranked (parity fail)" };
     if (iqrOverlap(cand, ref) || (r >= 0.94 && r <= 1.06)) {
       return { kind: "same", ratio: r, label: `≈ same (${r.toFixed(2)}×)` };
     }
@@ -1916,6 +2006,14 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       if (v.includes("cuda")) return "Blender Cycles (CUDA)";
       return "Blender";
     }
+    if (n === "threert") {
+      if (v.includes("hybrid-rt-ultra")) return "ThreeRT Hybrid (Ultra 1080p RT)";
+      if (v.includes("hybrid-rt-balanced")) return "ThreeRT Hybrid (Balanced 540p RT)";
+      if (v.includes("path-traced-denoised-64spp")) return "ThreeRT PathTraced (64 spp, denoised)";
+      if (v.includes("path-traced-live-4spp")) return "ThreeRT PathTraced (4 spp live)";
+      return "ThreeRT";
+    }
+    if (n === "threejs") return "Three.js WebGL2 (Chromium Metal)";
     if (n === "ffmpeg") {
       if (v.includes("encode-floor")) return "FFmpeg (single-proc x264)";
       if (v.includes("videotoolbox")) return "FFmpeg (h264_videotoolbox HW)";
@@ -2131,21 +2229,21 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         short: "3D World → Frames",
         tab: "Step 3 · 3D World",
         specId: pbrSpec,
-        jobTitle: "Path-trace a 230K-triangle Dutch Galleon sailing a sunset ocean",
-        jobDesc: "Render an 18-frame sweeping 1080p24 aerial camera arc around a full rigged 17th-century Dutch tall ship (PolyHaven CC0) on a 4 km displaced reflective ocean with 2K Venice Sunset HDRI & warm deck lanterns at 64 spp AgX.",
+        jobTitle: "Offline Cycles compatibility test: 267K-triangle Dutch Galleon ocean world",
+        jobDesc: "Render an 18-frame 1080p24 orbit around a 17th-century Dutch tall ship (PolyHaven CC0) on a 4 km displaced ocean (267,416 evaluated triangles) with 2K Venice Sunset HDRI & ship-parented deck lanterns, gated against a converged 192 spp Cycles AgX-Punchy reference.",
         specs: [
-          { k: "Scene", v: "~230K tris · CC0 Galleon + 4 km ocean + 2K HDRI" },
-          { k: "Output", v: "18 frames · 1080p24 · 64 spp undenoised AgX" },
-          { k: "Gate", v: "vs 192 spp ref · SSIM ≥ 0.94 · Water ROI ≥ 0.90 · ΔE ≤ 4.0" }
+          { k: "Scene", v: "267,416 tris · CC0 Galleon + 4 km Swell ocean + 2K HDRI" },
+          { k: "Output", v: "18 frames · 1080p24 · canonical BT.709 H.264 MP4" },
+          { k: "Gate", v: "Offline Cycles 192 spp ref · Outside-ROI SSIM ≥ 0.94 · Water ROI ≥ 0.90 · ΔE ≤ 4.0" }
         ],
         video: "./assets/videos/t3_galleon_cycles_v3.mp4",
-        mediaSpec: "18 frames · 1920×1080 · 230K-tri Dutch Galleon + reflective ocean · 64 spp AgX",
+        mediaSpec: "18f scored 1080p24 benchmark · 267,416 evaluated tris · Offline Cycles Compatibility Gate (draft)",
         modes: [
           ...(hasNvGalleon ? [{
             id: "nv-t3c",
-            label: "RTX PRO 6000 PC · Galleon World",
+            label: "RTX PRO 6000 PC · Galleon World (3 configs)",
             sub: "RTX PRO 6000 GPU · Linux · Cycles OptiX & CUDA vs. EEVEE Next",
-            help: "<strong>RTX PRO 6000 PC · Galleon World:</strong> Path-traces 18 frames of the 230K-triangle Dutch Galleon sunset ocean world at 64 spp AgX using OptiX RT cores, CUDA, and EEVEE Next on the NVIDIA RTX PRO 6000 Blackwell GPU inside our Linux PC.",
+            help: "<strong>RTX PRO 6000 PC · Offline Cycles Compatibility Gate:</strong> Renders 18 frames of the 267,416-triangle Dutch Galleon ocean world using Cycles OptiX, Cycles CUDA, and default EEVEE Next (use_raytracing=False) on NVIDIA RTX PRO 6000 Blackwell. Cycles is both reference and candidate on this draft compatibility test.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
             subtracks: ["pt-undenoised", "raster-realtime"],
@@ -2157,16 +2255,17 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           }] : []),
           {
             id: "m5-t3c",
-            label: "Apple M5 Ultra · Galleon World",
-            sub: "macOS arm64 · Cycles Metal vs. EEVEE Next (230K-tri ship + ocean)",
-            help: "<strong>Apple M5 Ultra · Galleon World:</strong> Renders the exact same 230K-triangle Dutch Galleon ocean world on Apple Silicon using Cycles Metal GPU vs. EEVEE Next, verified against a converged 192 spp reference.",
+            label: "Apple M5 Ultra · Galleon World (7 configs)",
+            sub: "macOS arm64 · Cycles Metal vs. ThreeRT Hybrid/Path, EEVEE Next & Three.js WebGL2",
+            help: "<strong>Apple M5 Ultra · Offline Cycles Compatibility Gate:</strong> Evaluates 7 configurations across Blender 5.3, ThreeRT 0.2.1 (unmodified upstream balanced/ultra Hybrid RT + live-denoised PathTraced 64/4 spp), and Vanilla Three.js r187 WebGL2 (PCFShadowMap, no reflection pass) against our converged 192 spp Cycles Metal reference. Cycles is both reference and candidate on this draft test.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
-            subtracks: ["pt-undenoised", "raster-realtime"],
-            refMatch: r => r.engine.variant.includes("metal"),
+            subtracks: ["pt-undenoised", "pt-denoised", "hybrid-rt", "raster-realtime"],
+            refMatch: r => r.engine.name === "blender" && r.engine.variant.includes("metal"),
             refLabel: "Blender 5.3.0 Cycles Metal",
             machineLabel: "Apple M5 Ultra (macOS arm64)",
             isWipe: true,
+            hasThreeRT: true,
             dynamicPbrHood: true
           },
           ...(!hasNvGalleon ? [{
@@ -2414,8 +2513,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const pbrNvOptix = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix") && r.outcome.status === "ok");
     const pbrNvCuda = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("cuda") && r.outcome.status === "ok");
     const pbrNvEevee = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("eevee"));
-    const pbrM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("metal"));
-    const pbrM5Eevee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("eevee"));
+    const pbrM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "blender" && r.engine.variant.includes("metal"));
+    const pbrM5Eevee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "blender" && r.engine.variant.includes("eevee"));
+    const trtM5HybU = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
+    const trtM5HybB = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-balanced"));
+    const trtM5Path64 = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
+    const tjsM5Wgl = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threejs");
 
     // Step 4 Encode
     const hasNvEnc = ALL.some(r => r.spec_id === encSpec && r.run.tier_id === "tier-workstation-nvidia" && r.outcome.status === "ok");
@@ -2452,11 +2555,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         ico: "raytrace",
         title: (!scopeAll && activeMachine === "tier-workstation-nvidia" && !hasNvGalleon) ? "PBR Scene → Frames" : "3D World → Frames",
         meta: scopeAll
-          ? (hasNvGalleon ? "230K-tri Galleon · PC & M5" : "230K-tri Galleon · Apple M5 Ultra")
-          : (activeMachine === "tier-workstation-nvidia" && !hasNvGalleon ? "T3-B Studio · RTX PRO 6000 PC" : `230K-tri Galleon · ${tierMeta(activeMachine).short}`),
+          ? (hasNvGalleon ? "267K-tri Galleon · PC & M5" : "267K-tri Galleon · Apple M5 Ultra")
+          : (activeMachine === "tier-workstation-nvidia" && !hasNvGalleon ? "T3-B Studio · RTX PRO 6000 PC" : `267K-tri Galleon · ${tierMeta(activeMachine).short}`),
         ref: scopeAll
-          ? (hasNvGalleon ? "◆ ref: Cycles (same-machine)" : "◆ ref: Blender 5.3 Cycles")
-          : (activeMachine === "tier-workstation-nvidia" ? "◆ ref: Blender 5.2 Cycles" : "◆ ref: Blender 5.3 Cycles")
+          ? (hasNvGalleon ? "◆ Cycles compatibility gate" : "◆ Cycles compatibility gate")
+          : (activeMachine === "tier-workstation-nvidia" ? "◆ Cycles compatibility gate" : "◆ Cycles compatibility gate")
       },
       {
         id: "encode",
@@ -2495,7 +2598,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     let blenderPbrHtml = "";
     if (scopeAll) {
       if (hasNvGalleon && pbrNvOptix && pbrM5Metal) {
-        const failOne = pbrNvEevee && pbrNvEevee.outcome.status !== "ok" ? pbrNvEevee : pbrM5Eevee;
+        const failOne = pbrNvEevee && pbrNvEevee.outcome.status !== "ok" ? pbrNvEevee : null;
         const rsNv = pbrNvCuda ? ratioStatus(pbrNvOptix, pbrNvCuda) : null;
         blenderPbrHtml = `
           <div class="cell-main">
@@ -2635,8 +2738,40 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
             html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(pwT1.timings.warm_iter_s.median)}</strong> · SSIM 0.993 ✓</span>`
           } : { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") },
-          pbr: { html: pendCell("Headless WebGL2 / Three.js planned for Round 2") },
+          pbr: { html: naCell(DOCS.threejs, "Drives headless WebGL2 — measured in the Three.js (WebGL2) row below") },
           encode: { html: naCell(DOCS.playwright, "Playwright pipes frames to FFmpeg for MP4 encoding") }
+        }
+      },
+      {
+        tool: "ThreeRT",
+        ver: "0.2.1 · MIT",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.threert, "ThreeRT is a hardware ray-traced 3D renderer, not a CSG CAD kernel") },
+          motion: { html: naCell(DOCS.threert, "ThreeRT renders 3D Three.js scenes, not 2D SVG/caption motion videos") },
+          pbr: (scopeAll || activeMachine === "tier-workstation-apple-silicon") && trtM5HybU ? {
+            step: "pbr",
+            mode: "m5-t3c",
+            html: `<div class="cell-main"><span class="pill pill-fail">✕ Cycles gate</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                   <span class="cell-sub"><span class="strike">${fmtS(trtM5HybU.timings.warm_iter_s.median)}</span> Hybrid RT (ROI ${getMetric(trtM5HybU, "luma_ssim_text_roi_median").toFixed(3)})${trtM5Path64 ? ` · ${trtM5Path64.timings.warm_iter_s.status === "ok" ? `<span class="strike">${fmtS(trtM5Path64.timings.warm_iter_s.median)}</span>` : "noisy"} Path 64spp` : ""}</span>`
+          } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux Vulkan build pending", "not on PRO 6000 PC yet") },
+          encode: { html: naCell(DOCS.threert, "ThreeRT outputs rendered frames; FFmpeg handles MP4 encoding") }
+        }
+      },
+      {
+        tool: "Three.js (WebGL2)",
+        ver: "0.187.0 · MIT",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.threejs, "Three.js renders meshes in WebGL2; it does not run boolean CAD kernels") },
+          motion: { html: naCell(DOCS.threejs, "Three.js is a 3D scene engine; Step 2 benchmarks 2D SVG/Canvas explainers") },
+          pbr: (scopeAll || activeMachine === "tier-workstation-apple-silicon") && tjsM5Wgl ? {
+            step: "pbr",
+            mode: "m5-t3c",
+            html: `<div class="cell-main"><span class="pill pill-fail">✕ Cycles gate</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                   <span class="cell-sub"><span class="strike">${fmtS(tjsM5Wgl.timings.warm_iter_s.median)}</span> WebGL2 · ROI ${getMetric(tjsM5Wgl, "luma_ssim_text_roi_median").toFixed(3)} (no hull refl)</span>`
+          } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux run pending", "not on PRO 6000 PC yet") },
+          encode: { html: naCell(DOCS.threejs, "Three.js renders frames via headless Chromium; FFmpeg encodes MP4") }
         }
       },
       {
@@ -2659,7 +2794,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       }
     ];
 
-    document.getElementById("matrix-body").innerHTML = rows.map(row => `
+    document.getElementById("matrix-body").innerHTML = rows.map((row, rowIdx) => `
       <tr>
         <td>
           <span class="tool-head">${icon(TOOL_ICON[row.tool] || "box", "ico-sm ico-muted")}<span class="tool-name">${row.tool}</span></span>
@@ -2669,7 +2804,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           const cell = row.cells[colId];
           const isAct = openPanel === "inspector" && activeStepId === colId;
           const clickable = Boolean(cell.step);
-          return `<td class="${isAct ? "is-active" : ""} ${clickable ? "cell-clickable" : ""}" ${clickable ? `data-step="${cell.step}"` : ""}>${cell.html}</td>`;
+          const modeAttr = cell.mode ? `data-mode="${cell.mode}"` : "";
+          const kbdAttrs = clickable ? `tabindex="0" role="button" data-cell-id="r${rowIdx}-${colId}"` : "";
+          return `<td class="${isAct ? "is-active" : ""} ${clickable ? "cell-clickable" : ""}" ${clickable ? `data-step="${cell.step}" ${modeAttr} ${kbdAttrs}` : ""}>${cell.html}</td>`;
         }).join("")}
         <td style="text-align:right"><span class="cov-badge ${row.multi ? "multi" : ""}" ${row.stepsTitle ? `title="${row.stepsTitle}"` : ""}>${row.steps}</span></td>
       </tr>
@@ -2677,30 +2814,67 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     document.querySelectorAll("#matrix-table [data-step]").forEach(el => {
       const stepId = el.getAttribute("data-step");
-      const open = () => openInspector(stepId, `th.th-step[data-step="${stepId}"]`);
+      const modeId = el.getAttribute("data-mode");
+      const cellId = el.getAttribute("data-cell-id");
+      const focusSel = cellId ? `td[data-cell-id="${cellId}"]` : `th.th-step[data-step="${stepId}"]`;
+      const open = () => openInspector(stepId, focusSel, modeId, null);
       el.addEventListener("click", open);
-      if (el.tagName === "TH") {
-        el.addEventListener("keydown", e => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
-        });
-      }
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+      });
     });
   }
 
+  // ── Centralized Media Disposal & Background Inert Helpers ──
+  function setBackgroundInert(isInert) {
+    document.querySelectorAll("header.topbar, main, footer.site-footer").forEach(el => {
+      if (isInert) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    });
+    const cmpVid = document.getElementById("cmp-video");
+    if (cmpVid) {
+      if (isInert) {
+        cmpVid.pause();
+        stopCompareLoop();
+      } else if (!cmpPaused && !cmpUseStill && !cmpOffscreen && !prefersReducedMotion()) {
+        cmpVid.play().then(() => startCompareLoop()).catch(() => {});
+      }
+    }
+  }
+
+  function disposeDrawerMedia() {
+    if (replayRaf) { cancelAnimationFrame(replayRaf); replayRaf = null; }
+    if (drawerCmpRaf) { cancelAnimationFrame(drawerCmpRaf); drawerCmpRaf = null; }
+    const host = document.getElementById("stage-media-host");
+    if (host) {
+      host.querySelectorAll("video").forEach(v => {
+        try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_) {}
+      });
+    }
+  }
+
   // ── Drawer Open / Close (Inspector + Audit Log + Submit/Dispute) ──
-  function closeAllDrawers() {
-    closeDropdowns();
-    const wasSubmit = openPanel === "submit";
-    openPanel = null;
+  function setDrawerVisibility(activeId) {
     ["inspector-drawer", "audit-drawer", "submit-drawer"].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.classList.remove("open");
-      el.setAttribute("aria-hidden", "true");
+      const isOpen = id === activeId;
+      el.classList.toggle("open", isOpen);
+      el.setAttribute("aria-hidden", isOpen ? "false" : "true");
+      if (isOpen) el.removeAttribute("inert");
+      else el.setAttribute("inert", "");
     });
+  }
+
+  function closeAllDrawers() {
+    closeDropdowns();
+    disposeDrawerMedia();
+    setDrawerVisibility(null);
+    setBackgroundInert(false);
+    const wasSubmit = openPanel === "submit";
+    openPanel = null;
     document.getElementById("drawer-backdrop").classList.remove("open");
     document.body.style.overflow = "";
-    if (replayRaf) { cancelAnimationFrame(replayRaf); replayRaf = null; }
     if (wasSubmit && window.location.hash === "#submit") {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
@@ -2709,66 +2883,62 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const sel = lastTriggerEl;
       lastTriggerEl = null;
       const target = typeof sel === "string" ? document.querySelector(sel) : sel;
-      if (target && document.contains(target) && typeof target.focus === "function") target.focus();
+      if (target && document.contains(target) && typeof target.focus === "function") {
+        target.focus({ preventScroll: true });
+      }
     }
   }
 
-  function openInspector(stepId, triggerEl = null) {
+  function openInspector(stepId, triggerEl = null, forceModeId = null, forcePairId = null) {
+    disposeDrawerMedia();
     lastTriggerEl = triggerEl || document.activeElement;
     activeStepId = stepId;
     mediaView = "video";
+    if (forcePairId) activeDrawerPbrPair = forcePairId;
     const steps = buildStepsConfig();
     const step = steps.find(s => s.id === stepId) || steps[0];
-    if (activeMachine !== "all") {
+    if (forceModeId && step.modes.some(x => x.id === forceModeId)) {
+      activeModeByStep[stepId] = forceModeId;
+    } else if (activeMachine !== "all") {
       const m = step.modes.find(x => x.tier === activeMachine);
       if (m) activeModeByStep[stepId] = m.id;
     } else if (!step.modes.some(x => x.id === activeModeByStep[stepId])) {
       activeModeByStep[stepId] = step.modes[0].id;
     }
-    ["audit-drawer", "submit-drawer"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
-    });
     openPanel = "inspector";
-    document.getElementById("inspector-drawer").classList.add("open");
-    document.getElementById("inspector-drawer").setAttribute("aria-hidden", "false");
+    setDrawerVisibility("inspector-drawer");
+    setBackgroundInert(true);
     document.getElementById("drawer-backdrop").classList.add("open");
     document.body.style.overflow = "hidden";
     renderMatrix();
     renderDrawer();
-    document.getElementById("drawer-close").focus();
+    document.getElementById("drawer-close").focus({ preventScroll: true });
   }
 
   function openAuditDrawer(triggerEl = null) {
+    disposeDrawerMedia();
     lastTriggerEl = triggerEl || document.activeElement;
-    ["inspector-drawer", "submit-drawer"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
-    });
     openPanel = "audit";
-    document.getElementById("audit-drawer").classList.add("open");
-    document.getElementById("audit-drawer").setAttribute("aria-hidden", "false");
+    setDrawerVisibility("audit-drawer");
+    setBackgroundInert(true);
     document.getElementById("drawer-backdrop").classList.add("open");
     document.body.style.overflow = "hidden";
     renderReceipts();
-    document.getElementById("audit-close").focus();
+    document.getElementById("audit-close").focus({ preventScroll: true });
   }
 
   function openSubmitDrawer(triggerEl = null) {
+    disposeDrawerMedia();
     lastTriggerEl = triggerEl || document.activeElement;
-    ["inspector-drawer", "audit-drawer"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); }
-    });
     openPanel = "submit";
-    document.getElementById("submit-drawer").classList.add("open");
-    document.getElementById("submit-drawer").setAttribute("aria-hidden", "false");
+    setDrawerVisibility("submit-drawer");
+    setBackgroundInert(true);
     document.getElementById("drawer-backdrop").classList.add("open");
     document.body.style.overflow = "hidden";
     if (window.location.hash !== "#submit") {
       history.replaceState(null, "", "#submit");
     }
-    document.getElementById("submit-close").focus();
+    document.getElementById("submit-close").focus({ preventScroll: true });
   }
 
   function getModeReceipts(step, mode) {
@@ -2904,30 +3074,156 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     const passedRows = items.filter(r => r.outcome.status === "ok")
       .sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median);
-    const failedRows = items.filter(r => r.outcome.status !== "ok");
+    const failedRows = items.filter(r => r.outcome.status !== "ok")
+      .sort((a, b) => {
+        const ra = getMetric(a, "luma_ssim_text_roi_median") ?? -1;
+        const rb = getMetric(b, "luma_ssim_text_roi_median") ?? -1;
+        return rb - ra;
+      });
     const fastestPass = passedRows.find(r => !(step.id === "motion" && r.engine.name === "ffmpeg")) || ref;
 
-    // Part 2: Media (Cache-busted versioned videos!)
+    // Part 2: Media (Cache-busted versioned videos! Disposed cleanly on every rerender)
+    disposeDrawerMedia();
     const mediaHost = document.getElementById("stage-media-host");
     const showStrip = Boolean(mode.forceStripOnly || mediaView === "strip");
     const mediaToggleEl = document.getElementById("media-toggle");
     mediaToggleEl.style.display = mode.forceStripOnly ? "none" : "";
     const activeMediaSpec = mode.mediaSpecOverride || step.mediaSpec;
 
-    if (showStrip && fastestPass && fastestPass.parity.strip_url) {
-      mediaHost.innerHTML = `<div class="media-stage strip-mode"><img src="${fastestPass.parity.strip_url}" alt="4×3 verified audit strip"></div>`;
-      document.getElementById("stage-media-spec").textContent = mode.mediaSpecOverride ||
-        `4×3 strip · ${engineDisplayName(fastestPass)} · SHA-256 ${fastestPass.parity.strip_sha256.slice(0, 12)}…`;
+    const cyM = passedRows[0] || ref;
+    const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
+    const pt64 = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
+    const wgl = items.find(r => r.engine.name === "threejs");
+    const eeM = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
+
+    const m5DrawerPairs = mode.hasThreeRT ? [
+      ...(cyM && hybU ? [{
+        id: "cycles-vs-threert-hybrid",
+        label: "Cycles vs ThreeRT Hybrid",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_threert_hybrid_v3.mp4",
+        left: `PASS · CYCLES ${fmtS(cyM.timings.warm_iter_s.median)}`,
+        right: `FAIL · THREERT HYBRID ${fmtS(hybU.timings.warm_iter_s.median)}`,
+        leftCls: "left", rightCls: "right",
+        stripRec: hybU,
+        spec: "Visual preview (60f 24fps, 960×540 halves) of 18f 1080p scored run · Cycles Metal vs ThreeRT Hybrid Ultra (M5 Ultra)"
+      }] : []),
+      ...(hybU && wgl ? [{
+        id: "threert-vs-threejs",
+        label: "ThreeRT vs Three.js",
+        video: "./assets/videos/cmp_t3_galleon_threert_hybrid_vs_threejs_v3.mp4",
+        left: `FAIL · THREERT ${fmtS(hybU.timings.warm_iter_s.median)}`,
+        right: `FAIL · THREE.JS ${fmtS(wgl.timings.warm_iter_s.median)}`,
+        leftCls: "left neutral", rightCls: "right",
+        stripRec: hybU,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · Identical Three.js scene code: ThreeRT Metal RT vs WebGL2 baseline (M5 Ultra)"
+      }] : []),
+      ...(cyM && pt64 ? [{
+        id: "cycles-vs-threert-path",
+        label: "Cycles vs ThreeRT Path",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_threert_path_v3.mp4",
+        left: `PASS · CYCLES ${fmtS(cyM.timings.warm_iter_s.median)}`,
+        right: `FAIL · THREERT PATH ${fmtS(pt64.timings.warm_iter_s.median)}`,
+        leftCls: "left", rightCls: "right",
+        stripRec: pt64,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · Cycles 64 spp undenoised vs ThreeRT PathTraced 64 spp live denoised (M5 Ultra)"
+      }] : []),
+      ...(cyM && eeM ? [{
+        id: "cycles-vs-eevee",
+        label: "Cycles vs EEVEE",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_eevee_m5_v2.mp4",
+        left: `PASS · CYCLES ${fmtS(cyM.timings.warm_iter_s.median)}`,
+        right: `FAIL · EEVEE ${fmtS(eeM.timings.warm_iter_s.median)}`,
+        leftCls: "left", rightCls: "right",
+        stripRec: eeM,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal vs default EEVEE Next (use_raytracing=False)"
+      }] : [])
+    ] : [];
+    const activeDrawerPair = m5DrawerPairs.find(p => p.id === activeDrawerPbrPair) || m5DrawerPairs[0] || null;
+    if (activeDrawerPair) activeDrawerPbrPair = activeDrawerPair.id;
+
+    if (showStrip) {
+      const stripRec = (activeDrawerPair && activeDrawerPair.stripRec) ? activeDrawerPair.stripRec : fastestPass;
+      if (stripRec && stripRec.parity.strip_url) {
+        mediaHost.innerHTML = `
+          ${m5DrawerPairs.length ? `<div class="drawer-pair-bar">${m5DrawerPairs.map(p => `<button type="button" class="drawer-pair-btn ${p.id === activeDrawerPair.id ? "active" : ""}" data-dpair="${p.id}">${p.label}</button>`).join("")}</div>` : ""}
+          <div class="media-stage strip-mode"><img src="${stripRec.parity.strip_url}" alt="4×3 verified audit strip"></div>`;
+        mediaHost.querySelectorAll(".drawer-pair-btn").forEach(btn => {
+          btn.addEventListener("click", () => { activeDrawerPbrPair = btn.dataset.dpair; renderDrawer(); });
+        });
+        document.getElementById("stage-media-spec").textContent = mode.mediaSpecOverride ||
+          `4×3 strip · ${engineDisplayName(stripRec)} · SHA-256 ${stripRec.parity.strip_sha256.slice(0, 12)}…`;
+      }
+    } else if (mode.isWipe && activeDrawerPair) {
+      const dp = activeDrawerPair;
+      mediaHost.innerHTML = `
+        <div class="drawer-pair-bar" id="drawer-pair-bar">
+          ${m5DrawerPairs.map(p => `<button type="button" class="drawer-pair-btn ${p.id === dp.id ? "active" : ""}" data-dpair="${p.id}">${p.label}</button>`).join("")}
+        </div>
+        <div class="wipe-wrap" id="drawer-wipe">
+          <video id="dw-packed-video" src="${dp.video}" ${prefersReducedMotion() ? "" : "autoplay"} loop muted playsinline preload="auto" style="display:none" crossorigin="anonymous"></video>
+          <canvas id="dw-packed-canvas" class="cmp-canvas" width="960" height="540" role="img" aria-label="${dp.label}"></canvas>
+          <div class="wipe-divider" id="dw-div"></div>
+          <div class="wipe-knob" id="dw-knob">⇄</div>
+          <span class="wipe-badge ${dp.leftCls}">${dp.left}</span>
+          <span class="wipe-badge ${dp.rightCls}">${dp.right}</span>
+          <div class="cmp-err-overlay">Preview video failed to load. Switch to 4×3 Audit Strip below.</div>
+          <input type="range" min="5" max="95" value="52" class="wipe-range" id="dw-range" aria-label="Compare ${dp.label}">
+        </div>`;
+      mediaHost.querySelectorAll(".drawer-pair-btn").forEach(btn => {
+        btn.addEventListener("click", () => { activeDrawerPbrPair = btn.dataset.dpair; renderDrawer(); });
+      });
+      const dWrap = document.getElementById("drawer-wipe");
+      const dVid = document.getElementById("dw-packed-video");
+      const dCan = document.getElementById("dw-packed-canvas");
+      const dRng = document.getElementById("dw-range");
+      const dDiv = document.getElementById("dw-div");
+      const dKnb = document.getElementById("dw-knob");
+      const paintDrawerWipe = () => {
+        if (!document.getElementById("dw-packed-canvas")) return;
+        const pct = Number(dRng.value);
+        dDiv.style.left = `${pct}%`;
+        dKnb.style.left = `${pct}%`;
+        if (dVid.readyState >= 2 && dVid.videoWidth > 0) {
+          const ctx = dCan.getContext("2d");
+          const sw = dVid.videoWidth / 2, sh = dVid.videoHeight;
+          const splitX = Math.round(dCan.width * (pct / 100));
+          ctx.clearRect(0, 0, dCan.width, dCan.height);
+          ctx.drawImage(dVid, sw, 0, sw, sh, 0, 0, dCan.width, dCan.height);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, splitX, dCan.height);
+          ctx.clip();
+          ctx.drawImage(dVid, 0, 0, sw, sh, 0, 0, dCan.width, dCan.height);
+          ctx.restore();
+        }
+      };
+      dVid.addEventListener("error", () => dWrap.classList.add("has-media-error"));
+      dVid.addEventListener("loadeddata", paintDrawerWipe);
+      dVid.addEventListener("seeked", paintDrawerWipe);
+      dRng.addEventListener("input", paintDrawerWipe);
+      const scheduleDrawerFrame = () => {
+        if (!document.getElementById("dw-packed-canvas") || dVid.paused) return;
+        paintDrawerWipe();
+        if (typeof dVid.requestVideoFrameCallback === "function") {
+          dVid.requestVideoFrameCallback(scheduleDrawerFrame);
+        } else {
+          drawerCmpRaf = requestAnimationFrame(scheduleDrawerFrame);
+        }
+      };
+      dVid.addEventListener("play", scheduleDrawerFrame);
+      if (!prefersReducedMotion()) dVid.play().catch(() => {});
+      else paintDrawerWipe();
+      document.getElementById("stage-media-spec").textContent = dp.spec;
     } else if (mode.isWipe) {
       const cy = passedRows[0] || ref;
-      const ee = failedRows[0] || items.find(r => r.engine.variant.includes("eevee"));
-      const cyLbl = cy ? `${engineDisplayName(cy).replace("Blender ", "").toUpperCase()} · PASS · ${fmtS(cy.timings.warm_iter_s.median)}` : "CYCLES · PASS";
-      const eeLbl = ee ? `EEVEE NEXT · FAIL · ${fmtS(ee.timings.warm_iter_s.median)}` : "EEVEE NEXT · FAIL";
+      const ee = items.find(r => r.engine.variant.includes("eevee"));
+      const cyLbl = cy ? `PASS · ${engineDisplayName(cy).replace("Blender ", "").toUpperCase()} ${fmtS(cy.timings.warm_iter_s.median)}` : "PASS · CYCLES";
+      const eeLbl = ee ? `FAIL · EEVEE ${fmtS(ee.timings.warm_iter_s.median)}` : "FAIL · EEVEE";
       mediaHost.innerHTML = `
         <div class="wipe-wrap" id="drawer-wipe">
-          <video id="dw-v-right" src="./assets/videos/t3_galleon_eevee_v3.mp4" autoplay loop muted playsinline></video>
+          <video id="dw-v-right" src="./assets/videos/t3_galleon_eevee_v3.mp4" ${prefersReducedMotion() ? "" : "autoplay"} loop muted playsinline></video>
           <div class="wipe-top-clip" id="dw-clip">
-            <video id="dw-v-left" src="./assets/videos/t3_galleon_cycles_v3.mp4" autoplay loop muted playsinline></video>
+            <video id="dw-v-left" src="./assets/videos/t3_galleon_cycles_v3.mp4" ${prefersReducedMotion() ? "" : "autoplay"} loop muted playsinline></video>
           </div>
           <div class="wipe-divider" id="dw-div"></div>
           <div class="wipe-knob" id="dw-knob">⇄</div>
@@ -2936,7 +3232,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           <input type="range" min="5" max="95" value="54" class="wipe-range" id="dw-range" aria-label="Compare Cycles vs EEVEE">
         </div>`;
       initWipe("dw-range", "dw-clip", "dw-div", "dw-knob", "dw-v-left", "dw-v-right");
-      document.getElementById("stage-media-spec").textContent = activeMediaSpec;
+      document.getElementById("stage-media-spec").textContent = mode.tier === "tier-workstation-nvidia"
+        ? "Visual preview (Apple M5 Ultra reference render of the identical scene; timed receipts below are RTX PRO 6000 PC)"
+        : activeMediaSpec;
     } else {
       mediaHost.innerHTML = `<div class="media-stage"><video src="${step.video}" ${prefersReducedMotion() ? "controls" : "autoplay"} loop muted playsinline></video></div>`;
       const vEl = mediaHost.querySelector("video");
@@ -2945,7 +3243,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         vEl.title = "Click to pause or resume";
         vEl.addEventListener("click", () => { if (vEl.paused) vEl.play(); else vEl.pause(); });
       }
-      document.getElementById("stage-media-spec").textContent = activeMediaSpec;
+      document.getElementById("stage-media-spec").textContent = mode.tier === "tier-workstation-nvidia"
+        ? "Visual preview (Apple M5 Ultra reference render of the identical scene; timed receipts below are RTX PRO 6000 PC)"
+        : activeMediaSpec;
     }
     mediaToggleEl.innerHTML = `
       <button type="button" data-view="video" class="${mediaView === "video" ? "active" : ""}">${icon("play", "ico-sm")}Moving Output</button>
@@ -3005,7 +3305,10 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const activeSpec = mode.specIdOverride || step.specId;
       const isGalleon = activeSpec === "t3-c-galleon-ocean-world";
       const cyBest = passedRows[0] || ref;
-      const ee = failedRows[0] || items.find(r => r.engine.variant.includes("eevee"));
+      const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
+      const pt64 = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
+      const wgl = items.find(r => r.engine.name === "threejs");
+      const ee = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
       const cySsim = getMetric(cyBest, "luma_ssim_non_text_median");
       const cyRoi = getMetric(cyBest, "luma_ssim_text_roi_median");
       const eeRoi = ee ? getMetric(ee, "luma_ssim_text_roi_median") : null;
@@ -3013,35 +3316,84 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
       hoodRefName = `◆ ${engineDisplayName(cyBest)} (PASS)`;
       hoodRefPills = [
-        { ico: "globe", title: isGalleon ? "230K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: isGalleon ? "4 km displaced sea + 2K HDRI" : "Studio dome + key/rim lights", cls: "" },
-        { ico: "raytrace", title: "64 spp Path Tracing", sub: isGalleon ? "6 true light bounces · ocean mirror" : "6 true light bounces · AgX", cls: "fast" },
-        { ico: "shield", title: `${fmtS(cyBest.timings.warm_iter_s.median)} · PASS ✓`, sub: cyRoi ? `SSIM ${cySsim.toFixed(3)} · Water ROI ${cyRoi.toFixed(3)}` : `SSIM ${cySsim.toFixed(3)}`, cls: "" }
+        { ico: "globe", title: isGalleon ? "267K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: isGalleon ? "4 km Swell ocean + 2K HDRI" : "Studio dome + key/rim lights", cls: "" },
+        { ico: "raytrace", title: "64 spp Path Tracing", sub: isGalleon ? "6 light bounces · AgX Punchy" : "6 light bounces · AgX", cls: "fast" },
+        { ico: "shield", title: `${fmtS(cyBest.timings.warm_iter_s.median)} · PASS ✓`, sub: cyRoi ? `Outside-ROI ${cySsim.toFixed(3)} · Water ROI ${cyRoi.toFixed(3)}` : `SSIM ${cySsim.toFixed(3)}`, cls: "" }
       ];
-      if (ee) {
+      if (hybU && wgl) {
+        const hybRoi = getMetric(hybU, "luma_ssim_text_roi_median");
+        const hybDe = getMetric(hybU, "accent_delta_e2000_median");
+        const wglRoi = getMetric(wgl, "luma_ssim_text_roi_median");
+        const hybWallFps = (18 / hybU.timings.warm_iter_s.median).toFixed(2);
+        const wglWallFps = (18 / wgl.timings.warm_iter_s.median).toFixed(2);
+        if (activeDrawerPbrPair === "threert-vs-threejs") {
+          hoodRefName = `✕ ThreeRT Hybrid Ultra (Metal RT · Unranked)`;
+          hoodRefPills = [
+            { ico: "globe", title: "Shared Three.js Scene", sub: "267K-tri glTF + Swell ocean + neutral AgX", cls: "" },
+            { ico: "raytrace", title: "Upstream Ultra Metal RT", sub: `Verified hardware RT · ${Math.round(hybU.resources.peak_rss_mb)} MB RSS`, cls: "" },
+            { ico: "alert", title: `${fmtS(hybU.timings.warm_iter_s.median)} · ✕ CYCLES GATE`, sub: `${hybWallFps} wall fps · Water ROI ${hybRoi.toFixed(3)}`, cls: "fail" }
+          ];
+          hoodFastName = `✕ Three.js r187 WebGL2 (No Reflection Pass · Unranked)`;
+          hoodFastPills = [
+            { ico: "globe", title: "Identical Three.js Scene", sub: "Same GLB, HDRI, lights & neutral AgX", cls: "" },
+            { ico: "browser", title: "Headless Chromium WebGL2", sub: `PCFShadowMap · ${Math.round(wgl.resources.peak_rss_mb)} MB RSS`, cls: "" },
+            { ico: "alert", title: `${fmtS(wgl.timings.warm_iter_s.median)} · ✕ CYCLES GATE`, sub: `${wglWallFps} wall fps · Water ROI ${wglRoi.toFixed(3)}`, cls: "fail" }
+          ];
+          hoodWhyHtml = `<strong>ThreeRT restores the ship’s reflection in this Three.js scene:</strong> On Apple M5 Ultra, ThreeRT Hybrid Ultra produced a visible hull reflection missing from the tested WebGL2 baseline (Water-region ROI SSIM <strong>${hybRoi.toFixed(3)}</strong> vs. WebGL2's <strong>${wglRoi.toFixed(3)}</strong> and default EEVEE's <strong>${eeRoi ? eeRoi.toFixed(3) : "—"}</strong>) at <strong>${Math.round(hybU.resources.peak_rss_mb)} MB</strong> peak process-tree RSS vs. WebGL2's <strong>${Math.round(wgl.resources.peak_rss_mb)} MB</strong>. Both missed the offline Cycles target (ROI ≥ 0.90) and remain unranked with no speedup awarded.`;
+        } else if (activeDrawerPbrPair === "cycles-vs-threert-path" && pt64) {
+          const ptRoi = getMetric(pt64, "luma_ssim_text_roi_median");
+          const ptDe = getMetric(pt64, "accent_delta_e2000_median");
+          hoodFastName = `✕ ThreeRT PathTraced 64 spp (Live Denoised · Unranked)`;
+          hoodFastPills = [
+            { ico: "globe", title: "Same glTF + Three.js Scene", sub: "Portable ocean material + neutral AgX", cls: "" },
+            { ico: "raytrace", title: "4×16 spp Live Denoised PT", sub: `6 bounces · ${Math.round(pt64.resources.peak_rss_mb)} MB RSS`, cls: "" },
+            { ico: "alert", title: `${fmtS(pt64.timings.warm_iter_s.median)} · ✕ CYCLES GATE`, sub: `Water ROI ${ptRoi.toFixed(3)} · ΔE ${ptDe.toFixed(1)}`, cls: "fail" }
+          ];
+          hoodWhyHtml = `<strong>Offline Cycles compatibility check (PathTraced):</strong> ThreeRT PathTraced traces 6-bounce Metal path-traced reflections straight from Three.js scene code (4×16 spp with live temporal denoising; Cycles runs 64 spp undenoised). Under the Cycles 192 spp compatibility gate, cross-engine glTF/material/tone-mapping differences keep ThreeRT unranked (Water ROI <strong>${ptRoi.toFixed(3)}</strong> < 0.90, ΔE <strong>${ptDe.toFixed(1)}</strong> > 4.0).`;
+        } else if (activeDrawerPbrPair === "cycles-vs-eevee" && ee) {
+          hoodFastName = `✕ ${engineDisplayName(ee)} (Default Config · Unranked)`;
+          hoodFastPills = [
+            { ico: "globe", title: "267K-tri Galleon + Ocean", sub: "Identical .blend · EEVEE use_raytracing=False", cls: "" },
+            { ico: "alert", title: "Default EEVEE Raster", sub: `No ray-traced ocean hull reflection · ${Math.round(ee.resources.peak_rss_mb)} MB RSS`, cls: "fail" },
+            { ico: "alert", title: `${fmtS(ee.timings.warm_iter_s.median)} · ✕ CYCLES GATE`, sub: `Water ROI ${eeRoi.toFixed(3)} < 0.90 · ΔE ${eeDe.toFixed(1)}`, cls: "fail" }
+          ];
+          hoodWhyHtml = `<strong>Why default EEVEE fails the Cycles compatibility gate (Apple M5 Ultra):</strong> Under the scene's default EEVEE Next config (<code>use_raytracing=False</code>), EEVEE achieves strong outside-ROI SSIM (<strong>${getMetric(ee, "luma_ssim_non_text_median").toFixed(3)}</strong>) but drops the dark hull reflection below the waterline—pulling Water-region ROI SSIM to <strong>${eeRoi.toFixed(3)}</strong> (gate ≥ 0.90) and ΔE to <strong>${eeDe.toFixed(2)}</strong> (gate ≤ 4.0).`;
+        } else {
+          hoodFastName = `✕ ThreeRT Hybrid Ultra (Metal RT · Unranked)`;
+          hoodFastPills = [
+            { ico: "globe", title: "Same glTF + Three.js Scene", sub: "Portable ocean material + neutral AgX", cls: "" },
+            { ico: "raytrace", title: "Upstream Ultra Metal RT", sub: `Verified hardware RT · ${Math.round(hybU.resources.peak_rss_mb)} MB RSS`, cls: "" },
+            { ico: "alert", title: `${fmtS(hybU.timings.warm_iter_s.median)} · ✕ CYCLES GATE`, sub: `Water ROI ${hybRoi.toFixed(3)} · ΔE ${hybDe.toFixed(1)}`, cls: "fail" }
+          ];
+          hoodWhyHtml = `<strong>Offline Cycles compatibility check (Apple M5 Ultra):</strong> Only Blender Cycles passes the strict 192 spp Cycles compatibility gate (Water ROI ≥ 0.90, ΔE ≤ 4.0), where Cycles is both reference and candidate. ThreeRT Hybrid Ultra traces real Metal hardware hull reflections (Water ROI <strong>${hybRoi.toFixed(3)}</strong> vs. WebGL2's <strong>${wglRoi.toFixed(3)}</strong> and default EEVEE's <strong>${eeRoi ? eeRoi.toFixed(3) : "—"}</strong>) at <strong>${Math.round(hybU.resources.peak_rss_mb)} MB</strong> RSS, yet remains unranked against Cycles due to cross-engine material, lighting, and tone-curve differences.`;
+        }
+      } else if (ee) {
         hoodFastName = `✕ ${engineDisplayName(ee)} (PARITY FAIL)`;
         hoodFastPills = [
-          { ico: "globe", title: isGalleon ? "230K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: "Identical scene & AgX Punchy", cls: "" },
-          { ico: "alert", title: "Raster + Screen-Space", sub: isGalleon ? "Drops hull reflection in ocean water" : "Drops chrome reflections", cls: "fail" },
+          { ico: "globe", title: isGalleon ? "267K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: "Identical scene · EEVEE use_raytracing=False", cls: "" },
+          { ico: "alert", title: "Default EEVEE Raster", sub: isGalleon ? "No ray-traced ocean hull reflection" : "Drops chrome reflections", cls: "fail" },
           { ico: "alert", title: `${fmtS(ee.timings.warm_iter_s.median)} · ✕ UNRANKED`, sub: eeRoi != null ? `Water ROI ${eeRoi.toFixed(3)} < 0.90 · ΔE ${eeDe.toFixed(1)}` : `ΔE ${eeDe.toFixed(2)} > 5.0`, cls: "fail" }
         ];
-        hoodWhyHtml = `<strong>Why EEVEE fails on complex worlds:</strong> EEVEE Next finishes sooner (${fmtS(ee.timings.warm_iter_s.median)} vs ${fmtS(cyBest.timings.warm_iter_s.median)}), but screen-space rasterization drops the Dutch Galleon's reflection in the sunset ocean—pulling Water Reflection ROI SSIM to <strong>${eeRoi != null ? eeRoi.toFixed(3) : "—"}</strong> (gate ≥ 0.90) and ΔE to <strong>${eeDe.toFixed(2)}</strong> (gate ≤ 4.0).`;
+        hoodWhyHtml = `<strong>Why default EEVEE fails the Cycles compatibility gate:</strong> Under the scene's default EEVEE Next settings (<code>use_raytracing=False</code>), the ocean surface lacks the Dutch Galleon's hull reflection—pulling Water-region ROI SSIM to <strong>${eeRoi != null ? eeRoi.toFixed(3) : "—"}</strong> (gate ≥ 0.90) and ΔE to <strong>${eeDe.toFixed(2)}</strong> (gate ≤ 4.0).`;
       } else {
         const opt = passedRows.find(r => r.engine.variant.includes("optix"));
         const cud = passedRows.find(r => r.engine.variant.includes("cuda"));
+        const rsOc = opt && cud ? ratioStatus(opt, cud) : null;
+        const optRatioTxt = rsOc && rsOc.ratio ? `${rsOc.ratio.toFixed(2)}× vs CUDA` : "measured";
         hoodRefName = cud ? `◆ ${engineDisplayName(cud)}` : hoodRefName;
-        hoodFastName = opt ? `≈ ${engineDisplayName(opt)} (RT Cores)` : "Cycles GPU";
+        hoodFastName = opt ? `${rsOc ? rsOc.label : engineDisplayName(opt)}` : "Cycles GPU";
         hoodRefPills = [
           { ico: "globe", title: "glTF 2.0 PBR + Lights", sub: "30-frame studio orbit (T3-B)", cls: "" },
           { ico: "gpu", title: "64 spp CUDA Path Tracing", sub: "Shader-core BVH traversal", cls: "" },
-          { ico: "shield", title: `${cud ? fmtS(cud.timings.warm_iter_s.median) : "—"} · PASS ✓`, sub: "SSIM 0.993 · ΔE 0.96", cls: "" }
+          { ico: "shield", title: `${cud ? fmtS(cud.timings.warm_iter_s.median) : "—"} · PASS ✓`, sub: cud ? `SSIM ${getMetric(cud, "luma_ssim_non_text_median").toFixed(3)}` : "—", cls: "" }
         ];
         hoodFastPills = [
           { ico: "globe", title: "glTF 2.0 PBR + Lights", sub: "30-frame studio orbit (T3-B)", cls: "" },
           { ico: "zap", title: "64 spp OptiX Path Tracing", sub: "Hardware RT-core ray intersection", cls: "" },
-          { ico: "shield", title: `${opt ? fmtS(opt.timings.warm_iter_s.median) : "—"} · ≈ same`, sub: "1.05× vs CUDA · SSIM 0.993", cls: "" }
+          { ico: "shield", title: `${opt ? fmtS(opt.timings.warm_iter_s.median) : "—"} · ${rsOc ? rsOc.label : "—"}`, sub: optRatioTxt, cls: "" }
         ];
-        hoodWhyHtml = opt && cud
-          ? `<strong>OptiX vs CUDA on RTX PRO 6000 (T3-B):</strong> OptiX finishes 1.13s ahead of CUDA (${fmtS(opt.timings.warm_iter_s.median)} vs ${fmtS(cud.timings.warm_iter_s.median)}, 1.05×)—marked <strong>≈ same</strong> under our 6% materiality band.`
+        hoodWhyHtml = opt && cud && rsOc && rsOc.ratio
+          ? `<strong>OptiX vs CUDA on RTX PRO 6000:</strong> OptiX finishes in ${fmtS(opt.timings.warm_iter_s.median)} vs CUDA's ${fmtS(cud.timings.warm_iter_s.median)} (${optRatioTxt}).`
           : "";
       }
     }
@@ -3140,8 +3492,14 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         else if (pctRef <= -5 && r !== ref) tradeBadge = ` <span class="pill pill-fast">${Math.abs(pctRef)}% smaller</span>`;
         extraVal = `<span class="mono">${bps.toFixed(1)} Mbps</span><span class="iqr-sub">${pctRef === 0 ? "baseline size" : (pctRef > 0 ? `+${pctRef}% vs x264` : `${Math.abs(pctRef)}% smaller vs x264`)}</span>`;
       } else {
-        const efps = (totalFrames / w.median).toFixed(totalFrames > 100 ? 1 : 2);
-        extraVal = `<span class="mono">${efps} fps</span><span class="iqr-sub">${totalFrames}f / wall time</span>`;
+        const warmOk = w.status === "ok";
+        const efps = warmOk ? `${(totalFrames / w.median).toFixed(totalFrames > 100 ? 1 : 2)} fps` : "noisy";
+        const sl = r.timings.steady_slope;
+        const slOk = sl && sl.status === "ok" && sl.steady_fps > 0;
+        const rssTxt = r.resources.peak_rss_mb ? `${Math.round(r.resources.peak_rss_mb)} MB` : "";
+        extraVal = step.id === "pbr"
+          ? `<span class="mono">${efps}</span><span class="iqr-sub">${warmOk ? (slOk ? `slope ${sl.steady_fps.toFixed(2)} fps` : "slope noisy") : `warm CV ${w.cv_pct.toFixed(1)}%`}${rssTxt ? ` · ${rssTxt}` : ""}</span>`
+          : `<span class="mono">${efps}</span><span class="iqr-sub">${warmOk ? `${totalFrames}f / wall time` : `warm CV ${w.cv_pct.toFixed(1)}%`}</span>`;
       }
 
       let gateHtml = "";
@@ -3170,8 +3528,16 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
                       <span class="iqr-sub">gate: SSIM ≥ ${ssimObj.threshold.toFixed(3)} · Text ≥ ${roiObj.threshold.toFixed(3)} · ΔE ≤ ${deObj.threshold.toFixed(1)}</span>`;
         } else if (activeSpec === "t3-c-galleon-ocean-world" && roiObj) {
           const deTh = deObj ? deObj.threshold.toFixed(1) : "4.0";
+          let failNote = `Outside-ROI ${ssim.toFixed(3)} · EEVEE use_raytracing=False`;
+          if (r.engine.name === "threert" && r.spec_subtrack === "hybrid-rt") {
+            failNote = `Outside-ROI ${ssim.toFixed(3)} · Metal RT refl · glTF/AgX`;
+          } else if (r.engine.name === "threert" && r.spec_subtrack === "pt-denoised") {
+            failNote = `Outside-ROI ${ssim.toFixed(3)} · live denoised · glTF/AgX`;
+          } else if (r.engine.name === "threejs") {
+            failNote = `Outside-ROI ${ssim.toFixed(3)} · no reflection pass`;
+          }
           gateHtml = `<span class="mono" style="color:${col}">ROI ${roiObj.value.toFixed(3)} · ΔE ${de.toFixed(2)} ${isFailed ? "✕" : "✓"}</span>
-                      <span class="iqr-sub">${isFailed ? `ROI < ${roiObj.threshold.toFixed(2)} & ΔE > ${deTh} (missing reflection)` : `SSIM ${ssim.toFixed(3)} · gate ROI ≥ ${roiObj.threshold.toFixed(2)} · ΔE ≤ ${deTh}`}</span>`;
+                      <span class="iqr-sub">${isFailed ? failNote : `Outside-ROI ${ssim.toFixed(3)} · gate ROI ≥ ${roiObj.threshold.toFixed(2)} · ΔE ≤ ${deTh}`}</span>`;
         } else {
           const ssimTh = ssimObj ? ssimObj.threshold.toFixed(2) : "0.90";
           const deTh = deObj ? deObj.threshold.toFixed(1) : "5.0";
@@ -3273,7 +3639,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   }
 
   // ── Multi-Tab Frame-Exact Canvas Drag-to-Compare Visual Proof (#compare) ──
-  let activeCmpTab = "pbr"; // Default: 3D Render (Cycles vs EEVEE parity failure)
+  let activeCmpTab = "pbr"; // Default: 3D Render (4 direct Galleon pairs incl. ThreeRT & Three.js)
+  let activePbrPair = "cycles-vs-threert-hybrid";
   let cmpMode = "wipe";     // "wipe" | "diff"
   let cmpPaused = false;
   let cmpUseStill = false;
@@ -3281,57 +3648,31 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   let cmpRaf = null;
   let cmpTabData = [];
 
+  function findExact(specId, tierId, engineName, variantSubstr, subtrack = null) {
+    return ALL.find(r =>
+      r.spec_id === specId &&
+      r.run.tier_id === tierId &&
+      r.engine.name === engineName &&
+      (!variantSubstr || r.engine.variant.includes(variantSubstr)) &&
+      (!subtrack || r.spec_subtrack === subtrack)
+    ) || null;
+  }
+
   function buildCompareTabsData() {
-    // Tab 1: CAD Mesh (Bob vs Blender bpy — 19-assembly Turbofan)
-    const bobTf = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "bob" && r.outcome.status === "ok");
-    const blTfCold = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "cold-cli-10-builds" && r.outcome.status === "ok");
-    const blTfWarm = findOne(r => r.spec_id === "t2-b-turbofan-cad-assembly" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds" && r.outcome.status === "ok");
-    const bobT = bobTf ? fmtS(bobTf.timings.warm_iter_s.median) : "0.290s";
-    const blColdT = blTfCold ? fmtS(blTfCold.timings.warm_iter_s.median) : "4.74s";
-    const blWarmT = blTfWarm ? fmtS(blTfWarm.timings.warm_iter_s.median) : "1.91s";
-    const bobColdX = bobTf && blTfCold ? fmtX(blTfCold.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median) : "16.3×";
-    const bobWarmX = bobTf && blTfWarm ? fmtX(blTfWarm.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median) : "6.58×";
-    const blHaus = blTfCold ? blTfCold.track_ext.track2_cad.max_hausdorff_diag_pct.toFixed(2) : "0.83";
+    const tabs = [];
 
-    // Tab 2: 2D Motion (fframes vs Playwright Chromium)
-    const ffT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "fframes" && r.engine.variant.includes("skia-cpu"));
-    const pwT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "playwright-canvas");
-    const ffT = ffT1 ? fmtS(ffT1.timings.warm_iter_s.median) : "0.693s";
-    const pwT = pwT1 ? fmtS(pwT1.timings.warm_iter_s.median) : "25.50s";
-    const ffX = ffT1 && pwT1 ? fmtX(pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median) : "36.8×";
-    const ffSsim = ffT1 ? getMetric(ffT1, "luma_ssim_non_text_median").toFixed(3) : "0.992";
-    const pwSsim = pwT1 ? getMetric(pwT1, "luma_ssim_non_text_median").toFixed(3) : "0.993";
-
-    // Tab 3: 3D Render (Cycles OptiX vs EEVEE Next — Dutch Galleon)
-    const pbrSpec = activePbrSpecId();
-    const cy = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix") && r.outcome.status === "ok")
-            || findOne(r => r.spec_id === pbrSpec && r.outcome.status === "ok");
-    const ee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === (cy ? cy.run.tier_id : "tier-workstation-apple-silicon") && r.engine.variant.includes("eevee"))
-            || findOne(r => r.spec_id === pbrSpec && r.outcome.status !== "ok");
-    const cyT = cy ? fmtS(cy.timings.warm_iter_s.median) : "14.55s";
-    const eeT = ee ? fmtS(ee.timings.warm_iter_s.median) : "5.93s";
-    const cyRoi = cy ? getMetric(cy, "luma_ssim_text_roi_median").toFixed(3) : "0.974";
-    const eeRoi = ee ? getMetric(ee, "luma_ssim_text_roi_median").toFixed(3) : "0.809";
-    const cyDe = cy ? getMetric(cy, "accent_delta_e2000_median").toFixed(2) : "3.49";
-    const eeDe = ee ? getMetric(ee, "accent_delta_e2000_median").toFixed(2) : "11.29";
-    const cyMach = cy ? tierMeta(cy.run.tier_id).short : "RTX PRO 6000 PC";
-    const fakeX = cy && ee ? (cy.timings.warm_iter_s.median / ee.timings.warm_iter_s.median).toFixed(2) : "2.45";
-
-    // Tab 4: Video Encode (AV1 NVENC vs libx264 — 2x macro crop)
-    const av1 = findOne(r => r.spec_id === "t4-b-cinema-encode-pareto" && r.engine.variant.includes("av1_nvenc") && r.outcome.status === "ok");
-    const x264 = findOne(r => r.spec_id === "t4-b-cinema-encode-pareto" && r.engine.variant.includes("libx264") && r.outcome.status === "ok");
-    const av1T = av1 ? fmtS(av1.timings.warm_iter_s.median) : "0.471s";
-    const x264T = x264 ? fmtS(x264.timings.warm_iter_s.median) : "0.801s";
-    const av1Bps = av1 ? getBitrateMbps(av1).toFixed(2) : "3.88";
-    const x264Bps = x264 ? getBitrateMbps(x264).toFixed(2) : "7.25";
-    const av1Vmaf = av1 ? getVmaf(av1).toFixed(2) : "95.38";
-    const x264Vmaf = x264 ? getVmaf(x264).toFixed(2) : "95.23";
-    const encX = av1 && x264 ? fmtX(x264.timings.warm_iter_s.median / av1.timings.warm_iter_s.median) : "1.70×";
-    const encBitrateSave = av1 && x264 ? ((1 - getBitrateMbps(av1) / getBitrateMbps(x264)) * 100).toFixed(1) : "46.5";
-    const encSizeSave = "45.7";
-
-    return [
-      {
+    // Tab 1: CAD Mesh (Bob vs Blender bpy — 19-assembly Turbofan on RTX PRO 6000 PC)
+    const bobTf = findExact("t2-b-turbofan-cad-assembly", "tier-workstation-nvidia", "bob", null, "cold-cli-10-builds");
+    const blTfCold = findExact("t2-b-turbofan-cad-assembly", "tier-workstation-nvidia", "blender", null, "cold-cli-10-builds");
+    const blTfWarm = findExact("t2-b-turbofan-cad-assembly", "tier-workstation-nvidia", "blender", null, "warm-batch-10-builds");
+    if (bobTf && blTfCold && bobTf.outcome.status === "ok" && blTfCold.outcome.status === "ok") {
+      const bobT = fmtS(bobTf.timings.warm_iter_s.median);
+      const blColdT = fmtS(blTfCold.timings.warm_iter_s.median);
+      const blWarmT = blTfWarm ? fmtS(blTfWarm.timings.warm_iter_s.median) : "—";
+      const bobColdX = fmtX(blTfCold.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median);
+      const bobWarmX = blTfWarm ? fmtX(blTfWarm.timings.warm_iter_s.median / bobTf.timings.warm_iter_s.median) : "—";
+      const blHaus = blTfCold.track_ext.track2_cad.max_hausdorff_diag_pct.toFixed(2);
+      tabs.push({
         id: "cad",
         stepId: "cad",
         label: "CAD Mesh",
@@ -3339,25 +3680,36 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         tag: bobColdX,
         tagCls: "fast",
         video: "./assets/videos/cmp_t2_turbofan_bob_vs_blender_v1.mp4",
-        leftBadge: `BOB 0.1.0 · ${bobT} · PASS`,
-        rightBadge: `BLENDER BPY · ${blColdT} · 1.0×`,
+        leftBadge: `PASS · BOB ${bobT}`,
+        rightBadge: `1.0× · BLENDER ${blColdT}`,
         leftBadgeCls: "left",
         rightBadgeCls: "right ref",
         caption: "Both timed .glb outputs rendered in the identical Cycles turntable (CAD build timed, not render)",
         title: `${bobColdX} faster CAD mesh builds, same 19-part jet engine.`,
-        p1: `Drag across the 19-assembly <strong>CNC Aerospace Turbofan Cutaway</strong>: left is the welded <span class="mono">.glb</span> built by <strong>Bob 0.1.0</strong> in <strong>${bobT}</strong> (10 cold CLI builds, 29 ms/engine); right is the matched <strong>Blender 5.2.2 bpy</strong> <span class="mono">.glb</span> in <strong>${blColdT}</strong> cold (<strong>${blWarmT}</strong> warm) on the same <strong>RTX PRO 6000 PC</strong>.`,
-        p2: `Both exported <span class="mono">.glb</span> meshes were placed into the exact same Cycles studio turntable for visual inspection—the timed benchmark measures CAD mesh build &amp; export only, not Cycles rendering. Both pass <strong>19/19 watertight</strong> (zero open/non-manifold edges) and <strong>Hausdorff99 = ${blHaus}%</strong> of bounding-box diagonal (gate ≤ 3.5%). Switch to <strong>×8 Pixel Diff</strong> to confirm geometry parity.`,
+        p1: `19-assembly <strong>CNC Aerospace Turbofan Cutaway</strong>: left is the welded <span class="mono">.glb</span> built by <strong>Bob ${bobTf.engine.version}</strong> in <strong>${bobT}</strong> (10 cold CLI builds); right is the matched <strong>Blender ${blTfCold.engine.version} bpy</strong> <span class="mono">.glb</span> in <strong>${blColdT}</strong> cold (<strong>${blWarmT}</strong> warm) on the same <strong>RTX PRO 6000 PC</strong>.`,
+        p2: `Both exported <span class="mono">.glb</span> meshes were placed into the identical Cycles studio turntable for visual inspection—the timed benchmark measures CAD mesh build &amp; export only, not Cycles rendering. Both pass <strong>19/19 watertight</strong> and <strong>Hausdorff99 = ${blHaus}%</strong> of bounding-box diagonal (gate ≤ 3.5%).`,
         stats: [
-          { label: "Bob 0.1.0 (10 cold CLIs)", col: "var(--pass)", num: bobT, meta: `${bobColdX} vs cold · ${bobWarmX} vs warm · 19/19 WT ✓` },
-          { label: "Blender 5.2.2 bpy (1.0× ref)", col: "var(--accent)", num: blColdT, meta: `${blWarmT} warm · Haus99 ${blHaus}% ✓` }
+          { label: `Bob ${bobTf.engine.version} (10 cold CLIs)`, col: "var(--pass)", num: bobT, meta: `${bobColdX} vs cold · ${bobWarmX} vs warm · 19/19 WT ✓` },
+          { label: `Blender ${blTfCold.engine.version} bpy (1.0× ref)`, col: "var(--accent)", num: blColdT, meta: `${blWarmT} warm · Haus99 ${blHaus}% ✓` }
         ],
         links: [
-          ...(bobTf && bobTf.parity.strip_url ? [{ label: "Bob 4×3 Strip ↗", href: bobTf.parity.strip_url }] : []),
-          ...(blTfCold && blTfCold.parity.strip_url ? [{ label: "Blender 4×3 Strip ↗", href: blTfCold.parity.strip_url }] : []),
-          { label: "Inspect Step 1 data →", stepId: "cad" }
+          ...(bobTf.parity.strip_url ? [{ label: "Bob 4×3 Strip ↗", href: bobTf.parity.strip_url }] : []),
+          ...(blTfCold.parity.strip_url ? [{ label: "Blender 4×3 Strip ↗", href: blTfCold.parity.strip_url }] : []),
+          { label: "Inspect Step 1 data →", stepId: "cad", modeId: "nvidia-cold" }
         ]
-      },
-      {
+      });
+    }
+
+    // Tab 2: 2D Motion (fframes vs Playwright Chromium on Apple M5 Ultra)
+    const ffT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "fframes", "skia-cpu");
+    const pwT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "playwright-canvas");
+    if (ffT1 && pwT1 && ffT1.outcome.status === "ok" && pwT1.outcome.status === "ok") {
+      const ffT = fmtS(ffT1.timings.warm_iter_s.median);
+      const pwT = fmtS(pwT1.timings.warm_iter_s.median);
+      const ffX = fmtX(pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median);
+      const ffSsim = getMetric(ffT1, "luma_ssim_non_text_median").toFixed(3);
+      const pwSsim = getMetric(pwT1, "luma_ssim_non_text_median").toFixed(3);
+      tabs.push({
         id: "motion",
         stepId: "motion",
         label: "2D Motion",
@@ -3365,77 +3717,236 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         tag: ffX,
         tagCls: "fast",
         video: "./assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4",
-        leftBadge: `FFRAMES 1.5 · ${ffT} · PASS`,
-        rightBadge: `PLAYWRIGHT · ${pwT} · 1.0×`,
+        leftBadge: `PASS · FFRAMES ${ffT}`,
+        rightBadge: `1.0× · PLAYWRIGHT ${pwT}`,
         leftBadgeCls: "left",
         rightBadgeCls: "right ref",
-        caption: "Real T1-A 1080p30 outputs (180f preview slice from 600f benchmark · Apple M5 Ultra)",
+        caption: "Visual preview slice (180f from 600f 1080p30 benchmark · Apple M5 Ultra)",
         title: `${ffX} faster 2D motion video, pixel-verified to match.`,
-        p1: `Drag across the animated bars, bezier curve, frosted pill, and word-synced captions: left is rendered in-process by <strong>fframes 1.5.0</strong> (Rust + Skia) in <strong>${ffT}</strong>; right is rendered by <strong>Playwright Chromium 1.58</strong> in <strong>${pwT}</strong> on the same <strong>Apple M5 Ultra</strong>.`,
-        p2: `Both outputs are graded against an independent lossless 2× SSAA reference: fframes scores <strong>SSIM ${ffSsim}</strong> vs Playwright’s <strong>${pwSsim}</strong> (gate ≥ 0.972). Click <strong>×8 Pixel Diff</strong> to verify the frame collapses to black with only sub-pixel font anti-aliasing edges.`,
+        p1: `Animated bars, bezier curve, frosted pill, and word-synced captions: left is rendered in-process by <strong>fframes ${ffT1.engine.version}</strong> (Rust + Skia) in <strong>${ffT}</strong>; right is rendered by <strong>Playwright Chromium ${pwT1.engine.version}</strong> in <strong>${pwT}</strong> on the same <strong>Apple M5 Ultra</strong>.`,
+        p2: `Both outputs are graded against an independent lossless 2× SSAA reference: fframes scores <strong>Outside-ROI SSIM ${ffSsim}</strong> vs Playwright’s <strong>${pwSsim}</strong> (gate ≥ 0.972).`,
         stats: [
-          { label: "fframes 1.5.0 (skia-cpu)", col: "var(--pass)", num: ffT, meta: `${ffX} faster · SSIM ${ffSsim} ✓` },
+          { label: `fframes ${ffT1.engine.version} (skia-cpu)`, col: "var(--pass)", num: ffT, meta: `${ffX} faster · SSIM ${ffSsim} ✓` },
           { label: "Playwright Chromium (1.0× ref)", col: "var(--accent)", num: pwT, meta: `600f 1080p30 · SSIM ${pwSsim} ✓` }
         ],
         links: [
-          ...(ffT1 && ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
-          ...(pwT1 && pwT1.parity.strip_url ? [{ label: "Playwright 4×3 Strip ↗", href: pwT1.parity.strip_url }] : []),
-          { label: "Inspect Step 2 data →", stepId: "motion" }
+          ...(ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
+          ...(pwT1.parity.strip_url ? [{ label: "Playwright 4×3 Strip ↗", href: pwT1.parity.strip_url }] : []),
+          { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
         ]
-      },
-      {
+      });
+    }
+
+    // Tab 3: 3D Render (strict same-tier receipt matching — zero cross-machine fallbacks!)
+    const pbrSpec = "t3-c-galleon-ocean-world";
+    const cyM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "metal");
+    const eeM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "eevee");
+    const trtHybU = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "hybrid-rt-ultra");
+    const trtHybB = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "hybrid-rt-balanced");
+    const trtPath64 = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "path-traced-denoised-64spp");
+    const tjsWgl = findExact(pbrSpec, "tier-workstation-apple-silicon", "threejs", "webgl2");
+
+    const pbrSubTabs = [];
+    if (cyM5 && trtHybU) {
+      const cyT = fmtS(cyM5.timings.warm_iter_s.median);
+      const cyRoi = getMetric(cyM5, "luma_ssim_text_roi_median").toFixed(3);
+      const cyDe = getMetric(cyM5, "accent_delta_e2000_median").toFixed(2);
+      const cyRss = Math.round(cyM5.resources.peak_rss_mb);
+      const hybT = fmtS(trtHybU.timings.warm_iter_s.median);
+      const hybBT = trtHybB ? fmtS(trtHybB.timings.warm_iter_s.median) : null;
+      const hybOut = getMetric(trtHybU, "luma_ssim_non_text_median").toFixed(3);
+      const hybRoi = getMetric(trtHybU, "luma_ssim_text_roi_median").toFixed(3);
+      const hybDe = getMetric(trtHybU, "accent_delta_e2000_median").toFixed(2);
+      const hybRss = Math.round(trtHybU.resources.peak_rss_mb);
+      const hybFps = (18 / trtHybU.timings.warm_iter_s.median).toFixed(2);
+      const wglRoi = tjsWgl ? getMetric(tjsWgl, "luma_ssim_text_roi_median").toFixed(3) : null;
+      const eeRoi = eeM5 ? getMetric(eeM5, "luma_ssim_text_roi_median").toFixed(3) : null;
+      pbrSubTabs.push({
+        id: "cycles-vs-threert-hybrid",
+        label: "Cycles vs ThreeRT Hybrid",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_threert_hybrid_v3.mp4",
+        leftBadge: `${cyM5.outcome.status === "ok" ? "PASS" : "FAIL"} · CYCLES ${cyT}`,
+        rightBadge: `${trtHybU.outcome.status === "ok" ? "PASS" : "FAIL"} · THREERT ${hybT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) of 18f 1080p scored Offline Cycles Compatibility Gate · Apple M5 Ultra",
+        title: "Real Metal ray-traced reflections — yet Cycles still owns offline pixel parity.",
+        p1: `Direct comparison on the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>Apple M5 Ultra</strong>): left is <strong>Blender ${cyM5.engine.version} Cycles Metal</strong> (64 spp undenoised, <strong>${cyT}</strong>, PASS); right is <strong>ThreeRT ${trtHybU.engine.version} Hybrid Ultra</strong> (unmodified upstream preset, verified Metal hardware RT + temporal denoiser, <strong>${hybT}</strong>, ${hybFps} wall fps, ${hybRss} MB RSS${hybBT ? `; Balanced finishes in ${hybBT}` : ""}).`,
+        p2: `ThreeRT traces a visible hull reflection in the water ROI (water-region SSIM <strong>${hybRoi}</strong>${wglRoi ? ` vs. WebGL2’s ${wglRoi}` : ""}${eeRoi ? ` and default EEVEE’s ${eeRoi}` : ""}; note the ROI box also spans the lower hull &amp; waterline, and outside-ROI SSIM is <strong>${hybOut}</strong>). It remains unranked under this Cycles compatibility gate (ROI &lt; 0.90, ΔE ${hybDe} &gt; 4.0) due to cross-engine glTF, material, lighting, and tone-curve differences.`,
+        stats: [
+          { label: `Blender Cycles Metal (${cyM5.outcome.status === "ok" ? "PASS" : "FAIL"})`, col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} · ${cyRss} MB ✓` },
+          { label: "ThreeRT Hybrid Ultra (Unranked)", col: "var(--fail)", num: hybT, strike: trtHybU.outcome.status !== "ok", meta: `${hybFps} wall fps · Water ROI ${hybRoi} · ${hybRss} MB` }
+        ],
+        links: [
+          ...(trtHybU.parity.strip_url ? [{ label: "ThreeRT Hybrid 4×3 Strip ↗", href: trtHybU.parity.strip_url }] : []),
+          ...(cyM5.parity.strip_url ? [{ label: "Cycles Metal 4×3 Strip ↗", href: cyM5.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "cycles-vs-threert-hybrid" }
+        ]
+      });
+    }
+
+    if (trtHybU && tjsWgl) {
+      const hybT = fmtS(trtHybU.timings.warm_iter_s.median);
+      const hybRoi = getMetric(trtHybU, "luma_ssim_text_roi_median").toFixed(3);
+      const hybOut = getMetric(trtHybU, "luma_ssim_non_text_median").toFixed(3);
+      const hybRss = Math.round(trtHybU.resources.peak_rss_mb);
+      const hybFps = (18 / trtHybU.timings.warm_iter_s.median).toFixed(2);
+      const wglT = fmtS(tjsWgl.timings.warm_iter_s.median);
+      const wglRoi = getMetric(tjsWgl, "luma_ssim_text_roi_median").toFixed(3);
+      const wglOut = getMetric(tjsWgl, "luma_ssim_non_text_median").toFixed(3);
+      const wglRss = Math.round(tjsWgl.resources.peak_rss_mb);
+      const wglFps = (18 / tjsWgl.timings.warm_iter_s.median).toFixed(2);
+      const eeRoi = eeM5 ? getMetric(eeM5, "luma_ssim_text_roi_median").toFixed(3) : null;
+      const eeRss = eeM5 ? Math.round(eeM5.resources.peak_rss_mb) : null;
+      pbrSubTabs.push({
+        id: "threert-vs-threejs",
+        label: "ThreeRT vs Three.js",
+        video: "./assets/videos/cmp_t3_galleon_threert_hybrid_vs_threejs_v3.mp4",
+        leftBadge: `FAIL · THREERT ${hybT}`,
+        rightBadge: `FAIL · THREE.JS ${wglT}`,
+        leftBadgeCls: "left neutral",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) · Identical Three.js scene code & glTF · Apple M5 Ultra (both unranked vs. Cycles)",
+        title: "ThreeRT restores the ship’s reflection in this Three.js scene.",
+        p1: `On <strong>Apple M5 Ultra</strong>, both sides execute the identical Three.js scene module, evaluated 267,416-triangle glTF, 2K HDRI, ship-parented lanterns, and neutral AgX. <strong>ThreeRT ${trtHybU.engine.version} Hybrid Ultra</strong> produced a visible Metal ray-traced hull reflection missing from the tested <strong>Three.js ${tjsWgl.engine.version} WebGL2</strong> baseline (PCFShadowMap, no reflection pass): water-region ROI SSIM reached <strong>${hybRoi}</strong> vs. <strong>${wglRoi}</strong> for WebGL2${eeRoi ? ` and <strong>${eeRoi}</strong> for default EEVEE` : ""}.`,
+        p2: `All three missed the offline Cycles target (ROI ≥ 0.90, ΔE ≤ 4.0) and remain <strong>unranked</strong> with no speedup awarded (outside-ROI SSIM: ThreeRT ${hybOut}, WebGL2 ${wglOut}). Peak process-tree RSS measured <strong>${hybRss} MB</strong> for Hybrid Ultra vs. <strong>${wglRss} MB</strong> for headless Chromium WebGL2${eeRss ? ` and <strong>${eeRss} MB</strong> for EEVEE` : ""}.`,
+        stats: [
+          { label: "ThreeRT Hybrid Ultra (Unranked)", col: "var(--ink)", num: `ROI ${hybRoi}`, meta: `${hybT} (${hybFps} wall fps) · ${hybRss} MB RSS` },
+          { label: "Three.js WebGL2 Baseline (Unranked)", col: "var(--fail)", num: `ROI ${wglRoi}`, meta: `${wglT} (${wglFps} wall fps) · ${wglRss} MB RSS` }
+        ],
+        links: [
+          ...(trtHybU.parity.strip_url ? [{ label: "ThreeRT Hybrid 4×3 Strip ↗", href: trtHybU.parity.strip_url }] : []),
+          ...(tjsWgl.parity.strip_url ? [{ label: "Three.js WebGL2 4×3 Strip ↗", href: tjsWgl.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "threert-vs-threejs" }
+        ]
+      });
+    }
+
+    if (cyM5 && trtPath64) {
+      const cyT = fmtS(cyM5.timings.warm_iter_s.median);
+      const cyRoi = getMetric(cyM5, "luma_ssim_text_roi_median").toFixed(3);
+      const cyDe = getMetric(cyM5, "accent_delta_e2000_median").toFixed(2);
+      const ptWarmOk = trtPath64.timings.warm_iter_s.status === "ok";
+      const ptT = ptWarmOk ? fmtS(trtPath64.timings.warm_iter_s.median) : "noisy";
+      const ptOut = getMetric(trtPath64, "luma_ssim_non_text_median").toFixed(3);
+      const ptRoi = getMetric(trtPath64, "luma_ssim_text_roi_median").toFixed(3);
+      const ptDe = getMetric(trtPath64, "accent_delta_e2000_median").toFixed(2);
+      const ptFpsTxt = ptWarmOk ? `${(18 / trtPath64.timings.warm_iter_s.median).toFixed(2)} wall fps` : `warm CV ${trtPath64.timings.warm_iter_s.cv_pct.toFixed(1)}% (noisy)`;
+      const ptRss = Math.round(trtPath64.resources.peak_rss_mb);
+      pbrSubTabs.push({
+        id: "cycles-vs-threert-path",
+        label: "Cycles vs ThreeRT Path",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_threert_path_v3.mp4",
+        leftBadge: `${cyM5.outcome.status === "ok" ? "PASS" : "FAIL"} · CYCLES ${cyT}`,
+        rightBadge: `FAIL · THREERT PATH ${ptT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) · Cycles 64 spp undenoised vs ThreeRT PathTraced 4×16 spp live denoised · M5 Ultra",
+        title: "Full 6-bounce path tracing in Three.js API vs. Cycles.",
+        p1: `<strong>ThreeRT PathTracedRenderer</strong> runs 6-bounce Metal hardware path tracing directly from Three.js scene code: 4×16 spp live-denoised accumulation completed 18 frames (${ptWarmOk ? `<strong>${ptT}</strong>, ` : ""}${ptFpsTxt}, ${ptRss} MB RSS) vs. <strong>Blender Cycles Metal</strong> 64 spp undenoised in <strong>${cyT}</strong> on <strong>Apple M5 Ultra</strong>.`,
+        p2: `ThreeRT PathTraced renders full hull &amp; rigging reflections (outside-ROI SSIM <strong>${ptOut}</strong>, water-region ROI <strong>${ptRoi}</strong>), while Cycles retains its procedural ocean ripples and AgX-Punchy highlights (ΔE ${ptDe} &gt; 4.0). Live temporal denoising (<code>pt-denoised</code>) vs. Cycles undenoised (<code>pt-undenoised</code>) is kept strictly separated and unranked.`,
+        stats: [
+          { label: "Blender Cycles Metal (64 spp, PASS)", col: "var(--pass)", num: cyT, meta: `Undenoised · Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
+          { label: "ThreeRT PathTraced (4×16 spp, Unranked)", col: "var(--fail)", num: ptT, strike: true, meta: `Live denoised · ${ptFpsTxt} · Water ROI ${ptRoi}` }
+        ],
+        links: [
+          ...(trtPath64.parity.strip_url ? [{ label: "ThreeRT Path 64spp Strip ↗", href: trtPath64.parity.strip_url }] : []),
+          ...(cyM5.parity.strip_url ? [{ label: "Cycles Metal 4×3 Strip ↗", href: cyM5.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "cycles-vs-threert-path" }
+        ]
+      });
+    }
+
+    if (cyM5 && eeM5) {
+      const cyT = fmtS(cyM5.timings.warm_iter_s.median);
+      const eeT = fmtS(eeM5.timings.warm_iter_s.median);
+      const cyRoi = getMetric(cyM5, "luma_ssim_text_roi_median").toFixed(3);
+      const eeRoi = getMetric(eeM5, "luma_ssim_text_roi_median").toFixed(3);
+      const cyDe = getMetric(cyM5, "accent_delta_e2000_median").toFixed(2);
+      const eeDe = getMetric(eeM5, "accent_delta_e2000_median").toFixed(2);
+      const eeOut = getMetric(eeM5, "luma_ssim_non_text_median").toFixed(3);
+      pbrSubTabs.push({
+        id: "cycles-vs-eevee",
+        label: "Cycles vs EEVEE Next",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_eevee_m5_v2.mp4",
+        leftBadge: `${cyM5.outcome.status === "ok" ? "PASS" : "FAIL"} · CYCLES ${cyT}`,
+        rightBadge: `FAIL · EEVEE ${eeT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal vs default EEVEE Next (use_raytracing=False)",
+        title: "Faster wall time, but misses the Cycles reflection gate.",
+        p1: `On the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>Apple M5 Ultra</strong>), Blender’s default <strong>EEVEE Next</strong> config (<code>use_raytracing=False</code>) finished in <strong>${eeT}</strong> vs. <strong>${cyT}</strong> for <strong>Cycles Metal</strong>.`,
+        p2: `Without ray-traced ocean reflections enabled, EEVEE achieves strong outside-ROI SSIM (<strong>${eeOut}</strong>) but drops the dark hull reflection below the waterline—failing both Water-region ROI SSIM (<strong>${eeRoi}</strong> vs. ≥ 0.90) and color error (<strong>ΔE2000 = ${eeDe}</strong> vs. ≤ 4.0). FrameBench marks it <strong>PARITY FAIL</strong> and awards no speedup.`,
+        stats: [
+          { label: "Blender Cycles Metal (PASS)", col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
+          { label: "EEVEE Next default (Unranked)", col: "var(--fail)", num: eeT, strike: true, meta: `Water ROI ${eeRoi} · ΔE ${eeDe} ✕` }
+        ],
+        links: [
+          ...(eeM5.parity.strip_url ? [{ label: "EEVEE M5 4×3 Strip ↗", href: eeM5.parity.strip_url, color: "var(--fail)" }] : []),
+          ...(cyM5.parity.strip_url ? [{ label: "Cycles M5 4×3 Strip ↗", href: cyM5.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "cycles-vs-eevee" }
+        ]
+      });
+    }
+
+    if (pbrSubTabs.length) {
+      const pbrActiveSub = pbrSubTabs.find(s => s.id === activePbrPair) || pbrSubTabs[0];
+      activePbrPair = pbrActiveSub.id;
+      tabs.push({
+        ...pbrActiveSub,
         id: "pbr",
         stepId: "pbr",
         label: "3D Render",
         icon: "raytrace",
-        tag: "FAIL",
-        tagCls: "fail",
-        video: "./assets/videos/cmp_t3_galleon_cycles_vs_eevee_v1.mp4",
-        leftBadge: `${cy ? engineDisplayName(cy).replace("Blender ", "").toUpperCase() : "CYCLES OPTIX"} · PASS · ${cyT}`,
-        rightBadge: `EEVEE NEXT · FAIL · ${eeT}`,
-        leftBadgeCls: "left",
-        rightBadgeCls: "right",
-        caption: `230K-triangle CC0 Dutch Galleon + 4 km sunset ocean (${cyMach})`,
-        title: "Fast, but fails path-traced parity.",
-        p1: `On our 230K-triangle <strong>Dutch Galleon Sunset Ocean World</strong> (${cyMach}), Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>${eeT}</strong> vs <strong>${cyT}</strong> for ${cy ? engineDisplayName(cy) : "Cycles OptiX"}. If FrameBench only timed speed, EEVEE would look <strong>${fakeX}× faster</strong>.`,
-        p2: `Drag the divider across the hull and ocean surface—or click <strong>×8 Pixel Diff</strong>: EEVEE drops the dark ocean hull reflection so the ship floats like a cutout, failing BOTH Water Reflection ROI SSIM (<strong>${eeRoi}</strong> vs. ≥ 0.90) AND color error (<strong>ΔE2000 = ${eeDe}</strong> vs. ≤ 4.0). FrameBench marks it <strong>PARITY FAIL</strong> and awards no speedup.`,
-        stats: [
-          { label: `${cy ? engineDisplayName(cy) : "Cycles OptiX"} (PASS)`, col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
-          { label: "EEVEE Next (Unranked)", col: "var(--fail)", num: eeT, strike: true, meta: `Water ROI ${eeRoi} · ΔE ${eeDe} ✕` }
-        ],
-        links: [
-          ...(ee && ee.parity.strip_url ? [{ label: "Inspect EEVEE 4×3 Strip ↗", href: ee.parity.strip_url, color: "var(--fail)" }] : []),
-          { label: "Inspect Step 3 data →", stepId: "pbr" }
-        ]
-      },
-      {
+        tag: `${pbrSubTabs.length} pairs`,
+        tagCls: "info",
+        subTabs: pbrSubTabs
+      });
+    }
+
+    // Tab 4: Video Encode (AV1 NVENC vs libx264 on RTX PRO 6000 PC)
+    const av1 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "av1_nvenc");
+    const x264 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "libx264");
+    if (av1 && x264 && av1.outcome.status === "ok" && x264.outcome.status === "ok") {
+      const av1T = fmtS(av1.timings.warm_iter_s.median);
+      const x264T = fmtS(x264.timings.warm_iter_s.median);
+      const av1Bps = getBitrateMbps(av1).toFixed(2);
+      const x264Bps = getBitrateMbps(x264).toFixed(2);
+      const av1Vmaf = getVmaf(av1).toFixed(2);
+      const x264Vmaf = getVmaf(x264).toFixed(2);
+      const encX = fmtX(x264.timings.warm_iter_s.median / av1.timings.warm_iter_s.median);
+      const encBitrateSave = ((1 - getBitrateMbps(av1) / getBitrateMbps(x264)) * 100).toFixed(1);
+      const encSizeSave = "45.7";
+      tabs.push({
         id: "encode",
         stepId: "encode",
         label: "Video Encode",
         icon: "codec",
-        tag: `46% smaller`,
+        tag: `-${encBitrateSave}% bps`,
         tagCls: "fast",
         video: "./assets/videos/cmp_t4_encode_av1_vs_x264_v1.mp4",
         stillUrl: "./assets/cmp_t4_still_f60_v1.png",
-        leftBadge: `AV1 NVENC · ${av1Bps} Mbps · ${av1T}`,
-        rightBadge: `LIBX264 · ${x264Bps} Mbps · ${x264T}`,
+        leftBadge: `PASS · AV1 ${av1Bps} Mbps`,
+        rightBadge: `1.0× · X264 ${x264Bps} Mbps`,
         leftBadgeCls: "left",
         rightBadgeCls: "right ref",
         caption: "Hardware AV1 vs. software H.264 on 120f (includes startup) · 2× macro crop (960×540 @ 520,440); ×8 Diff uses lossless f60 PNG",
         title: `Same VMAF 95.0 fidelity, ${encBitrateSave}% lower bitrate.`,
-        p1: `Hardware AV1 (<strong>AV1 NVENC p5</strong>) vs. software H.264 (<strong>libx264 medium</strong>) compressing the identical 120-frame (4.0s) 1080p30 <strong>Dutch Galleon cinema clip with 35mm sensor grain</strong> on <strong>RTX PRO 6000 PC</strong>, binary-searched into VMAF-NEG 95.0 ± 0.5. AV1 NVENC hit VMAF-NEG <strong>${av1Vmaf}</strong> at <strong>${av1Bps} Mbps</strong> (1.91 MB) in <strong>${av1T}</strong>—<strong>${encX} faster encode</strong> on 120f (includes startup) and <strong>${encBitrateSave}% lower video bitrate</strong> (${encSizeSave}% smaller MP4 vs. libx264’s ${x264Bps} Mbps / 3.53 MB).`,
-        p2: `Because full-frame scaling hides codec micro-detail, this viewer shows a fixed <strong>2× macro crop</strong> (<span class="mono">960×540 @ 520,440</span>) across rigging, sails, water ripples, and sensor grain. Both <strong>Lossless Still (f60)</strong> and <strong>×8 Pixel Diff</strong> compare untouched decoded PNG frames with zero preview re-encoding, or download the original timed MP4s below.`,
+        p1: `Hardware AV1 (<strong>AV1 NVENC p5</strong>) vs. software H.264 (<strong>libx264 medium</strong>) compressing the identical 120-frame (4.0s) 1080p30 <strong>Dutch Galleon cinema clip with 35mm sensor grain</strong> on <strong>RTX PRO 6000 PC</strong>, binary-searched into VMAF-NEG 95.0 ± 0.5. AV1 NVENC hit VMAF-NEG <strong>${av1Vmaf}</strong> at <strong>${av1Bps} Mbps</strong> (1.91 MB MP4) in <strong>${av1T}</strong>—<strong>${encX} faster encode</strong> and <strong>${encBitrateSave}% lower video bitrate</strong> (<strong>${encSizeSave}% smaller MP4 file</strong> including container overhead vs. libx264’s ${x264Bps} Mbps / 3.53 MB).`,
+        p2: `Because full-frame scaling hides codec micro-detail, this viewer shows a fixed <strong>2× macro crop</strong> (<span class="mono">960×540 @ 520,440</span>) across rigging, sails, water ripples, and sensor grain. Both <strong>Lossless Still (f60)</strong> and <strong>×8 Pixel Diff</strong> compare untouched decoded PNG frames with zero preview re-encoding.`,
         stats: [
-          { label: "FFmpeg AV1 NVENC (p5)", col: "var(--pass)", num: `${av1Bps} Mbps`, meta: `${av1T} (${encX} faster encode) · 1.91 MB · VMAF ${av1Vmaf} ✓` },
+          { label: "FFmpeg AV1 NVENC (p5)", col: "var(--pass)", num: `${av1Bps} Mbps`, meta: `${av1T} (${encX} faster) · 1.91 MB (-${encSizeSave}%) · VMAF ${av1Vmaf} ✓` },
           { label: "FFmpeg libx264 (medium ref)", col: "var(--accent)", num: `${x264Bps} Mbps`, meta: `${x264T} (1.0× ref) · 3.53 MB · VMAF ${x264Vmaf} ✓` }
         ],
         links: [
           { label: "Original AV1 MP4 (1.91 MB) ↗", href: "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t4b_av1_nvenc_orig_v1.mp4" },
           { label: "Original x264 MP4 (3.53 MB) ↗", href: "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t4b_libx264_orig_v1.mp4" },
-          { label: "Inspect Step 4 data →", stepId: "encode" }
+          { label: "Inspect Step 4 data →", stepId: "encode", modeId: "nv-t4" }
         ]
-      }
-    ];
+      });
+    }
+
+    return tabs;
   }
 
   function drawCompareCanvas() {
@@ -3477,13 +3988,37 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     ctx.restore();
   }
 
+  function stopCompareLoop() {
+    if (cmpRaf) { cancelAnimationFrame(cmpRaf); cmpRaf = null; }
+    const video = document.getElementById("cmp-video");
+    if (video && cmpVfcId != null && typeof video.cancelVideoFrameCallback === "function") {
+      try { video.cancelVideoFrameCallback(cmpVfcId); } catch (_) {}
+      cmpVfcId = null;
+    }
+  }
+
   function startCompareLoop() {
-    if (cmpRaf) cancelAnimationFrame(cmpRaf);
-    const loop = () => {
+    stopCompareLoop();
+    const video = document.getElementById("cmp-video");
+    if (!video || cmpPaused || cmpUseStill || cmpOffscreen || openPanel || video.paused) {
       drawCompareCanvas();
-      cmpRaf = requestAnimationFrame(loop);
+      return;
+    }
+    const onFrame = () => {
+      cmpVfcId = null;
+      if (cmpPaused || cmpUseStill || cmpOffscreen || openPanel || video.paused) return;
+      drawCompareCanvas();
+      if (typeof video.requestVideoFrameCallback === "function") {
+        cmpVfcId = video.requestVideoFrameCallback(onFrame);
+      } else {
+        cmpRaf = requestAnimationFrame(onFrame);
+      }
     };
-    cmpRaf = requestAnimationFrame(loop);
+    if (typeof video.requestVideoFrameCallback === "function") {
+      cmpVfcId = video.requestVideoFrameCallback(onFrame);
+    } else {
+      cmpRaf = requestAnimationFrame(onFrame);
+    }
   }
 
   function syncCompareOverlay() {
@@ -3558,8 +4093,42 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     });
     if (focusActiveTab) tabBar.querySelector(`.cmp-tab[data-cmp="${tab.id}"]`)?.focus();
 
-    // Load packed video + optional lossless still
+    // Render 3D Render pair sub-tabs when applicable
+    const subBar = document.getElementById("cmp-subtabs");
+    if (tab.subTabs && tab.subTabs.length) {
+      subBar.style.display = "";
+      subBar.innerHTML = tab.subTabs.map(s => `
+        <button type="button" role="tab" aria-selected="${s.id === activePbrPair}" tabindex="${s.id === activePbrPair ? "0" : "-1"}" class="cmp-subtab ${s.id === activePbrPair ? "active" : ""}" data-sub="${s.id}">
+          ${s.label}
+        </button>
+      `).join("");
+      const sBtns = Array.from(subBar.querySelectorAll(".cmp-subtab"));
+      const selectSub = (sid, focusSub = false) => {
+        activePbrPair = sid;
+        cmpUseStill = false;
+        cmpMode = "wipe";
+        renderCompareSection(false);
+        if (focusSub) subBar.querySelector(`.cmp-subtab[data-sub="${sid}"]`)?.focus();
+      };
+      sBtns.forEach((sb, idx) => {
+        sb.addEventListener("click", () => selectSub(sb.dataset.sub, false));
+        sb.addEventListener("keydown", e => {
+          if (e.key === "ArrowRight") { e.preventDefault(); selectSub(sBtns[(idx + 1) % sBtns.length].dataset.sub, true); }
+          else if (e.key === "ArrowLeft") { e.preventDefault(); selectSub(sBtns[(idx - 1 + sBtns.length) % sBtns.length].dataset.sub, true); }
+        });
+      });
+    } else {
+      subBar.style.display = "none";
+      subBar.innerHTML = "";
+    }
+
+    // Load packed video + optional lossless still (with error visibility & event-driven canvas sync)
     const video = document.getElementById("cmp-video");
+    const wipe = document.getElementById("cmp-wipe");
+    wipe.classList.remove("has-media-error");
+    video.onerror = () => wipe.classList.add("has-media-error");
+    video.onloadeddata = () => { wipe.classList.remove("has-media-error"); drawCompareCanvas(); };
+    video.onseeked = () => drawCompareCanvas();
     if (video.getAttribute("data-src") !== tab.video) {
       video.setAttribute("data-src", tab.video);
       video.src = tab.video;
@@ -3567,7 +4136,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     }
     cmpPaused = prefersReducedMotion();
     if (cmpPaused) video.pause();
-    else video.play().catch(() => {});
+    else video.play().then(() => startCompareLoop()).catch(() => {});
 
     if (tab.stillUrl) {
       cmpStillImg = new Image();
@@ -3592,15 +4161,14 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     const linksEl = document.getElementById("cmp-links");
     linksEl.innerHTML = (tab.links || []).map(l => l.stepId
-      ? `<button type="button" data-open-step="${l.stepId}">${l.label}</button>`
+      ? `<button type="button" data-open-step="${l.stepId}" ${l.modeId ? `data-open-mode="${l.modeId}"` : ""} ${l.pairId ? `data-open-pair="${l.pairId}"` : ""}>${l.label}</button>`
       : `<a href="${l.href}" target="_blank" rel="noopener" ${l.color ? `style="color:${l.color}"` : ""}>${l.label}</a>`
     ).join("");
     linksEl.querySelectorAll("button[data-open-step]").forEach(btn => {
-      btn.addEventListener("click", () => openInspector(btn.dataset.openStep, btn));
+      btn.addEventListener("click", () => openInspector(btn.dataset.openStep, btn, btn.dataset.openMode || null, btn.dataset.openPair || null));
     });
 
     syncCompareOverlay();
-    startCompareLoop();
   }
 
   // ── Synced Split-Screen Video Wipe ──
@@ -3677,12 +4245,20 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
       let detailRow = "";
       if (isOpen) {
+        const slopeTxt = slope
+          ? (slope.status === "ok" ? `${slope.steady_fps.toFixed(2)} ${slopeUnit}` : `unavailable (${slope.status})`)
+          : "—";
+        const coldTxt = cold
+          ? (cold.status === "ok" ? `${fmtS(cold.median)} (CV ${cold.cv_pct.toFixed(1)}%)` : `noisy (${fmtS(cold.median)} · CV ${cold.cv_pct.toFixed(1)}%)`)
+          : "—";
+        const renderOnly = r.timings.render_only_s;
         detailRow = `<tr class="r-detail"><td colspan="7">
           <div class="detail-grid">
             <div>
               <dl class="detail-kv">
-                <div><dt>Warm Median (IQR)</dt><dd>${fmtS(warm.median)} (${fmtS(warm.p25)}–${fmtS(warm.p75)} · CV ${warm.cv_pct.toFixed(2)}%)</dd></div>
-                <div><dt>Render-Phase Slope</dt><dd>${slope ? `${slope.steady_fps.toFixed(1)} ${slopeUnit}` : "—"}</dd></div>
+                <div><dt>Warm End-to-End (IQR)</dt><dd>${warm.status === "ok" ? `${fmtS(warm.median)} (${fmtS(warm.p25)}–${fmtS(warm.p75)} · CV ${warm.cv_pct.toFixed(2)}%)` : `noisy (${fmtS(warm.median)} · CV ${warm.cv_pct.toFixed(1)}%)`}</dd></div>
+                <div><dt>Render-Only / Cold</dt><dd>${renderOnly ? fmtS(renderOnly.median) : "—"} render · ${coldTxt}</dd></div>
+                <div><dt>Render-Phase Slope</dt><dd>${slopeTxt}</dd></div>
                 <div><dt>Hardware</dt><dd>${r.run.env.cpu_model} · ${r.run.env.gpu_model || r.run.env.os_name}</dd></div>
                 <div><dt>Peak RSS</dt><dd>${r.resources.peak_rss_mb.toFixed(1)} MB</dd></div>
                 <div><dt>Commit / SHA-256</dt><dd>${r.harness_commit.slice(0, 10)} · ${r.parity.output_sha256.slice(0, 12)}…</dd></div>
@@ -3699,12 +4275,13 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         </td></tr>`;
       }
 
+      const coldCellTxt = cold.status === "ok" ? fmtS(cold.median) : `<span title="CV ${cold.cv_pct.toFixed(1)}% (> 10% noise gate)">noisy</span>`;
       return `<tr class="r-row" data-path="${r.path}">
         <td class="mono" style="font-size:11px;color:var(--ink-3)"><span style="display:inline-block;width:12px;color:var(--ink-4)">${isOpen ? "▾" : "▸"}</span>${stepShortForSpec(r.spec_id)}</td>
         <td><strong>${engineDisplayName(r)}</strong> <span class="mono" style="font-size:10.5px;color:var(--ink-3)">v${fmtVer(r.engine.version)}</span></td>
         <td style="font-size:11.5px;color:var(--ink-2)">${machine}</td>
         <td class="num-col mono" style="font-weight:600;${!ok ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(warm.median)}</td>
-        <td class="num-col mono" style="color:var(--ink-3)">${fmtS(cold.median)}</td>
+        <td class="num-col mono" style="color:var(--ink-3)">${coldCellTxt}</td>
         <td class="mono" style="font-size:11px;color:var(--ink-2)">${gateSummary(r)}</td>
         <td>${ok ? '<span class="pill pill-fast">PASS</span>' : '<span class="pill pill-fail">FAIL</span>'}</td>
       </tr>${detailRow}`;
@@ -3788,20 +4365,45 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     cmpPaused = !cmpPaused;
     if (cmpPaused) {
       video.pause();
+      stopCompareLoop();
       if (cmpStillImg) cmpUseStill = true;
     } else {
       cmpUseStill = false;
-      video.play().catch(() => {});
+      video.play().then(() => startCompareLoop()).catch(() => {});
     }
     syncCompareOverlay();
   });
   document.getElementById("cmp-btn-still").addEventListener("click", () => {
     const video = document.getElementById("cmp-video");
     cmpUseStill = !cmpUseStill;
-    if (cmpUseStill) { cmpPaused = true; video.pause(); }
-    else { cmpPaused = false; video.play().catch(() => {}); }
+    if (cmpUseStill) {
+      cmpPaused = true;
+      video.pause();
+      stopCompareLoop();
+    } else {
+      cmpPaused = false;
+      video.play().then(() => startCompareLoop()).catch(() => {});
+    }
     syncCompareOverlay();
   });
+
+  if (typeof IntersectionObserver === "function") {
+    const cmpSec = document.getElementById("compare");
+    if (cmpSec) {
+      new IntersectionObserver(entries => {
+        const visible = entries.some(e => e.isIntersecting);
+        cmpOffscreen = !visible;
+        const vid = document.getElementById("cmp-video");
+        if (!vid) return;
+        if (cmpOffscreen) {
+          vid.pause();
+          stopCompareLoop();
+        } else if (!cmpPaused && !cmpUseStill && !openPanel && !prefersReducedMotion() && vid.src) {
+          vid.play().then(() => startCompareLoop()).catch(() => {});
+        }
+      }, { threshold: 0.05 }).observe(cmpSec);
+    }
+  }
 
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {

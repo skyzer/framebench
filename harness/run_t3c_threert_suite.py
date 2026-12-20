@@ -234,9 +234,11 @@ def _threert_meta(threert_root: Path) -> dict[str, Any]:
     }
 
 
-def _verify_hybrid_rt_log(stderr_text: str) -> dict[str, Any]:
+def _verify_hybrid_rt_log(stderr_text: str, expected_backend: str = "Metal") -> dict[str, Any]:
     if "hardware ray queries: true" not in stderr_text:
-        raise RuntimeError(f"ThreeRT Hybrid did not report Metal hardware ray queries! stderr tail: {stderr_text[-400:]}")
+        raise RuntimeError(f"ThreeRT Hybrid did not report hardware ray queries! stderr tail: {stderr_text[-400:]}")
+    if f"({expected_backend})" not in stderr_text:
+        raise RuntimeError(f"ThreeRT Hybrid did not report expected GPU backend ({expected_backend})! stderr tail: {stderr_text[-400:]}")
     matches = re.findall(r"\[log\] entry (\{.*\})", stderr_text)
     if not matches:
         raise RuntimeError("ThreeRT Hybrid missing [log] entry JSON telemetry")

@@ -46,6 +46,8 @@ def main() -> None:
         avail = [e.identifier for e in scene.render.bl_rna.properties["engine"].enum_items]
         scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in avail else "BLENDER_EEVEE"
         scene.eevee.taa_render_samples = args.samples
+        if hasattr(scene.eevee, "use_raytracing"):
+            scene.eevee.use_raytracing = False
     else:
         scene.render.engine = "CYCLES"
         scene.cycles.samples = args.samples

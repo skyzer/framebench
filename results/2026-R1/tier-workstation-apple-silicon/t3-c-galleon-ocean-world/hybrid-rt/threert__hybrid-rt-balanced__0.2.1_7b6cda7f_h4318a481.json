@@ -3,37 +3,49 @@
   "round_id": "2026-R1",
   "publication_state": "draft",
   "spec_id": "t3-c-galleon-ocean-world",
-  "spec_subtrack": "pt-undenoised",
+  "spec_subtrack": "hybrid-rt",
   "spec_version": "1.0.0",
   "harness_version": "0.1.0",
-  "harness_commit": "8a329f49838ed2ee4c7a52c1243473c7ee0e7beb",
+  "harness_commit": "4318a481e11a5807b0278a4bc62db5547a4b6295",
   "engine": {
-    "name": "blender",
-    "variant": "metal-pt-undenoised-64spp",
-    "version": "5.3.0",
-    "latest_upstream_version": null,
-    "commit": null,
-    "upstream_ref": "https://www.blender.org/download/",
-    "release_date_utc": null,
-    "spdx": "GPL-3.0-or-later",
+    "name": "threert",
+    "variant": "hybrid-rt-balanced",
+    "version": "0.2.1",
+    "latest_upstream_version": "0.2.1",
+    "commit": "7b6cda7fe9b7ba4e48626b0342e1fdf371df2e92",
+    "upstream_ref": "https://github.com/meshy-dev/ThreeRT",
+    "release_date_utc": "2026-12-21T00:28:41+08:00",
+    "spdx": "MIT",
     "codec_license_flags": [
       "libx264-gpl-canonical-profile"
     ],
     "adapter_author": "maintainer",
     "flags": [
-      "--backend",
-      "METAL",
-      "--samples",
-      "64",
-      "AgX-Punchy",
-      "denoise=off"
+      "--renderer",
+      "hybrid",
+      "--quality",
+      "balanced",
+      "--reflection-mode",
+      "hardware",
+      "--upscaler",
+      "off",
+      "--denoiser",
+      "temporal",
+      "--render-scale",
+      "1",
+      "AgX",
+      "verified_rt=hardware",
+      "ray=960x540",
+      "denoiser=temporal",
+      "tris=267416",
+      "glb_sha256=80394f1efbff"
     ],
     "daemon_used": false,
     "lockfile_sha256": null,
     "image_digest": null
   },
   "run": {
-    "timestamp_utc": "2026-12-20T01:58:57Z",
+    "timestamp_utc": "2026-12-20T19:33:07Z",
     "tier_id": "tier-workstation-apple-silicon",
     "provenance": "maintainer-run",
     "telemetry_mode": "bare_metal_sensors",
@@ -58,44 +70,44 @@
   },
   "timings": {
     "install_s": 0.0,
-    "build_s": 0.0,
+    "build_s": 0.4536,
     "cold_render_s": {
-      "status": "ok",
+      "status": "noisy_invalid",
       "runs": [
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 17.64362,
+          "value_s": 5.44284,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.469,
+          "canary_drift_pct": 4.1889,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 17.50153,
+          "value_s": 2.79713,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0769,
+          "canary_drift_pct": 0.0229,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 17.69557,
+          "value_s": 2.80212,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1921,
+          "canary_drift_pct": 0.2151,
           "steal_pct": null
         }
       ],
-      "median": 17.64362,
-      "p25": 17.57258,
-      "p75": 17.6696,
-      "min": 17.50153,
-      "max": 17.69557,
-      "cv_pct": 0.5703,
+      "median": 2.80212,
+      "p25": 2.79962,
+      "p75": 4.12248,
+      "min": 2.79713,
+      "max": 5.44284,
+      "cv_pct": 41.4613,
       "inter_instance_cv_pct": null
     },
     "canonical_encode_s": {
@@ -104,121 +116,121 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 0.34826,
+          "value_s": 0.29155,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 3.6275,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 0.34105,
+          "value_s": 0.29081,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 0.6001,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 0.33797,
+          "value_s": 0.28646,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 0.1539,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 0.34257,
+          "value_s": 0.29022,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 0.6074,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 0.33862,
+          "value_s": 0.28738,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 0.0386,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 5,
-          "value_s": 0.34224,
+          "value_s": 0.28904,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 0.077,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 6,
-          "value_s": 0.35177,
+          "value_s": 0.28935,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 3.9846,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 7,
-          "value_s": 0.34332,
+          "value_s": 0.29151,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
+          "canary_drift_pct": 1.451,
           "steal_pct": null
         }
       ],
-      "median": 0.3424,
-      "p25": 0.34044,
-      "p75": 0.34456,
-      "min": 0.33797,
-      "max": 0.35177,
-      "cv_pct": 1.3636,
+      "median": 0.28978,
+      "p25": 0.28863,
+      "p75": 0.29098,
+      "min": 0.28646,
+      "max": 0.29155,
+      "cv_pct": 0.6453,
       "inter_instance_cv_pct": null
     },
     "cold_total_s": {
-      "status": "ok",
+      "status": "noisy_invalid",
       "runs": [
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 17.64362,
+          "value_s": 6.18798,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.469,
+          "canary_drift_pct": 4.1889,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 17.50153,
+          "value_s": 3.54153,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0769,
+          "canary_drift_pct": 0.0229,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 17.69557,
+          "value_s": 3.54217,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1921,
+          "canary_drift_pct": 0.2151,
           "steal_pct": null
         }
       ],
-      "median": 17.64362,
-      "p25": 17.57258,
-      "p75": 17.6696,
-      "min": 17.50153,
-      "max": 17.69557,
-      "cv_pct": 0.5703,
+      "median": 3.54217,
+      "p25": 3.54185,
+      "p75": 4.86508,
+      "min": 3.54153,
+      "max": 6.18798,
+      "cv_pct": 34.5339,
       "inter_instance_cv_pct": null
     },
     "warm_iter_s": {
@@ -227,55 +239,55 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 17.50854,
+          "value_s": 3.08006,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1537,
+          "canary_drift_pct": 0.0924,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 19.06764,
+          "value_s": 3.07432,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1075,
+          "canary_drift_pct": 4.425,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 18.89338,
+          "value_s": 3.05386,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0923,
+          "canary_drift_pct": 4.3989,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 18.00045,
+          "value_s": 3.07555,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 3.385,
+          "canary_drift_pct": 0.1154,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 18.19356,
+          "value_s": 3.08354,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0077,
+          "canary_drift_pct": 4.1916,
           "steal_pct": null
         }
       ],
-      "median": 18.19356,
-      "p25": 18.00045,
-      "p75": 18.89338,
-      "min": 17.50854,
-      "max": 19.06764,
-      "cv_pct": 3.5177,
+      "median": 3.07555,
+      "p25": 3.07432,
+      "p75": 3.08006,
+      "min": 3.05386,
+      "max": 3.08354,
+      "cv_pct": 0.3761,
       "inter_instance_cv_pct": null
     },
     "render_only_s": {
@@ -284,80 +296,80 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 17.50854,
+          "value_s": 2.78985,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1537,
+          "canary_drift_pct": 0.0924,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 19.06764,
+          "value_s": 2.78694,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.1075,
+          "canary_drift_pct": 4.425,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 18.89338,
+          "value_s": 2.76482,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0923,
+          "canary_drift_pct": 4.3989,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 18.00045,
+          "value_s": 2.7862,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 3.385,
+          "canary_drift_pct": 0.1154,
           "steal_pct": null
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 18.19356,
+          "value_s": 2.79203,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0077,
+          "canary_drift_pct": 4.1916,
           "steal_pct": null
         }
       ],
-      "median": 18.19356,
-      "p25": 18.00045,
-      "p75": 18.89338,
-      "min": 17.50854,
-      "max": 19.06764,
-      "cv_pct": 3.5177,
+      "median": 2.78694,
+      "p25": 2.7862,
+      "p75": 2.78985,
+      "min": 2.76482,
+      "max": 2.79203,
+      "cv_pct": 0.3935,
       "inter_instance_cv_pct": null
     },
     "steady_slope": {
       "status": "ok",
       "short_frames": 6,
-      "short_median_s": 6.66806,
+      "short_median_s": 2.10288,
       "long_frames": 18,
-      "long_median_s": 18.19356,
-      "steady_spf": 0.960458,
-      "steady_fps": 1.041
+      "long_median_s": 2.78694,
+      "steady_spf": 0.057005,
+      "steady_fps": 17.542
     }
   },
   "resources": {
-    "peak_rss_mb": 2758.2,
+    "peak_rss_mb": 615.03,
     "peak_vram_mb": null,
     "install_size_mb": 0.0,
     "cloud_usd_per_1k_min": null
   },
   "parity": {
-    "passed": true,
+    "passed": false,
     "all_timed_runs_gated": true,
-    "frame_coverage": "all_18_frames",
+    "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
     "determinism": {
       "metric": "ssim",
-      "value": 0.99222,
+      "value": 0.99641,
       "threshold": 0.985,
       "passed": true
     },
@@ -365,62 +377,62 @@
     "metrics": [
       {
         "name": "luma_ssim_non_text_median",
-        "value": 0.99403,
+        "value": 0.97135,
         "threshold": 0.94,
         "passed": true
       },
       {
         "name": "luma_ssim_non_text_min",
-        "value": 0.98887,
+        "value": 0.93172,
         "threshold": 0.92,
         "passed": true
       },
       {
         "name": "luma_ssim_text_roi_median",
-        "value": 0.97501,
+        "value": 0.83894,
         "threshold": 0.9,
-        "passed": true
+        "passed": false
       },
       {
         "name": "luma_ssim_text_roi_min",
-        "value": 0.97293,
+        "value": 0.8012,
         "threshold": 0.88,
-        "passed": true
+        "passed": false
       },
       {
         "name": "chroma_ssim_non_text_median",
-        "value": 0.99129,
+        "value": 0.98383,
         "threshold": 0.94,
         "passed": true
       },
       {
         "name": "accent_delta_e2000_median",
-        "value": 3.5083,
+        "value": 10.4148,
         "threshold": 4.0,
-        "passed": true
+        "passed": false
       }
     ],
-    "output_sha256": "c3c74afd7f88e5b73d8352dd3235e3cafd0ad61ccf7e431d0727a30afe3fa1e5",
-    "strip_sha256": "1043ca95a4441f76edb676060f0f68d370a666dc8bcff328b96dcf69142b49ac",
-    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_metal_pt_undenoised.png"
+    "output_sha256": "3cabc2bcb223fe0f334bf2308a9e5a1466231c81274125e337e7818300f735e7",
+    "strip_sha256": "b898ec0c5f92fdde808771178d0d2f587ece4ca905c5dd59ef5f46b545197f6c",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_threert_hybrid_balanced.png"
   },
   "track_ext": {
     "track2_cad": null,
     "track3_3d": {
       "calibrated_quality_param": {
-        "name": "samples",
-        "value": 64.0
+        "name": "ray_width_px",
+        "value": 960.0
       },
       "calibration_search_s": 0.0
     },
     "track4_encode": null
   },
   "outcome": {
-    "status": "ok",
+    "status": "parity_fail",
     "thermal_throttled": null,
-    "max_canary_drift_pct": 3.385,
+    "max_canary_drift_pct": 4.425,
     "max_cpu_steal_pct": null,
-    "ambient_load_1m": 3.73,
-    "failure_reason": null
+    "ambient_load_1m": 3.37,
+    "failure_reason": "status=parity_fail long_ok=False short_ok=False det=True gated=11/11"
   }
 }
