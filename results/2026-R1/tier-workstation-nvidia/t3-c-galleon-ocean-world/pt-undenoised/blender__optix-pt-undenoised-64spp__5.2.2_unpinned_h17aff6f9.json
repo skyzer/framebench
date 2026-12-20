@@ -1,0 +1,426 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t3-c-galleon-ocean-world",
+  "spec_subtrack": "pt-undenoised",
+  "spec_version": "1.0.0",
+  "harness_version": "0.1.0",
+  "harness_commit": "17aff6f9e355fe3f5a892c67c04bfc9d4328afba",
+  "engine": {
+    "name": "blender",
+    "variant": "optix-pt-undenoised-64spp",
+    "version": "5.2.2",
+    "latest_upstream_version": null,
+    "commit": null,
+    "upstream_ref": "https://www.blender.org/download/",
+    "release_date_utc": null,
+    "spdx": "GPL-3.0-or-later",
+    "codec_license_flags": [
+      "libx264-gpl-canonical-profile"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "--backend",
+      "OPTIX",
+      "--samples",
+      "64",
+      "AgX-Punchy",
+      "denoise=off"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-20T02:23:01Z",
+    "tier_id": "tier-workstation-nvidia",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+    "mutation_seed_sha256": null,
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "linux",
+      "os_version": "7.0.0-44-generic",
+      "arch": "x86_64",
+      "cpu_model": "AMD Ryzen 9 9900X 12-Core Processor",
+      "cpu_cores": 24,
+      "ram_gb": 121.2,
+      "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "gpu_driver": "595.99.02",
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 14.46507,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.1467,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 14.51696,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.6908,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 14.53151,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 9.1744,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 14.51696,
+      "p25": 14.49102,
+      "p75": 14.52424,
+      "min": 14.46507,
+      "max": 14.53151,
+      "cv_pct": 0.2408,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.37438,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.38011,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.38014,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.3861,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.38201,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 5,
+          "value_s": 0.38682,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 6,
+          "value_s": 0.38225,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 7,
+          "value_s": 0.39258,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.38213,
+      "p25": 0.38013,
+      "p75": 0.38628,
+      "min": 0.37438,
+      "max": 0.39258,
+      "cv_pct": 1.4242,
+      "inter_instance_cv_pct": null
+    },
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 14.46507,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.1467,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 14.51696,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.6908,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 14.53151,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 9.1744,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 14.51696,
+      "p25": 14.49102,
+      "p75": 14.52424,
+      "min": 14.46507,
+      "max": 14.53151,
+      "cv_pct": 0.2408,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 14.55783,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 11.2616,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 14.50885,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 95.4279,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 14.55016,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.8837,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 14.61112,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 6.7971,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 14.52897,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 8.0834,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 14.55016,
+      "p25": 14.52897,
+      "p75": 14.55783,
+      "min": 14.50885,
+      "max": 14.61112,
+      "cv_pct": 0.2644,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 14.55783,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 11.2616,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 14.50885,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 95.4279,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 14.55016,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.8837,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 14.61112,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 6.7971,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 14.52897,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 8.0834,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 14.55016,
+      "p25": 14.52897,
+      "p75": 14.55783,
+      "min": 14.50885,
+      "max": 14.61112,
+      "cv_pct": 0.2644,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 6,
+      "short_median_s": 5.16205,
+      "long_frames": 18,
+      "long_median_s": 14.55016,
+      "steady_spf": 0.782343,
+      "steady_fps": 1.278
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 1703.02,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "all_18_frames",
+    "determinism": {
+      "metric": "ssim",
+      "value": 0.99155,
+      "threshold": 0.985,
+      "passed": true
+    },
+    "max_dup_run": 1,
+    "metrics": [
+      {
+        "name": "luma_ssim_non_text_median",
+        "value": 0.99384,
+        "threshold": 0.94,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_non_text_min",
+        "value": 0.98846,
+        "threshold": 0.92,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_median",
+        "value": 0.97422,
+        "threshold": 0.9,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_min",
+        "value": 0.972,
+        "threshold": 0.88,
+        "passed": true
+      },
+      {
+        "name": "chroma_ssim_non_text_median",
+        "value": 0.99134,
+        "threshold": 0.94,
+        "passed": true
+      },
+      {
+        "name": "accent_delta_e2000_median",
+        "value": 3.4872,
+        "threshold": 4.0,
+        "passed": true
+      }
+    ],
+    "output_sha256": "804a6b479e7e0cb419ce1130cb761450b4ddf4519c833ea775ac6d986592883c",
+    "strip_sha256": "e4779515d16491fc872aef18d2ea46c4a771856d2d7d148491d60577f8a4cf86",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t3c_optix_pt_undenoised.png"
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": {
+      "calibrated_quality_param": {
+        "name": "samples",
+        "value": 64.0
+      },
+      "calibration_search_s": 0.0
+    },
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 95.4279,
+    "max_cpu_steal_pct": 0.0,
+    "ambient_load_1m": 2.92,
+    "failure_reason": null
+  }
+}

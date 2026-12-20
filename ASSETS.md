@@ -19,11 +19,11 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 
 | File | Track | Resolution | License | SHA-256 |
 |---|---|---:|---|---|
-| `web/assets/videos/t1_motion.mp4` | Step 2 (`T1-A` Motion) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
-| `web/assets/videos/t2_cad.mp4` | Step 1 (`T2` Mars Colony Habitat preview) | `960×540` | `MIT` | `c2f2d58f0fa1ce5f329a2082774eaed8bc825ca688e8936e24720f8e08a9990e` |
-| `web/assets/videos/t3_cycles.mp4` | Step 3 (`T3-C` Dutch Galleon Cycles Metal) | `960×540` | `CC0-1.0` | `42f1af12bae0646b795e7a61b180fbf8e26d30c55804ad38a1aade265645c1f4` |
-| `web/assets/videos/t3_eevee.mp4` | Step 3 (`T3-C` Dutch Galleon EEVEE Next) | `960×540` | `CC0-1.0` | `6ca21976bedac87549a561856b024fb48b876882d6261812f0e7355a6bc884ac` |
-| `web/assets/videos/t4_encode.mp4` | Step 4 (`T4-A` Stress Y4M) | `960×540` | `CC0-1.0` | `4c2bf65e5aa33230f4e4b94315fba313950d9c85305a40dad2fe592bfa637c60` |
+| `web/assets/videos/t1_motion_v2.mp4` | Step 2 (`T1-A` Motion) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
+| `web/assets/videos/t2_cad_turbofan_v4.mp4` | Step 1 (`T2` Parametric CNC Turbofan Cutaway showcase) | `960×540` | `CC0-1.0` | `cb7bfa0efde538f9ae9a49696b13f36be61b752c2ff775f648d01f173e79c9b1` |
+| `web/assets/videos/t3_galleon_cycles_v3.mp4` | Step 3 (`T3-C` Dutch Galleon Cycles Metal) | `960×540` | `CC0-1.0` | `42f1af12bae0646b795e7a61b180fbf8e26d30c55804ad38a1aade265645c1f4` |
+| `web/assets/videos/t3_galleon_eevee_v3.mp4` | Step 3 (`T3-C` Dutch Galleon EEVEE Next) | `960×540` | `CC0-1.0` | `6ca21976bedac87549a561856b024fb48b876882d6261812f0e7355a6bc884ac` |
+| `web/assets/videos/t4_galleon_encode_v3.mp4` | Step 4 (`T4-B` Dutch Galleon Cinema Encode) | `960×540` | `CC0-1.0` | `f9403d3eed4388fc24b3aa2d31e474e3c92888b77a4cb598d8ed667e79fd788f` |
 
 ## Canonical SIL OFL 1.1 Fonts (`specs/t1-a-explainer-core/fonts/`)
 
