@@ -125,7 +125,8 @@ def generate_t4_stress_y4m(out_y4m: Path, width: int = 1920, height: int = 1080,
         rgb_u8 = np.clip(rgb, 16.0, 235.0).astype(np.uint8)
         proc.stdin.write(rgb_u8.tobytes())
     proc.stdin.close()
-    _, err = proc.communicate()
+    err = proc.stderr.read() if proc.stderr is not None else b""
+    proc.wait()
     if proc.returncode != 0:
         raise RuntimeError(f"T4 Y4M generation failed: {err.decode('utf-8', errors='replace')}")
     return out_y4m

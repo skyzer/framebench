@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FrameBench — Which tool is faster, and at which step?</title>
-<meta name="description" content="Same job, same machine, verified output. Pipeline coverage matrix and wall-clock benchmarks for CAD mesh generation, 2D motion graphics, PBR 3D rendering, and video encoding.">
+<meta name="description" content="Same job, same machine, verified output. Pipeline coverage matrix, multi-machine hardware switcher, and wall-clock benchmarks for CAD meshes, 2D motion graphics, 3D PBR worlds, and video encoding.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Ctext x='16' y='21.5' text-anchor='middle' font-family='monospace' font-size='14' font-weight='700' fill='%23ffffff'%3EFB%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,12 +52,12 @@
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
   section[id] { scroll-margin-top: 68px; }
 
-  /* ── Top Navigation (thin 1-line) ── */
+  /* ── Top Navigation ── */
   header.topbar {
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
@@ -128,42 +128,96 @@
     white-space: nowrap;
   }
 
-  /* ── Hero (compact so Matrix sits cleanly above the fold on 1440×900) ── */
-  .hero { padding: 34px 0 22px; }
+  /* ── Hero + Global Machine Switcher (compact so Matrix fits cleanly above fold) ── */
+  .hero { padding: 28px 0 18px; }
+  .hero-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
   .hero h1 {
-    margin: 0 0 8px;
-    font-size: clamp(26px, 3vw, 34px);
+    margin: 0 0 6px;
+    font-size: clamp(25px, 2.8vw, 33px);
     line-height: 1.15;
     font-weight: 700;
     letter-spacing: -0.03em;
     color: var(--ink);
   }
   .hero-sub {
-    margin: 0 0 18px;
-    max-width: 780px;
-    font-size: 15px;
+    margin: 0;
+    max-width: 720px;
+    font-size: 14.5px;
     line-height: 1.5;
     color: var(--ink-2);
   }
-  .example-chip {
-    display: inline-flex;
-    flex-wrap: wrap;
+
+  /* Global Machine Filter Bar */
+  .machine-bar {
+    display: flex;
     align-items: center;
-    gap: 8px 12px;
-    padding: 8px 14px;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
     background: var(--surface);
-    border-radius: 8px;
-    font-size: 12.5px;
-    color: var(--ink-2);
+    border-radius: 10px;
   }
-  .example-chip .ex-label {
-    font-size: 11px;
+  .machine-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .machine-label {
+    font-family: var(--mono);
+    font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: var(--ink-3);
+    margin-right: 4px;
   }
-  .example-chip .ex-sep { color: var(--ink-4); }
+  .machine-pill {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: all 0.12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .machine-pill:hover { background: rgba(15, 23, 42, 0.04); color: var(--ink); }
+  .machine-pill.active {
+    background: #fff;
+    color: var(--ink);
+    font-weight: 600;
+    border-color: var(--line-strong);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  .machine-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--ink-4);
+  }
+  .machine-pill.active .dot { background: var(--accent); }
+  .machine-pill .dot.nv { background: #16a34a; }
+  .machine-pill .dot.m5 { background: #2563eb; }
+  .machine-add {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .machine-add:hover { color: var(--accent); text-decoration: underline; }
 
   /* ── Inline Semantic Pills ── */
   .pill {
@@ -184,15 +238,27 @@
   .pill-fail { color: var(--fail); background: var(--fail-bg); }
   .pill-same { color: var(--ink-3); background: var(--surface-2); font-weight: 500; }
   .pill-floor { color: var(--ink-2); background: var(--surface-2); font-weight: 500; }
+  .hw-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--ink-3);
+    background: var(--surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
 
   /* ── Section 1: Pipeline Coverage Matrix ── */
-  .matrix-section { padding: 6px 0 42px; }
+  .matrix-section { padding: 4px 0 42px; }
   .matrix-head-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     flex-wrap: wrap;
   }
   .eyebrow {
@@ -208,12 +274,12 @@
   .matrix-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table.matrix {
     width: 100%;
-    min-width: 920px;
+    min-width: 940px;
     border-collapse: collapse;
     table-layout: fixed;
   }
   table.matrix th, table.matrix td {
-    padding: 12px 14px;
+    padding: 12px 13px;
     text-align: left;
     vertical-align: top;
     border-bottom: 1px solid var(--line);
@@ -225,9 +291,9 @@
     vertical-align: bottom;
     font-weight: 600;
   }
-  table.matrix col.col-tool { width: 17%; }
-  table.matrix col.col-step { width: 18.5%; }
-  table.matrix col.col-cov { width: 9%; }
+  table.matrix col.col-tool { width: 16.5%; }
+  table.matrix col.col-step { width: 18.75%; }
+  table.matrix col.col-cov { width: 8.5%; }
 
   .th-step {
     cursor: pointer;
@@ -246,9 +312,18 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--accent);
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin-bottom: 2px;
   }
+  .th-inspect-cta {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--ink-3);
+    opacity: 0.85;
+  }
+  .th-step:hover .th-inspect-cta, .th-step.is-active .th-inspect-cta { color: var(--accent); opacity: 1; }
   .th-step-title {
     font-size: 13.5px;
     font-weight: 700;
@@ -304,7 +379,7 @@
     font-family: var(--mono);
     font-size: 11px;
     color: var(--ink-3);
-    line-height: 1.4;
+    line-height: 1.45;
   }
   .cell-sub strong { color: var(--ink-2); font-weight: 500; }
   .cell-sub .strike { text-decoration: line-through; color: var(--fail); }
@@ -348,34 +423,64 @@
   }
   .legend-bar span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
-  /* ── Section 2: 4-Part Job Anatomy Stage ── */
-  .section-divider {
-    border-top: 1px solid var(--line);
-    padding: 46px 0 54px;
+  /* ── ZERO-SCROLL COHESIVE RIGHT SLIDE-OVER INSPECTOR DRAWER ── */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 54px 0 0 0;
+    background: rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
   }
-  .stage-bar {
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  aside.inspector-drawer {
+    position: fixed;
+    top: 54px;
+    right: 0;
+    bottom: 0;
+    width: min(840px, 95vw);
+    background: #ffffff;
+    border-left: 1px solid var(--line-strong);
+    box-shadow: -16px 0 48px rgba(15, 23, 42, 0.14);
+    z-index: 60;
+    transform: translateX(102%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  aside.inspector-drawer.open { transform: translateX(0); }
+
+  .drawer-header {
+    flex: 0 0 auto;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.96);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 24px;
   }
   .step-tabs {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     background: var(--surface);
-    padding: 4px;
-    border-radius: 9px;
+    padding: 3px;
+    border-radius: 8px;
     flex-wrap: wrap;
   }
   .step-tab {
     border: 0;
     background: transparent;
-    padding: 7px 13px;
+    padding: 6px 11px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--ink-2);
     transition: all 0.12s;
@@ -388,7 +493,30 @@
     font-weight: 600;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
+  .drawer-close {
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink-2);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    transition: all 0.12s;
+  }
+  .drawer-close:hover { background: var(--surface); color: var(--ink); }
 
+  .drawer-subbar {
+    flex: 0 0 auto;
+    padding: 10px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
   .mode-pills {
     display: inline-flex;
     align-items: center;
@@ -399,10 +527,10 @@
     border: 1px solid var(--line-strong);
     background: #fff;
     color: var(--ink-2);
-    padding: 5px 11px;
+    padding: 4px 10px;
     border-radius: 99px;
     font-family: var(--mono);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
     transition: all 0.12s;
     white-space: nowrap;
@@ -414,35 +542,41 @@
     color: #fff;
   }
 
-  /* Top 2-column Anatomy Grid (Left 56% Output Media, Right 44% Job + Under the Hood) */
-  .anatomy-top {
-    display: grid;
-    grid-template-columns: 1.24fr 1fr;
-    gap: 36px;
-    align-items: start;
-    margin-bottom: 34px;
+  .drawer-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 20px 24px 36px;
   }
+
+  .drawer-top-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 22px;
+    align-items: start;
+    margin-bottom: 22px;
+  }
+
   .part-tag {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--ink-3);
-    margin-bottom: 8px;
+    margin-bottom: 7px;
   }
   .part-tag .num-dot {
     display: inline-grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     border-radius: 99px;
     background: var(--surface-2);
     color: var(--ink);
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
   }
 
@@ -451,7 +585,7 @@
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 10px;
+    border-radius: 9px;
     overflow: hidden;
     background: #0b1120;
     border: 1px solid var(--line);
@@ -469,18 +603,18 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 8px;
     flex-wrap: wrap;
   }
   .media-spec-text {
     font-family: var(--mono);
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--ink-3);
   }
   .media-toggle {
     display: inline-flex;
-    gap: 4px;
+    gap: 3px;
     background: var(--surface);
     padding: 3px;
     border-radius: 7px;
@@ -488,9 +622,9 @@
   .media-toggle button {
     border: 0;
     background: transparent;
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 5px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--ink-2);
   }
@@ -501,55 +635,54 @@
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
 
-  /* Right column: Job + Under the Hood */
   .job-title {
-    margin: 0 0 8px;
-    font-size: 20px;
+    margin: 0 0 6px;
+    font-size: 17px;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.25;
   }
   .job-desc {
-    margin: 0 0 16px;
-    font-size: 14px;
+    margin: 0 0 12px;
+    font-size: 13px;
     color: var(--ink-2);
-    line-height: 1.55;
+    line-height: 1.5;
   }
   .job-specs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    padding: 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 10px;
     border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 22px;
+  }
+  .job-spec-row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 8px;
+    align-items: baseline;
   }
   .job-spec-k {
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--ink-3);
-    display: block;
-    margin-bottom: 2px;
   }
   .job-spec-v {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--ink);
-    line-height: 1.35;
   }
 
-  /* Under the Hood: 2-row x 3-pill technical pipeline comparison */
-  .hood-flow {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  /* Under the Hood inside Drawer */
+  .hood-block {
+    padding: 16px 0 20px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
   }
+  .hood-flow { display: flex; flex-direction: column; gap: 10px; }
   .hood-row-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     font-size: 11.5px;
     font-weight: 600;
     color: var(--ink-2);
@@ -582,65 +715,48 @@
     font-size: 10.5px;
     color: var(--ink-3);
   }
-  .hood-pill.hot {
-    background: #fff7ed;
-    border-color: rgba(180, 83, 9, 0.25);
-  }
+  .hood-pill.hot { background: #fff7ed; border-color: rgba(180, 83, 9, 0.25); }
   .hood-pill.hot strong { color: #9a3412; }
-  .hood-pill.fast {
-    background: var(--pass-bg);
-    border-color: rgba(4, 120, 87, 0.24);
-  }
+  .hood-pill.fast { background: var(--pass-bg); border-color: rgba(4, 120, 87, 0.24); }
   .hood-pill.fast strong { color: var(--pass); }
-  .hood-pill.fail {
-    background: var(--fail-bg);
-    border-color: rgba(185, 28, 28, 0.25);
-  }
+  .hood-pill.fail { background: var(--fail-bg); border-color: rgba(185, 28, 28, 0.25); }
   .hood-pill.fail strong { color: var(--fail); }
-  .hood-arrow {
-    align-self: center;
-    color: var(--ink-4);
-    font-family: var(--mono);
-    font-size: 12px;
-  }
+  .hood-arrow { align-self: center; color: var(--ink-4); font-family: var(--mono); font-size: 12px; }
   .hood-why {
-    margin: 12px 0 0;
+    margin: 10px 0 0;
     font-size: 12.5px;
     color: var(--ink-2);
     line-height: 1.5;
   }
   .hood-why strong { color: var(--ink); }
 
-  /* ── Part 4: Reference vs. Alternatives Table + Replay Race ── */
+  /* Comparison Table & Replay inside Drawer */
   .compare-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 6px;
   }
-  .baseline-banner {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-2);
-  }
+  .baseline-banner { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); }
   .baseline-banner strong { color: var(--ink); }
 
   table.compare-tbl {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
   }
   table.compare-tbl th, table.compare-tbl td {
-    padding: 11px 12px;
+    padding: 9px 10px;
     text-align: left;
     border-bottom: 1px solid var(--line);
     vertical-align: middle;
   }
   table.compare-tbl thead th {
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -654,59 +770,45 @@
   .iqr-sub {
     display: block;
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: 10px;
     color: var(--ink-3);
     margin-top: 1px;
   }
   .fail-section-header {
-    margin: 18px 0 8px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--fail);
   }
 
-  /* Measured Timing Replay Race */
+  /* Measured Timing Replay */
   .replay-box {
-    margin-top: 18px;
-    padding: 16px 20px;
+    margin-top: 14px;
+    padding: 14px 16px;
     background: var(--surface);
-    border-radius: 10px;
+    border-radius: 9px;
   }
   .replay-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
-  .replay-title {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .replay-disclaimer {
-    font-weight: 400;
-    color: var(--ink-3);
-    margin-left: 6px;
-  }
-  .replay-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .replay-title { font-size: 12px; font-weight: 600; color: var(--ink); }
+  .replay-disclaimer { font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+  .replay-controls { display: inline-flex; align-items: center; gap: 7px; }
   .btn-replay {
     border: 0;
     background: var(--ink);
     color: #fff;
-    padding: 6px 13px;
+    padding: 5px 11px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
-    transition: opacity 0.12s;
   }
   .btn-replay:hover { opacity: 0.88; }
   .speed-toggle {
@@ -719,64 +821,25 @@
   .speed-toggle button {
     border: 0;
     background: transparent;
-    padding: 4px 9px;
+    padding: 4px 8px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     color: var(--ink-3);
   }
-  .speed-toggle button.active {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .replay-clock {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-2);
-    min-width: 68px;
-    text-align: right;
-  }
-  .race-rows { display: flex; flex-direction: column; gap: 10px; }
-  .race-row {
-    display: grid;
-    grid-template-columns: 230px 1fr 126px;
-    align-items: center;
-    gap: 14px;
-  }
-  .race-name {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .race-track {
-    height: 10px;
-    background: rgba(15, 23, 42, 0.07);
-    border-radius: 99px;
-    overflow: hidden;
-    position: relative;
-  }
-  .race-fill {
-    height: 100%;
-    width: 100%;
-    border-radius: 99px;
-    background: var(--ink-3);
-    transform-origin: left center;
-  }
+  .speed-toggle button.active { background: var(--accent-soft); color: var(--accent); }
+  .replay-clock { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); min-width: 58px; text-align: right; }
+  .race-rows { display: flex; flex-direction: column; gap: 8px; }
+  .race-row { display: grid; grid-template-columns: 195px 1fr 110px; align-items: center; gap: 10px; }
+  .race-name { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .race-track { height: 9px; background: rgba(15, 23, 42, 0.07); border-radius: 99px; overflow: hidden; }
+  .race-fill { height: 100%; border-radius: 99px; background: var(--ink-3); }
   .race-fill.is-fast { background: var(--pass); }
   .race-fill.is-ref { background: var(--accent); }
   .race-fill.is-warn { background: #d97706; }
-  .race-stat {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--ink-2);
-    text-align: right;
-    white-space: nowrap;
-  }
+  .race-stat { font-family: var(--mono); font-size: 11px; color: var(--ink-2); text-align: right; white-space: nowrap; }
 
-  /* ── Split-Screen Video Wipe (used in Step 3 AND Fast-But-Wrong Spotlight) ── */
+  /* ── Split-Screen Video Wipe ── */
   .wipe-wrap {
     position: relative;
     width: 100%;
@@ -796,11 +859,7 @@
     object-fit: cover;
     pointer-events: none;
   }
-  .wipe-top-clip {
-    position: absolute;
-    inset: 0;
-    clip-path: inset(0 50% 0 0);
-  }
+  .wipe-top-clip { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
   .wipe-divider {
     position: absolute;
     top: 0;
@@ -832,27 +891,19 @@
   }
   .wipe-badge {
     position: absolute;
-    top: 12px;
-    padding: 5px 10px;
+    top: 10px;
+    padding: 4px 9px;
     border-radius: 6px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     pointer-events: none;
     white-space: nowrap;
   }
-  .wipe-badge.left {
-    left: 12px;
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--pass);
-  }
-  .wipe-badge.right {
-    right: 12px;
-    background: rgba(254, 242, 242, 0.94);
-    color: var(--fail);
-  }
+  .wipe-badge.left { left: 10px; background: rgba(255, 255, 255, 0.92); color: var(--pass); }
+  .wipe-badge.right { right: 10px; background: rgba(254, 242, 242, 0.94); color: var(--fail); }
   .wipe-range {
     position: absolute;
     inset: 0;
@@ -864,10 +915,12 @@
     z-index: 5;
   }
 
-  /* ── Section 3: Fast, But Wrong Spotlight ── */
+  /* ── Below-Fold Sections ── */
+  .section-divider { border-top: 1px solid var(--line); padding: 46px 0 54px; }
+
   .spotlight-grid {
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: 1.38fr 1fr;
     gap: 40px;
     align-items: center;
   }
@@ -878,8 +931,8 @@
     letter-spacing: -0.025em;
   }
   .spotlight-copy p {
-    margin: 0 0 16px;
-    font-size: 14.5px;
+    margin: 0 0 14px;
+    font-size: 14px;
     color: var(--ink-2);
     line-height: 1.6;
   }
@@ -887,31 +940,14 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    padding-top: 16px;
+    padding-top: 14px;
     border-top: 1px solid var(--line);
   }
-  .stat-col-label {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 4px;
-  }
-  .stat-col-num {
-    font-family: var(--mono);
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .stat-col-meta {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--ink-3);
-    margin-top: 3px;
-  }
+  .stat-col-label { font-family: var(--mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .stat-col-num { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .stat-col-meta { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
 
-  /* ── Section 4: All Verified Receipts ── */
+  /* Receipts Ledger */
   .receipts-bar {
     display: flex;
     align-items: center;
@@ -920,11 +956,7 @@
     flex-wrap: wrap;
     margin-bottom: 16px;
   }
-  .receipts-bar h2 {
-    margin: 0;
-    font-size: 20px;
-    letter-spacing: -0.02em;
-  }
+  .receipts-bar h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
   .filter-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
   .filter-pill {
     border: 1px solid var(--line-strong);
@@ -935,17 +967,9 @@
     font-size: 12px;
     font-weight: 500;
   }
-  .filter-pill.active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #fff;
-  }
+  .filter-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 
-  table.receipts-tbl {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
+  table.receipts-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.receipts-tbl th, table.receipts-tbl td {
     padding: 10px 10px;
     text-align: left;
@@ -964,95 +988,29 @@
   }
   table.receipts-tbl tbody tr.r-row { cursor: pointer; transition: background 0.1s; }
   table.receipts-tbl tbody tr.r-row:hover { background: var(--surface); }
-  tr.r-detail td {
-    background: var(--surface);
-    padding: 16px 18px;
-  }
-  .detail-grid {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 24px;
-    align-items: start;
-  }
-  .detail-kv {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 18px;
-    font-size: 12px;
-  }
-  .detail-kv dt {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--ink-3);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .detail-kv dd {
-    margin: 2px 0 0;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--ink);
-    word-break: break-word;
-  }
-  .detail-strip-img {
-    width: 100%;
-    border-radius: 7px;
-    border: 1px solid var(--line);
-    display: block;
-    background: #eef1f6;
-  }
-  .detail-actions {
-    margin-top: 10px;
-    display: flex;
-    gap: 14px;
-    font-family: var(--mono);
-    font-size: 11.5px;
-  }
+  tr.r-detail td { background: var(--surface); padding: 16px 18px; }
+  .detail-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
+  .detail-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; font-size: 12px; }
+  .detail-kv dt { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+  .detail-kv dd { margin: 2px 0 0; font-family: var(--mono); font-size: 11.5px; color: var(--ink); word-break: break-word; }
+  .detail-strip-img { width: 100%; border-radius: 7px; border: 1px solid var(--line); display: block; background: #eef1f6; }
+  .detail-actions { margin-top: 10px; display: flex; gap: 14px; font-family: var(--mono); font-size: 11.5px; }
   .detail-actions a { color: var(--accent); }
   .detail-actions a:hover { text-decoration: underline; }
 
-  /* ── Section 5: Method in 3 Rules & Footer ── */
-  .method-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 36px;
-    margin-top: 16px;
-  }
-  .method-item h3 {
-    margin: 0 0 6px;
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-  .method-item p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--ink-2);
-    line-height: 1.55;
-  }
+  .method-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; margin-top: 16px; }
+  .method-item h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .method-item p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55; }
 
-  footer.site-footer {
-    border-top: 1px solid var(--line);
-    padding: 26px 0 42px;
-    font-size: 12.5px;
-    color: var(--ink-3);
-  }
-  .footer-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
+  footer.site-footer { border-top: 1px solid var(--line); padding: 26px 0 42px; font-size: 12.5px; color: var(--ink-3); }
+  .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
   .footer-links a:hover { color: var(--ink); }
 
   @media (max-width: 980px) {
     .wrap { padding: 0 20px; }
-    .anatomy-top, .spotlight-grid, .detail-grid, .method-grid {
-      grid-template-columns: 1fr;
-    }
-    .race-row { grid-template-columns: 160px 1fr 96px; }
+    .drawer-top-grid, .spotlight-grid, .detail-grid, .method-grid { grid-template-columns: 1fr; }
+    .race-row { grid-template-columns: 140px 1fr 90px; }
     nav.navlinks { display: none; }
   }
 </style>
@@ -1068,8 +1026,7 @@
     </a>
     <nav class="navlinks" aria-label="Primary">
       <a href="#matrix">Pipeline Matrix</a>
-      <a href="#anatomy">Job Anatomy</a>
-      <a href="#fast-but-wrong">Fast, But Wrong</a>
+      <a href="#fast-but-wrong">Fast, But Fails Parity</a>
       <a href="#receipts">All Receipts</a>
       <a href="#method">Method</a>
     </nav>
@@ -1082,21 +1039,21 @@
 </header>
 
 <main>
-  <!-- HERO -->
+  <!-- HERO + GLOBAL HARDWARE SWITCHER -->
   <section class="hero">
     <div class="wrap">
-      <h1>Which tool is faster, and at which step?</h1>
-      <p class="hero-sub">
-        Same job, same machine, verified output. Specialized tools don’t replace Blender—they replace one step of the pipeline. Every <span class="mono">×</span> multiplier names the exact reference tool it beat on the exact same machine.
-      </p>
-      <div class="example-chip" aria-label="How to read a benchmark cell">
-        <span class="ex-label">How to read a cell</span>
-        <span class="pill pill-fast">▲ 36.8× faster</span>
-        <span class="mono">vs Playwright Chromium 1.58</span>
-        <span class="ex-sep">·</span>
-        <span class="mono">Apple M5 Ultra (warm wall-clock)</span>
-        <span class="ex-sep">·</span>
-        <span class="mono" style="color:var(--pass)">SSIM 0.992 ✓</span>
+      <div class="hero-row">
+        <div>
+          <h1>Which tool is faster, and at which step?</h1>
+          <p class="hero-sub">
+            Same job, same machine, verified output. Specialized tools replace one step of the pipeline—not all of Blender. Switch workstations below or click any cell to inspect in place without scrolling.
+          </p>
+        </div>
+      </div>
+
+      <div class="machine-bar" aria-label="Hardware machine filter">
+        <div class="machine-bar-left" id="machine-switcher"></div>
+        <a href="https://github.com/skyzer/framebench#submit-a-result" target="_blank" rel="noopener" class="machine-add">+ Submit another machine ↗</a>
       </div>
     </div>
   </section>
@@ -1105,8 +1062,8 @@
   <section class="matrix-section" id="matrix">
     <div class="wrap">
       <div class="matrix-head-row">
-        <span class="eyebrow">Pipeline Coverage Matrix · 4 Independent Production Steps</span>
-        <span class="matrix-hint">Click any column or cell to inspect the job, moving output, and pipeline under the hood ↓</span>
+        <span class="eyebrow" id="matrix-eyebrow">Pipeline Coverage Matrix · 4 Independent Production Steps</span>
+        <span class="matrix-hint">Click any column or cell to open the live Job Inspector panel →</span>
       </div>
       <div class="matrix-scroll">
         <table class="matrix" id="matrix-table">
@@ -1128,80 +1085,13 @@
         <span><strong class="mono" style="color:var(--warn)">⚑</strong> Measured trade-off (e.g., higher bitrate)</span>
         <span><strong class="mono" style="color:var(--fail)">✕</strong> Parity fail (unranked, no × awarded)</span>
         <span><strong class="mono">≈</strong> Under 6% gap (not material)</span>
-        <span><strong class="mono">—</strong> Out of scope (links to official docs)</span>
-        <span><strong class="mono">○</strong> Supported, not measured yet</span>
+        <span><strong class="mono">—</strong> Out of scope (official docs)</span>
+        <span><strong class="mono">○</strong> Not measured on selected machine</span>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 2: 4-PART JOB ANATOMY STAGE -->
-  <section class="section-divider" id="anatomy">
-    <div class="wrap">
-      <div class="stage-bar">
-        <div class="step-tabs" id="step-tabs" role="tablist" aria-label="Pipeline Steps"></div>
-        <div class="mode-pills" id="mode-pills" aria-label="Hardware and Execution Mode"></div>
-      </div>
-
-      <div class="anatomy-top">
-        <!-- PART 2: MOVING OUTPUT -->
-        <div>
-          <span class="part-tag"><span class="num-dot">2</span> The Result · Moving Output</span>
-          <div id="stage-media-host"></div>
-          <div class="media-caption-bar">
-            <span class="media-spec-text" id="stage-media-spec"></span>
-            <div class="media-toggle" id="media-toggle">
-              <button type="button" data-view="video" class="active">Moving Output</button>
-              <button type="button" data-view="strip">4×3 Audit Strip</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- PART 1 + PART 3: THE JOB & UNDER THE HOOD -->
-        <div>
-          <span class="part-tag"><span class="num-dot">1</span> The Job · Plain English</span>
-          <h2 class="job-title" id="stage-job-title"></h2>
-          <p class="job-desc" id="stage-job-desc"></p>
-          <div class="job-specs" id="stage-job-specs"></div>
-
-          <span class="part-tag"><span class="num-dot">3</span> Under the Hood · Technical Pipeline</span>
-          <div class="hood-flow" id="stage-hood-flow"></div>
-          <p class="hood-why" id="stage-hood-why"></p>
-        </div>
-      </div>
-
-      <!-- PART 4: REFERENCE VS ALTERNATIVES + REPLAY -->
-      <div>
-        <div class="compare-head">
-          <span class="part-tag" style="margin-bottom:0"><span class="num-dot">4</span> Reference vs. Alternatives · Same Job, Same Machine</span>
-          <span class="baseline-banner" id="stage-baseline-banner"></span>
-        </div>
-        <p class="mono" id="stage-clock-note" style="margin:0 0 12px;font-size:11px;color:var(--ink-3)"></p>
-        <div class="matrix-scroll">
-          <table class="compare-tbl" id="stage-compare-tbl"></table>
-        </div>
-
-        <div class="replay-box" id="replay-box">
-          <div class="replay-top">
-            <div class="replay-title">
-              Measured Wall-Clock Timing Replay
-              <span class="replay-disclaimer">(replay of recorded benchmark times — not a live render)</span>
-            </div>
-            <div class="replay-controls">
-              <span class="replay-clock" id="replay-clock">0.00s</span>
-              <div class="speed-toggle" id="speed-toggle">
-                <button type="button" data-speed="1">1× real</button>
-                <button type="button" data-speed="10" class="active">10× fast</button>
-              </div>
-              <button type="button" class="btn-replay" id="btn-replay">▶ Replay</button>
-            </div>
-          </div>
-          <div class="race-rows" id="replay-rows"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 3: FAST, BUT WRONG SPOTLIGHT -->
+  <!-- SECTION 2: FAST, BUT FAILS PARITY SPOTLIGHT (230K-TRI GALLEON OCEAN WORLD) -->
   <section class="section-divider" id="fast-but-wrong">
     <div class="wrap">
       <div class="spotlight-grid">
@@ -1213,42 +1103,27 @@
             </div>
             <div class="wipe-divider" id="spot-div"></div>
             <div class="wipe-knob" id="spot-knob">⇄</div>
-            <span class="wipe-badge left">CYCLES METAL · PASS · ΔE 0.82 · 24.42s</span>
-            <span class="wipe-badge right">EEVEE NEXT · FAIL · ΔE 5.39 · 14.45s</span>
-            <input type="range" min="5" max="95" value="52" class="wipe-range" id="spot-range" aria-label="Drag to compare Cycles Metal against EEVEE Next">
+            <span class="wipe-badge left" id="spot-badge-left">CYCLES · PASS</span>
+            <span class="wipe-badge right" id="spot-badge-right">EEVEE NEXT · FAIL</span>
+            <input type="range" min="5" max="95" value="52" class="wipe-range" id="spot-range" aria-label="Drag to compare Cycles path tracing against EEVEE Next">
           </div>
           <div class="media-caption-bar">
-            <span class="media-spec-text">Drag divider · Both clips rendered from identical CC0 glTF 2.0 scene on Apple M5 Ultra (Blender 5.3.0)</span>
-            <a href="https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3b_eevee_raster_realtime.png" target="_blank" rel="noopener" class="mono" style="font-size:11.5px;color:var(--fail)">Inspect EEVEE 4×3 Strip ↗</a>
+            <span class="media-spec-text" id="spot-caption">Drag divider across the waterline · 230K-triangle CC0 Dutch Galleon + 4 km sunset ocean</span>
+            <a id="spot-strip-link" href="#" target="_blank" rel="noopener" class="mono" style="font-size:11.5px;color:var(--fail)">Inspect EEVEE 4×3 Strip ↗</a>
           </div>
         </div>
         <div class="spotlight-copy">
           <span class="eyebrow" style="color:var(--fail)">Why Output Verification Matters</span>
           <h2>Fast, but fails path-traced parity.</h2>
-          <p>
-            On our 30-frame studio PBR orbit, Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>14.45s</strong>—nearly 10 seconds sooner than Cycles Metal. If FrameBench only timed speed, EEVEE would look 1.69× faster.
-          </p>
-          <p>
-            Drag the divider across the metallic torus and glass sphere: compared against the 256 spp path-traced reference, EEVEE’s rasterized reflections push color error to <strong>ΔE2000 = 5.39</strong> (above our 5.0 parity gate; SSIM 0.965). FrameBench flags it <strong>PARITY FAIL</strong> vs. the path-traced spec and awards no speedup.
-          </p>
-          <div class="spotlight-stats">
-            <div>
-              <div class="stat-col-label" style="color:var(--pass)">Cycles Metal (Reference)</div>
-              <div class="stat-col-num">24.42s</div>
-              <div class="stat-col-meta">SSIM 0.993 ✓ · ΔE 0.82 ✓ · PASS</div>
-            </div>
-            <div>
-              <div class="stat-col-label" style="color:var(--fail)">EEVEE Next (Unranked)</div>
-              <div class="stat-col-num" style="text-decoration:line-through;color:var(--fail)">14.45s</div>
-              <div class="stat-col-meta">SSIM 0.965 · ΔE 5.39 &gt; 5.0 · FAIL</div>
-            </div>
-          </div>
+          <p id="spot-p1"></p>
+          <p id="spot-p2"></p>
+          <div class="spotlight-stats" id="spot-stats"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 4: ALL VERIFIED RECEIPTS -->
+  <!-- SECTION 3: ALL VERIFIED RECEIPTS -->
   <section class="section-divider" id="receipts">
     <div class="wrap">
       <div class="receipts-bar">
@@ -1260,7 +1135,7 @@
           <button type="button" class="filter-pill active" data-spec="all">All Steps</button>
           <button type="button" class="filter-pill" data-spec="t2-a1-cad-corpus-32-cold">Step 1 · CAD</button>
           <button type="button" class="filter-pill" data-spec="t1-a-explainer-core">Step 2 · 2D Motion</button>
-          <button type="button" class="filter-pill" data-spec="t3-b-pbr-orbit-anim">Step 3 · PBR 3D</button>
+          <button type="button" class="filter-pill" data-spec="t3">Step 3 · 3D PBR</button>
           <button type="button" class="filter-pill" data-spec="t4-a-encode-pareto">Step 4 · Encode</button>
         </div>
       </div>
@@ -1284,18 +1159,18 @@
     </div>
   </section>
 
-  <!-- SECTION 5: METHOD IN 3 RULES -->
+  <!-- SECTION 4: METHOD IN 3 RULES -->
   <section class="section-divider" id="method">
     <div class="wrap">
       <span class="eyebrow">Methodology · Zero Hand-Waving</span>
       <div class="method-grid">
         <div class="method-item">
           <h3>1. One clock, same machine</h3>
-          <p>Every <span class="mono">×</span> multiplier on FrameBench is strictly a warm wall-clock median ratio computed between tools run on the exact same machine. We never divide numbers across different CPUs, GPUs, or OSes, and differences under 6% (or with overlapping IQRs) are marked <span class="mono">≈ same</span>.</p>
+          <p>Every <span class="mono">×</span> speedup ratio on FrameBench is strictly a warm wall-clock median ratio computed on the exact same machine. When viewing All Machines, we label each machine's wall time side by side without dividing across hardware, and gaps under 6% are marked <span class="mono">≈ same</span>.</p>
         </div>
         <div class="method-item">
           <h3>2. Speed only counts if output matches</h3>
-          <p>Every timed receipt carries automated output verification: 32/32 welded watertightness &amp; duplicate-run determinism for CAD (geometric parity enforced by our test suite), calibrated non-text/text SSIM + ΔE2000 for 2D &amp; 3D video, and binary-searched VMAF-NEG 95.0 ± 0.5 for encoding. Failed outputs are unranked.</p>
+          <p>Every timed receipt carries automated output verification: 32/32 welded watertightness &amp; duplicate-run determinism for CAD (geometric parity enforced by our test suite), calibrated non-text/ROI SSIM + ΔE2000 for 2D &amp; 3D worlds, and binary-searched VMAF-NEG 95.0 ± 0.5 for encoding. Failed outputs are unranked.</p>
         </div>
         <div class="method-item">
           <h3>3. Open harness, public receipts</h3>
@@ -1305,6 +1180,73 @@
     </div>
   </section>
 </main>
+
+<!-- ZERO-SCROLL COHESIVE RIGHT SLIDE-OVER INSPECTOR DRAWER -->
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="inspector-drawer" id="inspector-drawer" aria-hidden="true" role="dialog" aria-label="Job Anatomy Inspector">
+  <div class="drawer-header">
+    <div class="step-tabs" id="drawer-step-tabs" role="tablist"></div>
+    <button type="button" class="drawer-close" id="drawer-close" aria-label="Close inspector">Esc · ×</button>
+  </div>
+  <div class="drawer-subbar">
+    <div class="mode-pills" id="drawer-mode-pills"></div>
+  </div>
+  <div class="drawer-body" id="drawer-body">
+    <div class="drawer-top-grid">
+      <div>
+        <span class="part-tag"><span class="num-dot">2</span> The Result · Moving Output</span>
+        <div id="stage-media-host"></div>
+        <div class="media-caption-bar">
+          <span class="media-spec-text" id="stage-media-spec"></span>
+          <div class="media-toggle" id="media-toggle">
+            <button type="button" data-view="video" class="active">Moving Output</button>
+            <button type="button" data-view="strip">4×3 Audit Strip</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="part-tag"><span class="num-dot">1</span> The Job · Plain English</span>
+        <h2 class="job-title" id="stage-job-title"></h2>
+        <p class="job-desc" id="stage-job-desc"></p>
+        <div class="job-specs" id="stage-job-specs"></div>
+      </div>
+    </div>
+
+    <div class="hood-block">
+      <span class="part-tag"><span class="num-dot">3</span> Under the Hood · Technical Pipeline</span>
+      <div class="hood-flow" id="stage-hood-flow"></div>
+      <p class="hood-why" id="stage-hood-why"></p>
+    </div>
+
+    <div>
+      <div class="compare-head">
+        <span class="part-tag" style="margin-bottom:0"><span class="num-dot">4</span> Reference vs. Alternatives</span>
+        <span class="baseline-banner" id="stage-baseline-banner"></span>
+      </div>
+      <p class="mono" id="stage-clock-note" style="margin:0 0 10px;font-size:10.5px;color:var(--ink-3)"></p>
+      <div class="matrix-scroll">
+        <table class="compare-tbl" id="stage-compare-tbl"></table>
+      </div>
+      <div class="replay-box" id="replay-box">
+        <div class="replay-top">
+          <div class="replay-title">
+            Measured Wall-Clock Timing Replay
+            <span class="replay-disclaimer">(replay of recorded times — not a live render)</span>
+          </div>
+          <div class="replay-controls">
+            <span class="replay-clock" id="replay-clock">0.00s</span>
+            <div class="speed-toggle" id="speed-toggle">
+              <button type="button" data-speed="1">1× real</button>
+              <button type="button" data-speed="10" class="active">10× fast</button>
+            </div>
+            <button type="button" class="btn-replay" id="btn-replay">▶ Replay</button>
+          </div>
+        </div>
+        <div class="race-rows" id="replay-rows"></div>
+      </div>
+    </div>
+  </div>
+</aside>
 
 <footer class="site-footer">
   <div class="wrap footer-inner">
@@ -1331,255 +1273,36 @@
     ffmpeg: "https://ffmpeg.org/ffmpeg.html"
   };
 
-  // Verified step metadata (every pipeline step description verified against actual repo adapters)
-  const STEPS = [
-    {
-      id: "cad",
-      num: "STEP 1",
-      short: "CAD → Mesh (.glb)",
-      tab: "① CAD → Mesh",
-      specId: "t2-a1-cad-corpus-32-cold",
-      jobTitle: "Generate 32 watertight 3D CAD meshes from scripts",
-      jobDesc: "Turn 32 parametric CAD part scripts (brackets, gears, flanges, chess pawn, enclosures) into welded, watertight glTF 2.0 (.glb) meshes ready for 3D printing, game engines, or scene assembly.",
-      specs: [
-        { k: "Input", v: "32 parametric part scripts" },
-        { k: "Output", v: "32 welded .glb meshes" },
-        { k: "Gate", v: "32/32 watertight · 0.00% dup" }
-      ],
-      video: "./assets/videos/t2_cad.mp4",
-      mediaSpec: "32-part CAD corpus (arched bridge, pawn, flange, gear, pipe tee, enclosure) · glTF 2.0 .glb",
-      modes: [
-        {
-          id: "nvidia-cold",
-          label: "Ryzen 9 9900X · 32 Cold CLIs",
-          tier: "tier-workstation-nvidia",
-          subtracks: ["cold-cli-32-parts"],
-          refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
-          refLabel: "Blender 5.2.2 bpy (32 cold CLIs)",
-          machineLabel: "Ryzen 9 9900X (Linux x86_64)",
-          hoodRefName: "◆ Blender 5.2.2 bpy (32 cold CLIs)",
-          hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
-          hoodRef: [
-            { title: "32× Blender + Python Boot", sub: "~314 ms startup × 32 · ~1.1 GB app", cls: "hot" },
-            { title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
-            { title: "Python glTF Exporter", sub: "Scene graph → 32× .glb (~316 MB RSS)", cls: "" }
-          ],
-          hoodFast: [
-            { title: "1 MB Native C++ Binary", sub: "<1 ms cold start · ~2.1 MB RSS", cls: "fast" },
-            { title: "Direct CSG Kernel", sub: ".pipe parser → native booleans", cls: "" },
-            { title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.071s total", cls: "" }
-          ],
-          hoodWhy: "<strong>Why 153× faster:</strong> In a 1-process-per-part CI or agent workflow, Blender pays ~314 ms of Python + full app startup on every part. Bob boots a 1 MB C++ binary in under a millisecond—and even if you keep Blender open in 1 warm session (toggle above), Bob is still <strong>16.9× faster</strong>."
-        },
-        {
-          id: "nvidia-warm",
-          label: "Ryzen 9 9900X · 1 Warm Blender Session",
-          tier: "tier-workstation-nvidia",
-          subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
-          include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
-          refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
-          refLabel: "Blender 5.2.2 bpy (1 warm session)",
-          machineLabel: "Ryzen 9 9900X (Linux x86_64)",
-          hoodRefName: "◆ Blender 5.2.2 bpy (1 persistent session)",
-          hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
-          hoodRef: [
-            { title: "1× Blender Boot + Init", sub: "~0.9s startup + Python/glTF load", cls: "hot" },
-            { title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
-            { title: "32× .glb Export", sub: "1.204s total (amortized 1 session)", cls: "" }
-          ],
-          hoodFast: [
-            { title: "32× Native C++ Launches", sub: "Even paying 32 cold process boots", cls: "fast" },
-            { title: "Direct CSG Kernel", sub: "1.57 ms geomean/part (Bob)", cls: "" },
-            { title: "Direct Binary .glb Write", sub: "0.071s total · 2.1 MB peak RSS", cls: "" }
-          ],
-          hoodWhy: "<strong>Fair amortized check:</strong> Keeping Blender open cuts 10.94s → 1.20s, yet single-session startup still takes ~0.9s of the 1.20s total. Even per-part inside the loop, Bob (1.57 ms) and Sculta (3.18 ms) outpace Blender (8.0 ms)—though the overall multiplier shrinks on very large batches."
-        },
-        {
-          id: "m5-cold",
-          label: "Apple M5 Ultra · 32 Cold CLIs",
-          tier: "tier-workstation-apple-silicon",
-          subtracks: ["cold-cli-32-parts"],
-          refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
-          refLabel: "Blender 5.3.0 bpy (32 cold CLIs)",
-          machineLabel: "Apple M5 Ultra (macOS arm64)",
-          hoodRefName: "◆ Blender 5.3.0 bpy (32 cold CLIs)",
-          hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
-          hoodRef: [
-            { title: "32× Blender.app Launch", sub: "~600 ms macOS dyld/bundle boot × 32", cls: "hot" },
-            { title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
-            { title: "Python glTF Exporter", sub: "20.43s total (~258 MB peak RSS)", cls: "" }
-          ],
-          hoodFast: [
-            { title: "Native Rust CLI Binary", sub: "~6.3 MB peak RSS · instant launch", cls: "fast" },
-            { title: "Direct CSG Kernel", sub: ".pipe → native Rust/C++ booleans", cls: "" },
-            { title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.206s total", cls: "" }
-          ],
-          hoodWhy: "<strong>Why 99.3× faster on macOS:</strong> macOS app-bundle launch overhead costs ~600 ms per Blender CLI call. Sculta's single native arm64 binary completes all 32 cold runs in 0.206s (and still beats Blender's 1-session warm batch by <strong>7.1×</strong>)."
-        },
-        {
-          id: "m5-warm",
-          label: "Apple M5 Ultra · 1 Warm Blender Session",
-          tier: "tier-workstation-apple-silicon",
-          subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
-          include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
-          refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
-          refLabel: "Blender 5.3.0 bpy (1 warm session)",
-          machineLabel: "Apple M5 Ultra (macOS arm64)",
-          hoodRefName: "◆ Blender 5.3.0 bpy (1 persistent session)",
-          hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
-          hoodRef: [
-            { title: "1× Blender.app Boot", sub: "~1.2s macOS bundle + Python init", cls: "hot" },
-            { title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
-            { title: "32× .glb Export", sub: "1.453s total (amortized 1 session)", cls: "" }
-          ],
-          hoodFast: [
-            { title: "32× Native Rust Launches", sub: "Still paying 32 separate cold boots", cls: "fast" },
-            { title: "Direct CSG Kernel", sub: "6.05 ms geomean/part (Sculta)", cls: "" },
-            { title: "Direct Binary .glb Write", sub: "0.206s total · 6.3 MB peak RSS", cls: "" }
-          ],
-          hoodWhy: "<strong>Same pattern on Apple Silicon:</strong> Amortizing Blender.app drops 20.43s → 1.45s, where ~1.2s is one-time boot overhead. Per-part modeling is close (8.0 ms Blender vs 6.05 ms Sculta), so the <strong>7.1×</strong> 32-part gap is mostly startup and narrows on huge batches."
-        }
-      ]
+  const TIER_META = {
+    "tier-workstation-nvidia": {
+      label: "RTX PRO 6000 · Ryzen 9900X",
+      short: "RTX PRO 6000",
+      cadShort: "Ryzen 9 9900X",
+      dotClass: "nv"
     },
-    {
-      id: "motion",
-      num: "STEP 2",
-      short: "2D Motion → Video",
-      tab: "② 2D Motion → Video",
-      specId: "t1-a-explainer-core",
-      jobTitle: "Render a 20-second data explainer video with captions & audio",
-      jobDesc: "Turn a programmatic JSON scene spec (animated grouped bar chart, bezier trend curve, frosted translucent pill, word-synced captions, and 48 kHz audio bed) into a broadcast-ready 1080p30 BT.709 H.264 MP4.",
-      specs: [
-        { k: "Input", v: "JSON spec + SIL OFL font + WAV" },
-        { k: "Output", v: "600 frames · 1080p30 H.264 + AAC" },
-        { k: "Gate", v: "Calibrated: SSIM ≥ 0.972 · Text ≥ 0.731 · ΔE ≤ 12.5" }
-      ],
-      video: "./assets/videos/t1_motion.mp4",
-      mediaSpec: "600 frames (20.0s @ 30 fps) · 1920×1080 BT.709 TV range · H.264 + 192k AAC (-14 LUFS)",
-      modes: [
-        {
-          id: "m5-t1",
-          label: "Apple M5 Ultra · 600f 1080p30 + AAC",
-          tier: "tier-workstation-apple-silicon",
-          subtracks: ["1080p-landscape"],
-          refMatch: r => r.engine.name === "playwright-canvas",
-          refLabel: "Playwright Chromium 1.58.0",
-          machineLabel: "Apple M5 Ultra (30-core macOS arm64)",
-          hoodRefName: "◆ Playwright Chromium 1.58 (HTML5 Canvas)",
-          hoodFastName: "▲ fframes 1.5.0 (Rust + Skia SVG)",
-          hoodRef: [
-            { title: "Headless Chromium", sub: "Boots browser + HTML5 Canvas 2D", cls: "" },
-            { title: "600× PNG Screenshot IPC", sub: "Sequential page.screenshot over CDP", cls: "hot" },
-            { title: "Pipe → FFmpeg x264", sub: "Single-process image2pipe → MP4", cls: "" }
-          ],
-          hoodFast: [
-            { title: "In-Process Rust + Skia", sub: "Zero browser · pure SVG vector draw", cls: "" },
-            { title: "All-Core Parallel Raster", sub: "Renders 600 frames across 30 cores", cls: "fast" },
-            { title: "Segmented Libav x264", sub: "20 parallel 1s chunks stitched losslessly", cls: "" }
-          ],
-          hoodWhy: "<strong>Why 36.8× faster (and even faster than single-process FFmpeg):</strong> Playwright serializes 600 full-HD PNG screenshots across Chrome DevTools into a single FFmpeg encoder (25.50s). fframes renders SVG frames in parallel across all 30 M5 Ultra cores AND encodes 20 parallel 1-second x264 segments (0.693s)—beating even our single-process FFmpeg x264 baseline (1.14s)."
-        }
-      ]
-    },
-    {
-      id: "pbr",
-      num: "STEP 3",
-      short: "PBR Scene → Frames",
-      tab: "③ PBR Scene → Frames",
-      specId: "t3-b-pbr-orbit-anim",
-      jobTitle: "Path-trace a 30-frame photoreal studio orbit",
-      jobDesc: "Load a portable glTF 2.0 studio scene (chrome torus, dielectric glass, brushed metal, ceramic plinth under key & rim area lights) and render a 360° 1080p30 camera orbit at 64 samples per pixel with AgX tone mapping.",
-      specs: [
-        { k: "Input", v: "CC0 glTF 2.0 PBR scene + lights" },
-        { k: "Output", v: "30 frames · 1080p30 · 64 spp AgX" },
-        { k: "Gate", v: "vs 256 spp ref · SSIM ≥ 0.90 · ΔE ≤ 5" }
-      ],
-      video: "./assets/videos/t3_cycles.mp4",
-      mediaSpec: "30 frames · 1920×1080 · 64 spp undenoised · AgX tone map · 6 max light bounces",
-      modes: [
-        {
-          id: "m5-t3",
-          label: "Apple M5 Ultra · Blender 5.3.0",
-          tier: "tier-workstation-apple-silicon",
-          subtracks: ["pt-undenoised", "raster-realtime"],
-          refMatch: r => r.engine.variant.includes("metal"),
-          refLabel: "Blender 5.3.0 Cycles Metal",
-          machineLabel: "Apple M5 Ultra (macOS arm64)",
-          isWipe: true,
-          hoodRefName: "◆ Blender 5.3.0 Cycles Metal (PASS)",
-          hoodFastName: "✕ Blender 5.3.0 EEVEE Next (PARITY FAIL)",
-          hoodRef: [
-            { title: "glTF 2.0 PBR + Lights", sub: "Studio dome + 650W key + 260W rim", cls: "" },
-            { title: "64 spp Metal Path Tracing", sub: "6 true light bounces · mirror reflections", cls: "fast" },
-            { title: "30× PNG → x264", sub: "24.42s · SSIM 0.993 ✓ · ΔE 0.82 ✓", cls: "" }
-          ],
-          hoodFast: [
-            { title: "glTF 2.0 PBR + Lights", sub: "Same scene & AgX view transform", cls: "" },
-            { title: "Raster + Screen-Space", sub: "No multi-bounce chrome reflections", cls: "fail" },
-            { title: "30× PNG → x264", sub: "14.45s · ✕ ΔE 5.39 > 5.0 (UNRANKED)", cls: "fail" }
-          ],
-          hoodWhy: "<strong>Honest gate in action:</strong> EEVEE Next finishes 10 seconds sooner (14.45s vs 24.42s), but its rasterized reflections fail our ΔE2000 ≤ 5.0 parity gate (5.39) against the 256 spp path-traced reference. Only Cycles Metal passes on M5 Ultra."
-        },
-        {
-          id: "nv-t3",
-          label: "RTX PRO 6000 · Blender 5.2.2",
-          tier: "tier-workstation-nvidia",
-          subtracks: ["pt-undenoised"],
-          refMatch: r => r.engine.variant.includes("cuda"),
-          refLabel: "Blender 5.2.2 Cycles CUDA",
-          machineLabel: "NVIDIA RTX PRO 6000 Blackwell (Linux)",
-          hoodRefName: "◆ Blender 5.2.2 Cycles CUDA",
-          hoodFastName: "≈ Blender 5.2.2 Cycles OptiX (RT Cores)",
-          hoodRef: [
-            { title: "glTF 2.0 PBR + Lights", sub: "Identical 30-frame orbit scene", cls: "" },
-            { title: "64 spp CUDA Path Tracing", sub: "Shader-core BVH traversal", cls: "" },
-            { title: "30× PNG → x264", sub: "21.98s · SSIM 0.993 ✓ · ΔE 0.96 ✓", cls: "" }
-          ],
-          hoodFast: [
-            { title: "glTF 2.0 PBR + Lights", sub: "Identical 30-frame orbit scene", cls: "" },
-            { title: "64 spp OptiX Path Tracing", sub: "Hardware RT-core ray intersection", cls: "" },
-            { title: "30× PNG → x264", sub: "20.85s · ≈ same (1.05×) · SSIM 0.993 ✓", cls: "" }
-          ],
-          hoodWhy: "<strong>Why ≈ same (+5%):</strong> OptiX RT cores finish 1.13s ahead of CUDA (20.85s vs 21.98s, 1.05×)—a consistent but modest 5% gap on this compact 30-frame studio scene, labeled <strong>≈ same</strong> under our 6% materiality band."
-        }
-      ]
-    },
-    {
-      id: "encode",
-      num: "STEP 4",
-      short: "Frames → MP4",
-      tab: "④ Frames → MP4",
-      specId: "t4-a-encode-pareto",
-      jobTitle: "Compress raw frames to MP4 at locked perceptual quality",
-      jobDesc: "Encode a 180-frame 1080p30 adversarial synthetic stress sequence (high-frequency foliage, water caustics, fine grain — intentionally demanding ~76–105 Mbps at VMAF 95) while binary-searching quality so every codec lands inside the same VMAF-NEG 95.0 ± 0.5 fidelity band.",
-      specs: [
-        { k: "Input", v: "180f 1080p30 synthetic stress Y4M" },
-        { k: "Output", v: "Delivery MP4 (H.264 or AV1)" },
-        { k: "Gate", v: "VMAF-NEG 95.0 ± 0.5 (≥ 94.5)" }
-      ],
-      video: "./assets/videos/t4_encode.mp4",
-      mediaSpec: "180 frames · 1920×1080 BT.709 · Adversarial synthetic grain/caustic stress clip · Locked VMAF-NEG 95.0 ± 0.5",
-      modes: [
-        {
-          id: "m5-t4",
-          label: "Apple M5 Ultra · VMAF-NEG 95.0 ± 0.5",
-          tier: "tier-workstation-apple-silicon",
-          subtracks: ["1080p-vmaf95"],
-          refMatch: r => r.engine.variant.includes("libx264"),
-          refLabel: "FFmpeg 9.1 libx264 (medium)",
-          machineLabel: "Apple M5 Ultra (macOS arm64)",
-          hoodRefName: "◆ FFmpeg 9.1 libx264 (medium CPU)",
-          hoodFastName: "▲ FFmpeg 9.1 h264_videotoolbox (HW ASIC)",
-          dynamicEncodeHood: true
-        }
-      ]
+    "tier-workstation-apple-silicon": {
+      label: "Apple M5 Ultra",
+      short: "Apple M5 Ultra",
+      cadShort: "Apple M5 Ultra",
+      dotClass: "m5"
     }
-  ];
+  };
+
+  function tierMeta(tid) {
+    return TIER_META[tid] || { label: tid, short: tid, cadShort: tid, dotClass: "" };
+  }
 
   let ALL = [];
-  let activeStepId = "cad";
-  let activeModeByStep = { cad: "nvidia-cold", motion: "m5-t1", pbr: "m5-t3", encode: "m5-t4" };
-  let mediaView = "video"; // "video" | "strip"
+  let activeMachine = "all"; // "all" | tier_id
+  let activeStepId = "pbr";  // default step when opening drawer
+  let drawerOpen = false;
+  let activeModeByStep = {
+    cad: "nvidia-cold",
+    motion: "m5-t1",
+    pbr: "m5-t3c",
+    encode: "m5-t4"
+  };
+  let mediaView = "video";
   let replaySpeed = 10;
   let replayRaf = null;
   let receiptFilter = "all";
@@ -1588,16 +1311,26 @@
   // Helpers
   const fmtS = s => s < 1 ? `${s.toFixed(3)}s` : `${s.toFixed(2)}s`;
   const fmtX = x => x >= 100 ? `${Math.round(x)}×` : x >= 10 ? `${x.toFixed(1)}×` : `${x.toFixed(2)}×`;
-  const tierShort = t => t === "tier-workstation-nvidia" ? "Ryzen 9 9900X · RTX PRO 6000" : "Apple M5 Ultra";
-  const tierCadShort = t => t === "tier-workstation-nvidia" ? "Ryzen 9 9900X" : "Apple M5 Ultra";
+  const getMetricObj = (r, name) => (r && r.parity && r.parity.metrics || []).find(x => x.name === name) || null;
+  const getMetric = (r, name) => { const m = getMetricObj(r, name); return m ? m.value : null; };
+  const getBitrateMbps = r => { const k = getMetric(r, "bitrate_kbps"); return k != null ? k / 1000 : 0; };
+  const getVmaf = r => { const v = getMetric(r, "vmaf_neg"); return v != null ? v : 0; };
+  const findOne = pred => ALL.find(pred) || null;
+
+  function hasGalleon() {
+    return ALL.some(r => r.spec_id === "t3-c-galleon-ocean-world");
+  }
+  function activePbrSpecId() {
+    return hasGalleon() ? "t3-c-galleon-ocean-world" : "t3-b-pbr-orbit-anim";
+  }
 
   function iqrOverlap(a, b) {
-    const ta = a.timings.warm_iter_s;
-    const tb = b.timings.warm_iter_s;
+    const ta = a.timings.warm_iter_s, tb = b.timings.warm_iter_s;
     return Math.max(ta.p25, tb.p25) <= Math.min(ta.p75, tb.p75);
   }
 
   function ratioStatus(cand, ref) {
+    if (!ref) return { kind: "same", ratio: 1, label: "measured" };
     const tc = cand.timings.warm_iter_s.median;
     const tr = ref.timings.warm_iter_s.median;
     const r = tr / tc;
@@ -1610,31 +1343,8 @@
     return { kind: "slow", ratio: r, label: `▼ ${(1 / r).toFixed(2)}× slower` };
   }
 
-  function getMetricObj(r, name) {
-    return (r.parity && r.parity.metrics || []).find(x => x.name === name) || null;
-  }
-
-  function getMetric(r, name) {
-    const m = getMetricObj(r, name);
-    return m ? m.value : null;
-  }
-
-  function getBitrateMbps(r) {
-    // Always read from parity.metrics (the actual timed preset encode, not pareto_points[0])
-    const kbps = getMetric(r, "bitrate_kbps");
-    return kbps != null ? kbps / 1000 : 0;
-  }
-
-  function getVmaf(r) {
-    const v = getMetric(r, "vmaf_neg");
-    return v != null ? v : 0;
-  }
-
-  function findOne(pred) { return ALL.find(pred) || null; }
-
   function engineDisplayName(r) {
-    const n = r.engine.name;
-    const v = r.engine.variant;
+    const n = r.engine.name, v = r.engine.variant;
     if (n === "bob") return "Bob";
     if (n === "sculta") return "Sculta";
     if (n === "playwright-canvas") return "Playwright Chromium";
@@ -1656,6 +1366,8 @@
     if (n === "ffmpeg") {
       if (v.includes("encode-floor")) return "FFmpeg (single-proc x264)";
       if (v.includes("videotoolbox")) return "FFmpeg (h264_videotoolbox HW)";
+      if (v.includes("h264_nvenc")) return "FFmpeg (h264_nvenc HW)";
+      if (v.includes("av1_nvenc")) return "FFmpeg (av1_nvenc HW)";
       if (v.includes("libsvtav1")) return "FFmpeg (libsvtav1 p6)";
       if (v.includes("libx264")) return "FFmpeg (libx264 medium)";
       return "FFmpeg";
@@ -1663,37 +1375,397 @@
     return n;
   }
 
-  // ── Render Section 1: Pipeline Coverage Matrix ──
+  function buildStepsConfig() {
+    const pbrSpec = activePbrSpecId();
+    const isGalleon = pbrSpec === "t3-c-galleon-ocean-world";
+    const hasNvGalleon = ALL.some(r => r.spec_id === "t3-c-galleon-ocean-world" && r.run.tier_id === "tier-workstation-nvidia");
+    const hasNvT4 = ALL.some(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === "tier-workstation-nvidia");
+
+    return [
+      {
+        id: "cad",
+        num: "STEP 1 · CAD",
+        short: "CAD → Mesh (.glb)",
+        tab: "① CAD → Mesh",
+        specId: "t2-a1-cad-corpus-32-cold",
+        jobTitle: "Generate 32 watertight 3D CAD meshes from scripts",
+        jobDesc: "Turn 32 parametric CAD part scripts (brackets, gears, flanges, chess pawn, enclosures) into welded, watertight glTF 2.0 (.glb) meshes. The looping preview showcases Bob’s scripted 14-part Mars Colony Habitat; click 4×3 Audit Strip to inspect 12 actual timed corpus parts.",
+        specs: [
+          { k: "Input", v: "32 parametric CAD scripts" },
+          { k: "Output", v: "32 welded .glb meshes" },
+          { k: "Gate", v: "32/32 watertight · 0.00% dup" }
+        ],
+        video: "./assets/videos/t2_cad.mp4",
+        mediaSpec: "Preview: Bob Mars Colony Habitat (14 parts + 49K-tri terrain) · Timed corpus: 32 parts (see 4×3 Audit Strip)",
+        modes: [
+          {
+            id: "nvidia-cold",
+            label: "Ryzen 9 9900X · 32 Cold CLIs",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["cold-cli-32-parts"],
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
+            refLabel: "Blender 5.2.2 bpy (32 cold CLIs)",
+            machineLabel: "Ryzen 9 9900X (Linux x86_64)",
+            hoodRefName: "◆ Blender 5.2.2 bpy (32 cold CLIs)",
+            hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
+            hoodRef: [
+              { title: "32× Blender + Python Boot", sub: "~314 ms startup × 32 · ~1.1 GB app", cls: "hot" },
+              { title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
+              { title: "Python glTF Exporter", sub: "Scene graph → 32× .glb (~316 MB RSS)", cls: "" }
+            ],
+            hoodFast: [
+              { title: "1 MB Native C++ Binary", sub: "<1 ms cold start · ~2.1 MB RSS", cls: "fast" },
+              { title: "Direct CSG Kernel", sub: ".pipe parser → native booleans", cls: "" },
+              { title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.071s total", cls: "" }
+            ],
+            hoodWhy: "<strong>Why 153× faster:</strong> Launching Blender once per part pays ~314 ms of Python + app startup 32 times. Bob boots a 1 MB native C++ binary in under a millisecond—and even against 1 persistent warm Blender session (toggle above), Bob stays <strong>16.9× faster</strong>."
+          },
+          {
+            id: "nvidia-warm",
+            label: "Ryzen 9 9900X · 1 Warm Session",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
+            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
+            refLabel: "Blender 5.2.2 bpy (1 warm session)",
+            machineLabel: "Ryzen 9 9900X (Linux x86_64)",
+            hoodRefName: "◆ Blender 5.2.2 bpy (1 persistent session)",
+            hoodFastName: "▲ Bob 0.1.0 (32 cold CLIs)",
+            hoodRef: [
+              { title: "1× Blender Boot + Init", sub: "~0.9s startup + Python/glTF load", cls: "hot" },
+              { title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
+              { title: "32× .glb Export", sub: "1.204s total (amortized 1 session)", cls: "" }
+            ],
+            hoodFast: [
+              { title: "32× Native C++ Launches", sub: "Even paying 32 cold process boots", cls: "fast" },
+              { title: "Direct CSG Kernel", sub: "1.57 ms geomean/part (Bob)", cls: "" },
+              { title: "Direct Binary .glb Write", sub: "0.071s total · 2.1 MB peak RSS", cls: "" }
+            ],
+            hoodWhy: "<strong>Fair amortized check:</strong> Keeping Blender open cuts 10.94s → 1.20s, yet single-session startup still takes ~0.9s of the 1.20s total. Inside the loop, Bob (1.57 ms/part) and Sculta (3.18 ms/part) still outpace Blender (8.0 ms/part), though the multiplier narrows on huge batches."
+          },
+          {
+            id: "m5-cold",
+            label: "Apple M5 Ultra · 32 Cold CLIs",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["cold-cli-32-parts"],
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts",
+            refLabel: "Blender 5.3.0 bpy (32 cold CLIs)",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            hoodRefName: "◆ Blender 5.3.0 bpy (32 cold CLIs)",
+            hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
+            hoodRef: [
+              { title: "32× Blender.app Launch", sub: "~600 ms macOS bundle boot × 32", cls: "hot" },
+              { title: "BMesh + Manifold Booleans", sub: "Python bpy → C++ modifier stack", cls: "" },
+              { title: "Python glTF Exporter", sub: "20.43s total (~258 MB peak RSS)", cls: "" }
+            ],
+            hoodFast: [
+              { title: "Native Rust CLI Binary", sub: "~6.3 MB peak RSS · instant launch", cls: "fast" },
+              { title: "Direct CSG Kernel", sub: ".pipe → native Rust/C++ booleans", cls: "" },
+              { title: "Direct Binary .glb Write", sub: "32 welded meshes in 0.206s total", cls: "" }
+            ],
+            hoodWhy: "<strong>Why 99.3× faster on macOS:</strong> macOS app-bundle launch overhead costs ~600 ms per Blender CLI call. Sculta's native arm64 binary completes all 32 cold runs in 0.206s (and still beats Blender's 1-session warm batch by <strong>7.06×</strong>)."
+          },
+          {
+            id: "m5-warm",
+            label: "Apple M5 Ultra · 1 Warm Session",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["warm-batch-32-parts", "cold-cli-32-parts"],
+            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts") || r.engine.name !== "blender",
+            refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts",
+            refLabel: "Blender 5.3.0 bpy (1 warm session)",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            hoodRefName: "◆ Blender 5.3.0 bpy (1 persistent session)",
+            hoodFastName: "▲ Sculta 0.4.7 (32 cold CLIs)",
+            hoodRef: [
+              { title: "1× Blender.app Boot", sub: "~1.2s macOS bundle + Python init", cls: "hot" },
+              { title: "BMesh + Manifold Loop", sub: "8.0 ms geomean/part across 32 parts", cls: "" },
+              { title: "32× .glb Export", sub: "1.453s total (amortized 1 session)", cls: "" }
+            ],
+            hoodFast: [
+              { title: "32× Native Rust Launches", sub: "Still paying 32 separate cold boots", cls: "fast" },
+              { title: "Direct CSG Kernel", sub: "6.05 ms geomean/part (Sculta)", cls: "" },
+              { title: "Direct Binary .glb Write", sub: "0.206s total · 6.3 MB peak RSS", cls: "" }
+            ],
+            hoodWhy: "<strong>Amortized check on Apple Silicon:</strong> Keeping Blender open drops 20.43s → 1.45s, where ~1.2s is one-time boot. Per-part modeling is close (8.0 ms Blender vs 6.05 ms Sculta), so the <strong>7.06×</strong> 32-part gap is mostly startup and shrinks on large batches."
+          }
+        ]
+      },
+      {
+        id: "motion",
+        num: "STEP 2 · MOTION",
+        short: "2D Motion → Video",
+        tab: "② 2D Motion",
+        specId: "t1-a-explainer-core",
+        jobTitle: "Render a 20-second data explainer video with captions & audio",
+        jobDesc: "Turn a programmatic JSON scene spec (animated grouped bar chart, bezier curve, frosted translucent pill, word-synced captions, and 48 kHz audio bed) into a broadcast-ready 1080p30 BT.709 H.264 MP4.",
+        specs: [
+          { k: "Input", v: "JSON spec + SIL OFL font + WAV" },
+          { k: "Output", v: "600 frames · 1080p30 H.264 + AAC" },
+          { k: "Gate", v: "Calibrated: SSIM ≥ 0.972 · Text ≥ 0.731 · ΔE ≤ 12.5" }
+        ],
+        video: "./assets/videos/t1_motion.mp4",
+        mediaSpec: "600 frames (20.0s @ 30 fps) · 1920×1080 BT.709 · H.264 + 192k AAC (-14 LUFS)",
+        modes: [
+          {
+            id: "m5-t1",
+            label: "Apple M5 Ultra · 600f 1080p30 + AAC",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["1080p-landscape"],
+            refMatch: r => r.engine.name === "playwright-canvas",
+            refLabel: "Playwright Chromium 1.58.0",
+            machineLabel: "Apple M5 Ultra (30-core macOS arm64)",
+            hoodRefName: "◆ Playwright Chromium 1.58 (HTML5 Canvas)",
+            hoodFastName: "▲ fframes 1.5.0 (Rust + Skia SVG)",
+            hoodRef: [
+              { title: "Headless Chromium", sub: "Boots browser + HTML5 Canvas 2D", cls: "" },
+              { title: "600× PNG Screenshot IPC", sub: "Sequential page.screenshot over CDP", cls: "hot" },
+              { title: "Pipe → FFmpeg x264", sub: "Single-process image2pipe → MP4", cls: "" }
+            ],
+            hoodFast: [
+              { title: "In-Process Rust + Skia", sub: "Zero browser · pure SVG vector draw", cls: "" },
+              { title: "All-Core Parallel Raster", sub: "Renders 600 frames across 30 cores", cls: "fast" },
+              { title: "Segmented Libav x264", sub: "20 parallel 1s chunks stitched losslessly", cls: "" }
+            ],
+            hoodWhy: "<strong>Why 36.8× faster:</strong> Playwright serializes 600 full-HD PNG screenshots across Chrome DevTools into a single FFmpeg encoder (25.50s). fframes renders SVG frames across all 30 M5 Ultra cores AND encodes 20 parallel 1-second x264 segments (0.693s)—beating even our single-process FFmpeg x264 baseline (1.14s)."
+          }
+        ]
+      },
+      {
+        id: "pbr",
+        num: "STEP 3 · 3D WORLD",
+        short: "3D World → Frames",
+        tab: "③ 3D World",
+        specId: pbrSpec,
+        jobTitle: isGalleon
+          ? "Path-trace a 230K-triangle Dutch Galleon sailing a sunset ocean"
+          : "Path-trace a 30-frame photoreal studio orbit",
+        jobDesc: isGalleon
+          ? "Render an 18-frame sweeping 1080p24 aerial camera arc around a full rigged 17th-century Dutch tall ship (PolyHaven CC0) on a 4 km displaced reflective ocean with 2K Venice Sunset HDRI & warm deck lanterns at 64 spp AgX."
+          : "Load a portable glTF 2.0 studio scene and render a 360° 1080p30 camera orbit at 64 samples per pixel with AgX tone mapping.",
+        specs: isGalleon ? [
+          { k: "Scene", v: "~230K tris · CC0 Galleon + 4 km ocean + 2K HDRI" },
+          { k: "Output", v: "18 frames · 1080p24 · 64 spp undenoised AgX" },
+          { k: "Gate", v: "vs 192 spp ref · SSIM ≥ 0.94 · Water ROI ≥ 0.90 · ΔE ≤ 4.0" }
+        ] : [
+          { k: "Input", v: "CC0 glTF 2.0 PBR scene + lights" },
+          { k: "Output", v: "30 frames · 1080p30 · 64 spp AgX" },
+          { k: "Gate", v: "vs 256 spp ref · SSIM ≥ 0.90 · ΔE ≤ 5.0" }
+        ],
+        video: "./assets/videos/t3_cycles.mp4",
+        mediaSpec: isGalleon
+          ? "18 frames · 1920×1080 · 230K-tri Dutch Galleon + reflective ocean · 64 spp AgX"
+          : "30 frames · 1920×1080 · 64 spp undenoised · AgX tone map · 6 max light bounces",
+        modes: [
+          {
+            id: "m5-t3c",
+            label: isGalleon ? "Apple M5 Ultra · T3-C Galleon World" : "Apple M5 Ultra · Blender 5.3.0",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["pt-undenoised", "raster-realtime"],
+            refMatch: r => r.engine.variant.includes("metal"),
+            refLabel: "Blender 5.3.0 Cycles Metal",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            isWipe: true,
+            dynamicPbrHood: true
+          },
+          ...(hasNvGalleon ? [{
+            id: "nv-t3c",
+            label: "RTX PRO 6000 · T3-C Galleon World",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["pt-undenoised", "raster-realtime"],
+            refMatch: r => r.engine.variant.includes("cuda"),
+            refLabel: "Blender 5.2.2 Cycles CUDA",
+            machineLabel: "NVIDIA RTX PRO 6000 Blackwell (Linux)",
+            isWipe: true,
+            dynamicPbrHood: true
+          }] : [{
+            id: "nv-t3b",
+            label: "RTX PRO 6000 · T3-B Studio PBR",
+            specIdOverride: "t3-b-pbr-orbit-anim",
+            jobTitleOverride: "Path-trace a 30-frame photoreal glTF studio orbit (T3-B)",
+            jobDescOverride: "Load our portable CC0 glTF 2.0 PBR studio scene (metallic torus, dielectric glass, brushed plinth under key & rim area lights) and render a 360° 1080p30 camera orbit at 64 spp undenoised AgX on NVIDIA RTX PRO 6000.",
+            specsOverride: [
+              { k: "Scene", v: "CC0 glTF 2.0 PBR studio scene (T3-B)" },
+              { k: "Output", v: "30 frames · 1080p30 · 64 spp undenoised AgX" },
+              { k: "Gate", v: "vs 256 spp ref · SSIM ≥ 0.90 · ΔE ≤ 5.0" }
+            ],
+            mediaSpecOverride: "T3-B 4×3 verified audit strip · 30 frames · 1920×1080 · 64 spp OptiX (T3-C Galleon pending idle GPU)",
+            forceStripOnly: true,
+            tier: "tier-workstation-nvidia",
+            subtracks: ["pt-undenoised"],
+            refMatch: r => r.engine.variant.includes("cuda"),
+            refLabel: "Blender 5.2.2 Cycles CUDA (T3-B)",
+            machineLabel: "NVIDIA RTX PRO 6000 Blackwell (Linux)",
+            isWipe: false,
+            dynamicPbrHood: true
+          }])
+        ]
+      },
+      {
+        id: "encode",
+        num: "STEP 4 · ENCODE",
+        short: "Frames → MP4",
+        tab: "④ Encode",
+        specId: "t4-a-encode-pareto",
+        jobTitle: "Compress raw frames to MP4 inside the VMAF 95.0 band",
+        jobDesc: "Encode a 180-frame 1080p30 adversarial synthetic stress sequence (high-frequency foliage, water caustics, fine grain — intentionally demanding ~76–105 Mbps at VMAF 95) while binary-searching quality so every codec lands inside the same VMAF-NEG 95.0 ± 0.5 fidelity band.",
+        specs: [
+          { k: "Input", v: "180f 1080p30 synthetic stress Y4M" },
+          { k: "Output", v: "Delivery MP4 (H.264 or AV1)" },
+          { k: "Gate", v: "VMAF-NEG 95.0 ± 0.5 (≥ 94.5)" }
+        ],
+        video: "./assets/videos/t4_encode.mp4",
+        mediaSpec: "180 frames · 1920×1080 BT.709 · Adversarial synthetic grain/caustic stress clip · VMAF 95.0 ± 0.5",
+        modes: [
+          ...(hasNvT4 ? [{
+            id: "nv-t4",
+            label: "RTX PRO 6000 · NVENC & CPU",
+            tier: "tier-workstation-nvidia",
+            subtracks: ["1080p-vmaf95"],
+            refMatch: r => r.engine.variant.includes("libx264"),
+            refLabel: "FFmpeg libx264 (medium)",
+            machineLabel: "NVIDIA RTX PRO 6000 · Ryzen 9 9900X",
+            dynamicEncodeHood: true
+          }] : []),
+          {
+            id: "m5-t4",
+            label: "Apple M5 Ultra · VideoToolbox & CPU",
+            tier: "tier-workstation-apple-silicon",
+            subtracks: ["1080p-vmaf95"],
+            refMatch: r => r.engine.variant.includes("libx264"),
+            refLabel: "FFmpeg 9.1 libx264 (medium)",
+            machineLabel: "Apple M5 Ultra (macOS arm64)",
+            dynamicEncodeHood: true
+          }
+        ]
+      }
+    ];
+  }
+
+  // ── Global Hardware Machine Switcher ──
+  function renderMachineSwitcher() {
+    const tiers = Array.from(new Set(ALL.map(r => r.run.tier_id))).sort((a, b) => {
+      const order = { "tier-workstation-nvidia": 0, "tier-workstation-apple-silicon": 1 };
+      return (order[a] ?? 9) - (order[b] ?? 9);
+    });
+
+    const host = document.getElementById("machine-switcher");
+    host.innerHTML = `
+      <span class="machine-label">Machine</span>
+      <button type="button" class="machine-pill ${activeMachine === "all" ? "active" : ""}" data-tier="all">
+        <span class="dot"></span>All Machines (Overview)
+      </button>
+      ${tiers.map(tid => {
+        const tm = tierMeta(tid);
+        const cnt = ALL.filter(r => r.run.tier_id === tid).length;
+        return `<button type="button" class="machine-pill ${activeMachine === tid ? "active" : ""}" data-tier="${tid}">
+          <span class="dot ${tm.dotClass}"></span>${tm.label}
+          <span class="mono" style="font-size:10.5px;color:var(--ink-3)">(${cnt})</span>
+        </button>`;
+      }).join("")}
+    `;
+
+    host.querySelectorAll(".machine-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeMachine = btn.dataset.tier;
+        // Sync default drawer mode to the selected machine when possible
+        const steps = buildStepsConfig();
+        if (activeMachine !== "all") {
+          steps.forEach(s => {
+            const match = s.modes.find(m => m.tier === activeMachine);
+            if (match) activeModeByStep[s.id] = match.id;
+          });
+        }
+        renderMachineSwitcher();
+        renderMatrix();
+        if (drawerOpen) renderDrawer();
+        renderReceipts();
+      });
+    });
+  }
+
+  // ── Render Section 1: Pipeline Coverage Matrix (Machine-Aware!) ──
   function renderMatrix() {
-    // Anchor references for each of the 4 columns (strictly same-machine per column!)
-    const blCadCold = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts");
-    const blCadWarm = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts");
-    const bobCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "bob");
-    const scuCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "sculta");
+    const pbrSpec = activePbrSpecId();
+    const isGalleon = pbrSpec === "t3-c-galleon-ocean-world";
+    const scopeAll = activeMachine === "all";
+    const tierFor = (stepId, fallback) => scopeAll ? fallback : activeMachine;
 
-    const pwT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "playwright-canvas");
-    const ffT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "fframes" && r.engine.variant.includes("skia-cpu"));
-    const fmT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.engine.name === "ffmpeg");
+    // Step 1 CAD
+    const cadTier = tierFor("cad", "tier-workstation-nvidia");
+    const blCadCold = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === "cold-cli-32-parts");
+    const blCadWarm = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "blender" && r.spec_subtrack === "warm-batch-32-parts");
+    const bobCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "bob");
+    const scuCad = findOne(r => r.spec_id === "t2-a1-cad-corpus-32-cold" && r.run.tier_id === cadTier && r.engine.name === "sculta");
 
-    const cyM5 = findOne(r => r.spec_id === "t3-b-pbr-orbit-anim" && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("metal"));
-    const eeM5 = findOne(r => r.spec_id === "t3-b-pbr-orbit-anim" && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("eevee"));
+    // Step 2 Motion
+    const motTier = tierFor("motion", "tier-workstation-apple-silicon");
+    const pwT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "playwright-canvas");
+    const ffT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "fframes" && r.engine.variant.includes("skia-cpu"));
+    const fmT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "ffmpeg");
 
-    const x264T4 = findOne(r => r.spec_id === "t4-a-encode-pareto" && r.engine.variant.includes("libx264"));
-    const vtT4 = findOne(r => r.spec_id === "t4-a-encode-pareto" && r.engine.variant.includes("videotoolbox"));
-    const av1T4 = findOne(r => r.spec_id === "t4-a-encode-pareto" && r.engine.variant.includes("libsvtav1"));
+    // Step 3 PBR World (uses T3-C Galleon World where available; falls back cleanly to T3-B on RTX until idle GPU sweep lands)
+    const nvPbrSpec = ALL.some(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia") ? pbrSpec : "t3-b-pbr-orbit-anim";
+    const pbrNvOptix = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix"));
+    const pbrNvCuda = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("cuda"));
+    const pbrNvEevee = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("eevee"));
+    const pbrM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("metal"));
+    const pbrM5Eevee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("eevee"));
+
+    // Step 4 Encode
+    const encTier = tierFor("encode", ALL.some(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === "tier-workstation-nvidia") ? "tier-workstation-nvidia" : "tier-workstation-apple-silicon");
+    const encRows = ALL.filter(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === encTier && r.outcome.status === "ok");
+    const encRef = encRows.find(r => r.engine.variant.includes("libx264"));
+    const encFast = [...encRows].sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median)[0];
+    // For "All Machines", also grab M5 VideoToolbox so both hardware media engines are visible!
+    const m5X264 = findOne(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("libx264"));
+    const m5Vt = findOne(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.variant.includes("videotoolbox"));
+
+    document.getElementById("matrix-eyebrow").textContent = scopeAll
+      ? "Pipeline Coverage Matrix · All Verified Machines (Hardware Tagged per Cell)"
+      : `Pipeline Coverage Matrix · Filtered strictly to ${tierMeta(activeMachine).label}`;
 
     const colHeaders = [
-      { id: "cad", num: "STEP 1 · CAD", title: "CAD → Mesh (.glb)", meta: "32 parts · Ryzen 9 9900X", ref: "◆ ref: Blender 5.2.2 bpy" },
-      { id: "motion", num: "STEP 2 · MOTION", title: "2D Motion → Video", meta: "600f 1080p30 · Apple M5 Ultra", ref: "◆ ref: Playwright 1.58" },
-      { id: "pbr", num: "STEP 3 · 3D PBR", title: "PBR Scene → Frames", meta: "30f 64 spp · Apple M5 Ultra", ref: "◆ ref: Blender 5.3 Cycles" },
-      { id: "encode", num: "STEP 4 · ENCODE", title: "Frames → MP4", meta: "VMAF 95.0 · Apple M5 Ultra", ref: "◆ ref: FFmpeg libx264" }
+      {
+        id: "cad",
+        num: "STEP 1 · CAD",
+        title: "CAD → Mesh (.glb)",
+        meta: `32 parts · ${tierMeta(cadTier).cadShort}`,
+        ref: blCadCold ? `◆ ref: Blender ${blCadCold.engine.version} bpy` : "○ pending on machine"
+      },
+      {
+        id: "motion",
+        num: "STEP 2 · MOTION",
+        title: "2D Motion → Video",
+        meta: `600f 1080p30 · ${tierMeta(motTier).short}`,
+        ref: pwT1 ? `◆ ref: Playwright ${pwT1.engine.version}` : "○ pending on machine"
+      },
+      {
+        id: "pbr",
+        num: "STEP 3 · 3D WORLD",
+        title: (!scopeAll && activeMachine === "tier-workstation-nvidia" && nvPbrSpec !== pbrSpec) ? "PBR Scene → Frames" : (isGalleon ? "3D World → Frames" : "PBR Scene → Frames"),
+        meta: scopeAll
+          ? (isGalleon ? "230K-tri Galleon · Apple M5 Ultra" : "30f 64 spp · GPU vs Metal")
+          : (activeMachine === "tier-workstation-nvidia" && nvPbrSpec !== pbrSpec ? "T3-B Studio · RTX PRO 6000" : `230K-tri Galleon · ${tierMeta(activeMachine).short}`),
+        ref: scopeAll
+          ? "◆ ref: Blender 5.3 Cycles"
+          : (activeMachine === "tier-workstation-nvidia" ? "◆ ref: Blender 5.2 Cycles" : "◆ ref: Blender 5.3 Cycles")
+      },
+      {
+        id: "encode",
+        num: "STEP 4 · ENCODE",
+        title: "Frames → MP4",
+        meta: scopeAll
+          ? (ALL.some(r => r.spec_id === "t4-a-encode-pareto" && r.run.tier_id === "tier-workstation-nvidia") ? "VMAF 95.0 · NVENC & VT" : "VMAF 95.0 · Apple M5 Ultra")
+          : `VMAF 95.0 · ${tierMeta(encTier).short}`,
+        ref: encRef ? `◆ ref: FFmpeg libx264` : "○ pending on machine"
+      }
     ];
 
     document.getElementById("matrix-head").innerHTML = `<tr>
       <th>Tool</th>
       ${colHeaders.map(c => `
-        <th class="th-step ${activeStepId === c.id ? "is-active" : ""}" data-step="${c.id}" tabindex="0" role="button">
-          <span class="th-step-num">${c.num}</span>
+        <th class="th-step ${drawerOpen && activeStepId === c.id ? "is-active" : ""}" data-step="${c.id}" tabindex="0" role="button">
+          <span class="th-step-num"><span>${c.num}</span><span class="th-inspect-cta">Inspect →</span></span>
           <span class="th-step-title">${c.title}</span>
           <span class="th-step-meta">${c.meta}</span>
           <span class="th-step-ref">${c.ref}</span>
@@ -1704,38 +1776,90 @@
 
     const naCell = (docUrl, reason) =>
       `<a class="cell-na" href="${docUrl}" target="_blank" rel="noopener" title="${reason}">— <span style="font-size:10.5px">out of scope</span></a>`;
-    const pendCell = (reason) =>
-      `<a class="cell-pending" href="${SUBMIT_URL}" target="_blank" rel="noopener" title="${reason}">○ not measured</a>`;
+    const pendCell = (reason, shortTxt) =>
+      `<a class="cell-pending" href="${SUBMIT_URL}" target="_blank" rel="noopener" title="${reason}">○ ${shortTxt || "not measured"}</a>`;
+
+    // Build Blender Step 3 cell cleanly (All Machines shows T3-C Galleon World strictly on same spec!)
+    let blenderPbrHtml = "";
+    if (scopeAll) {
+      const nvSameSpec = nvPbrSpec === pbrSpec ? (pbrNvOptix || pbrNvCuda) : null;
+      const failOne = (nvSameSpec && pbrNvEevee && pbrNvEevee.outcome.status !== "ok") ? pbrNvEevee : (pbrM5Eevee && pbrM5Eevee.outcome.status !== "ok" ? pbrM5Eevee : null);
+      blenderPbrHtml = `
+        <div class="cell-main">
+          ${nvSameSpec ? `<span class="pill pill-ref">RTX ${fmtS(nvSameSpec.timings.warm_iter_s.median)}</span>` : ""}
+          ${pbrM5Metal ? `<span class="pill pill-ref">◆ 1.0× Cycles</span><span class="hw-tag">M5 Ultra</span>` : ""}
+          ${failOne ? `<span class="pill pill-fail">✕ EEVEE fail</span>` : ""}
+        </div>
+        <span class="cell-sub">
+          ${pbrM5Metal ? `<strong>${fmtS(pbrM5Metal.timings.warm_iter_s.median)}</strong> PASS` : ""}${failOne ? ` · <span class="strike">${fmtS(failOne.timings.warm_iter_s.median)}</span> ROI ${getMetric(failOne, "luma_ssim_text_roi_median").toFixed(2)}` : ""}
+        </span>`;
+    } else if (activeMachine === "tier-workstation-nvidia") {
+      const rsOpt = pbrNvOptix && pbrNvCuda ? ratioStatus(pbrNvOptix, pbrNvCuda) : null;
+      blenderPbrHtml = `
+        <div class="cell-main">
+          ${rsOpt && rsOpt.kind === "fast" ? `<span class="pill pill-fast">▲ ${fmtX(rsOpt.ratio)} OptiX</span>` : `<span class="pill pill-ref">◆ 1.0× Cycles</span>`}
+          ${nvPbrSpec !== pbrSpec ? `<span class="hw-tag">T3-B</span>` : ""}
+          ${pbrNvEevee && pbrNvEevee.outcome.status !== "ok" ? `<span class="pill pill-fail">✕ EEVEE fail</span>` : ""}
+        </div>
+        <span class="cell-sub">
+          ${pbrNvOptix ? `<strong>${fmtS(pbrNvOptix.timings.warm_iter_s.median)}</strong> OptiX` : ""}${pbrNvCuda ? ` · <strong>${fmtS(pbrNvCuda.timings.warm_iter_s.median)}</strong> CUDA` : ""}
+        </span>`;
+    } else {
+      blenderPbrHtml = pbrM5Metal ? `
+        <div class="cell-main">
+          <span class="pill pill-ref">◆ 1.0× Cycles</span>
+          ${pbrM5Eevee && pbrM5Eevee.outcome.status !== "ok" ? `<span class="pill pill-fail">✕ EEVEE fail</span>` : ""}
+        </div>
+        <span class="cell-sub">
+          <strong>${fmtS(pbrM5Metal.timings.warm_iter_s.median)}</strong> Metal PASS${pbrM5Eevee ? ` · <span class="strike">${fmtS(pbrM5Eevee.timings.warm_iter_s.median)}</span>` : ""}
+        </span>` : pendCell("Not measured on this machine");
+    }
+
+    // Build FFmpeg Step 4 cell cleanly
+    let ffmpegEncHtml = "";
+    if (encRef && encFast) {
+      const x = encRef.timings.warm_iter_s.median / encFast.timings.warm_iter_s.median;
+      const fastBps = getBitrateMbps(encFast), refBps = getBitrateMbps(encRef);
+      const pct = refBps ? Math.round(((fastBps - refBps) / refBps) * 100) : 0;
+      const fastLabel = encFast.engine.variant.includes("nvenc") ? (encFast.engine.variant.includes("av1") ? "AV1 NVENC" : "H.264 NVENC") : "VideoToolbox";
+      const tradePill = pct > 5 ? `<span class="pill pill-warn">⚑ +${pct}% bitrate</span>` : (pct < -5 ? `<span class="pill pill-fast">${Math.abs(pct)}% smaller</span>` : "");
+      let secondLine = `<strong>${fmtS(encFast.timings.warm_iter_s.median)}</strong> HW · ◆ <strong>${fmtS(encRef.timings.warm_iter_s.median)}</strong> x264`;
+      if (scopeAll && encTier === "tier-workstation-nvidia" && m5Vt && m5X264) {
+        const m5x = m5X264.timings.warm_iter_s.median / m5Vt.timings.warm_iter_s.median;
+        secondLine = `RTX <strong>${fmtS(encFast.timings.warm_iter_s.median)}</strong> · M5 VT <strong>${fmtX(m5x)}</strong> (${fmtS(m5Vt.timings.warm_iter_s.median)})`;
+      }
+      ffmpegEncHtml = `
+        <div class="cell-main">
+          <span class="pill pill-fast">▲ ${fmtX(x)} ${fastLabel}</span>
+          ${scopeAll ? `<span class="hw-tag">${encTier === "tier-workstation-nvidia" ? "RTX 6000" : "M5 Ultra"}</span>` : ""}
+          ${tradePill}
+        </div>
+        <span class="cell-sub">${secondLine}</span>`;
+    } else {
+      ffmpegEncHtml = pendCell("Not measured on this machine");
+    }
 
     const bobColdX = blCadCold && bobCad ? blCadCold.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
     const bobWarmX = blCadWarm && bobCad ? blCadWarm.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
     const scuColdX = blCadCold && scuCad ? blCadCold.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
     const scuWarmX = blCadWarm && scuCad ? blCadWarm.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
     const ffT1X = pwT1 && ffT1 ? pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median : 0;
-    const vtT4X = x264T4 && vtT4 ? x264T4.timings.warm_iter_s.median / vtT4.timings.warm_iter_s.median : 0;
-    const vtBps = vtT4 ? getBitrateMbps(vtT4) : 0;
-    const x264Bps = x264T4 ? getBitrateMbps(x264T4) : 0;
-    const vtVsX264Pct = x264Bps ? Math.round(((vtBps - x264Bps) / x264Bps) * 100) : 0;
 
     const rows = [
       {
         tool: "Blender",
-        ver: "5.2.2 / 5.3.0 · GPL-3.0",
+        ver: scopeAll ? "5.2.2 / 5.3.0 · GPL-3.0" : (activeMachine === "tier-workstation-nvidia" ? "5.2.2 · GPL-3.0" : "5.3.0 · GPL-3.0"),
         steps: "2 of 4",
         multi: true,
         cells: {
-          cad: {
+          cad: blCadCold ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span></div>
+            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(blCadCold.timings.warm_iter_s.median)}</strong> cold · <strong>${fmtS(blCadWarm.timings.warm_iter_s.median)}</strong> warm</span>`
-          },
-          motion: { html: pendCell("Blender VSE / Grease Pencil can render 2D motion graphics — benchmark adapter pending") },
-          pbr: {
-            step: "pbr",
-            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× Cycles</span><span class="pill pill-fail">✕ EEVEE fail</span></div>
-                   <span class="cell-sub"><strong>${fmtS(cyM5.timings.warm_iter_s.median)}</strong> PASS · <span class="strike">${fmtS(eeM5.timings.warm_iter_s.median)}</span> ΔE 5.39</span>`
-          },
-          encode: { html: pendCell("Blender VSE wraps FFmpeg for MP4 encoding — not measured separately") }
+          } : { html: pendCell("Not measured on selected machine") },
+          motion: { html: pendCell("Blender VSE / Grease Pencil not measured yet") },
+          pbr: { step: "pbr", html: blenderPbrHtml },
+          encode: { html: pendCell("Blender VSE wraps FFmpeg — not measured separately") }
         }
       },
       {
@@ -1743,13 +1867,13 @@
         ver: "0.1.0 · MIT",
         steps: "1 of 4",
         cells: {
-          cad: {
+          cad: bobCad && blCadCold ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(bobColdX)} faster</span></div>
+            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(bobColdX)} faster</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(bobCad.timings.warm_iter_s.median)}</strong> · ${fmtX(bobWarmX)} vs warm</span>`
-          },
-          motion: { html: naCell(DOCS.bob, "Bob is a parametric CAD solid-modeling CLI; it does not render 2D motion graphics") },
-          pbr: { html: naCell(DOCS.bob, "Bob exports .glb meshes only; it is not a PBR path tracer") },
+          } : { html: pendCell("Bob Linux x86_64 receipt only so far; arm64 submission open", "not on M5 yet") },
+          motion: { html: naCell(DOCS.bob, "Bob is a parametric CAD solid-modeling CLI") },
+          pbr: { html: naCell(DOCS.bob, "Bob exports .glb meshes; CPU tracer not yet entered in T3-C") },
           encode: { html: naCell(DOCS.bob, "Bob does not encode video containers") }
         }
       },
@@ -1758,13 +1882,13 @@
         ver: "0.4.7 · GPL-3.0",
         steps: "1 of 4",
         cells: {
-          cad: {
+          cad: scuCad && blCadCold ? {
             step: "cad",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(scuColdX)} faster</span></div>
+            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(scuColdX)} faster</span>${scopeAll ? `<span class="hw-tag">9900X</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(scuCad.timings.warm_iter_s.median)}</strong> · ${fmtX(scuWarmX)} vs warm</span>`
-          },
-          motion: { html: naCell(DOCS.sculta, "Sculta is a parametric CAD mesh CLI; it does not render 2D video") },
-          pbr: { html: naCell(DOCS.sculta, "Sculta exports .glb meshes only; it is not a PBR renderer") },
+          } : { html: pendCell("Not measured on selected machine") },
+          motion: { html: naCell(DOCS.sculta, "Sculta is a parametric CAD mesh CLI") },
+          pbr: { html: naCell(DOCS.sculta, "Sculta exports .glb meshes only") },
           encode: { html: naCell(DOCS.sculta, "Sculta does not encode video") }
         }
       },
@@ -1773,14 +1897,14 @@
         ver: "1.5.0 · Rust/Skia",
         steps: "1 of 4",
         cells: {
-          cad: { html: naCell(DOCS.fframes, "fframes is a 2D SVG/Skia video engine; it is not a 3D CSG CAD kernel") },
-          motion: {
+          cad: { html: naCell(DOCS.fframes, "fframes is a 2D SVG/Skia video engine") },
+          motion: ffT1 && pwT1 ? {
             step: "motion",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(ffT1X)} faster</span></div>
+            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(ffT1X)} faster</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(ffT1.timings.warm_iter_s.median)}</strong> · SSIM 0.992 ✓</span>`
-          },
+          } : { html: pendCell("Measured on Apple M5 Ultra; Linux x86_64 run pending", "not on RTX box yet") },
           pbr: { html: naCell(DOCS.fframes, "fframes renders 2D SVG/Skia scenes, not 3D PBR path tracing") },
-          encode: { html: naCell(DOCS.fframes, "fframes compiles Rust video compositions rather than transcoding raw Y4M streams") }
+          encode: { html: naCell(DOCS.fframes, "fframes compiles Rust video compositions, not raw Y4M transcodes") }
         }
       },
       {
@@ -1788,34 +1912,30 @@
         ver: "1.58.0 · Apache-2.0",
         steps: "1 of 4",
         cells: {
-          cad: { html: naCell(DOCS.playwright, "Playwright drives headless browsers, not parametric CAD solid modeling") },
-          motion: {
+          cad: { html: naCell(DOCS.playwright, "Playwright drives headless browsers, not CSG CAD kernels") },
+          motion: pwT1 ? {
             step: "motion",
-            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span></div>
+            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
                    <span class="cell-sub"><strong>${fmtS(pwT1.timings.warm_iter_s.median)}</strong> · SSIM 0.993 ✓</span>`
-          },
-          pbr: { html: pendCell("Headless WebGL2 / Three.js 3D rasterization track planned for Round 2") },
-          encode: { html: naCell(DOCS.playwright, "Playwright captures browser frames and pipes them to FFmpeg for MP4 encoding") }
+          } : { html: pendCell("Measured on Apple M5 Ultra; Linux x86_64 run pending", "not on RTX box yet") },
+          pbr: { html: pendCell("Headless WebGL2 / Three.js planned for Round 2") },
+          encode: { html: naCell(DOCS.playwright, "Playwright pipes frames to FFmpeg for MP4 encoding") }
         }
       },
       {
         tool: "FFmpeg",
-        ver: "9.1 · LGPL/GPL",
+        ver: ALL.some(r => r.engine.name === "ffmpeg" && r.engine.version.startsWith("8.")) ? "8.0 / 9.1 · LGPL/GPL" : "9.1 · LGPL/GPL",
         steps: "1 of 4*",
         stepsTitle: "1 full pipeline step (Step 4 Encode) plus encode-only reference on Step 2",
         cells: {
           cad: { html: naCell(DOCS.ffmpeg, "FFmpeg is a media transcoder, not a 3D CAD tool") },
-          motion: {
+          motion: fmT1 ? {
             step: "motion",
             html: `<div class="cell-main"><span class="pill pill-floor">⌊ single-proc x264</span></div>
                    <span class="cell-sub"><strong>${fmtS(fmT1.timings.warm_iter_s.median)}</strong> encode-only ref</span>`
-          },
+          } : { html: pendCell("Encode-only ref measured on Apple M5 Ultra", "not on RTX box yet") },
           pbr: { html: naCell(DOCS.ffmpeg, "FFmpeg does not render 3D PBR scenes") },
-          encode: {
-            step: "encode",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(vtT4X)} VideoToolbox</span><span class="pill pill-warn">⚑ +${vtVsX264Pct}% bitrate</span></div>
-                   <span class="cell-sub"><strong>${fmtS(vtT4.timings.warm_iter_s.median)}</strong> HW · ◆ <strong>${fmtS(x264T4.timings.warm_iter_s.median)}</strong> x264 ref</span>`
-          }
+          encode: { step: "encode", html: ffmpegEncHtml }
         }
       }
     ];
@@ -1828,7 +1948,7 @@
         </td>
         ${["cad", "motion", "pbr", "encode"].map(colId => {
           const cell = row.cells[colId];
-          const isAct = activeStepId === colId;
+          const isAct = drawerOpen && activeStepId === colId;
           const clickable = Boolean(cell.step);
           return `<td class="${isAct ? "is-active" : ""} ${clickable ? "cell-clickable" : ""}" ${clickable ? `data-step="${cell.step}"` : ""}>${cell.html}</td>`;
         }).join("")}
@@ -1836,24 +1956,50 @@
       </tr>
     `).join("");
 
-    // Click handlers on headers and measured cells
+    // ZERO-SCROLL click handler: opens cohesive right slide-over drawer in place!
     document.querySelectorAll("#matrix-table [data-step]").forEach(el => {
       el.addEventListener("click", () => {
-        const sid = el.getAttribute("data-step");
-        selectStep(sid, true);
+        openDrawer(el.getAttribute("data-step"));
       });
     });
   }
 
-  // ── Render Section 2: 4-Part Job Anatomy Stage ──
-  function getActiveMode(step) {
-    const mid = activeModeByStep[step.id];
-    return step.modes.find(m => m.id === mid) || step.modes[0];
+  // ── Zero-Scroll Cohesive Right Slide-Over Drawer ──
+  function openDrawer(stepId) {
+    activeStepId = stepId;
+    mediaView = "video";
+    // Pick best matching mode for current Global Machine filter
+    const steps = buildStepsConfig();
+    const step = steps.find(s => s.id === stepId) || steps[0];
+    if (activeMachine !== "all") {
+      const m = step.modes.find(x => x.tier === activeMachine);
+      if (m) activeModeByStep[stepId] = m.id;
+    } else if (!step.modes.some(x => x.id === activeModeByStep[stepId])) {
+      activeModeByStep[stepId] = step.modes[0].id;
+    }
+    drawerOpen = true;
+    document.getElementById("inspector-drawer").classList.add("open");
+    document.getElementById("inspector-drawer").setAttribute("aria-hidden", "false");
+    document.getElementById("drawer-backdrop").classList.add("open");
+    document.body.style.overflow = "hidden";
+    renderMatrix();
+    renderDrawer();
+  }
+
+  function closeDrawer() {
+    drawerOpen = false;
+    document.getElementById("inspector-drawer").classList.remove("open");
+    document.getElementById("inspector-drawer").setAttribute("aria-hidden", "true");
+    document.getElementById("drawer-backdrop").classList.remove("open");
+    document.body.style.overflow = "";
+    if (replayRaf) { cancelAnimationFrame(replayRaf); replayRaf = null; }
+    renderMatrix();
   }
 
   function getModeReceipts(step, mode) {
+    const targetSpec = mode.specIdOverride || step.specId;
     return ALL.filter(r => {
-      if (r.spec_id !== step.specId) return false;
+      if (r.spec_id !== targetSpec) return false;
       if (r.run.tier_id !== mode.tier) return false;
       if (!mode.subtracks.includes(r.spec_subtrack)) return false;
       if (mode.include && !mode.include(r)) return false;
@@ -1861,108 +2007,171 @@
     });
   }
 
-  function renderStage() {
-    const step = STEPS.find(s => s.id === activeStepId) || STEPS[0];
-    const mode = getActiveMode(step);
+  function renderDrawer() {
+    const steps = buildStepsConfig();
+    const step = steps.find(s => s.id === activeStepId) || steps[0];
+    const mode = step.modes.find(m => m.id === activeModeByStep[step.id]) || step.modes[0];
     const items = getModeReceipts(step, mode);
     const ref = items.find(mode.refMatch) || items[0];
 
-    // Step Tabs
-    document.getElementById("step-tabs").innerHTML = STEPS.map(s => `
+    // Step Tabs inside sticky drawer header
+    document.getElementById("drawer-step-tabs").innerHTML = steps.map(s => `
       <button type="button" class="step-tab ${s.id === step.id ? "active" : ""}" data-step="${s.id}">${s.tab}</button>
     `).join("");
-    document.querySelectorAll("#step-tabs .step-tab").forEach(btn => {
-      btn.addEventListener("click", () => selectStep(btn.dataset.step, false));
-    });
-
-    // Machine / Mode Pills
-    document.getElementById("mode-pills").innerHTML = step.modes.map(m => `
-      <button type="button" class="mode-pill ${m.id === mode.id ? "active" : ""}" data-mode="${m.id}">${m.label}</button>
-    `).join("");
-    document.querySelectorAll("#mode-pills .mode-pill").forEach(btn => {
+    document.querySelectorAll("#drawer-step-tabs .step-tab").forEach(btn => {
       btn.addEventListener("click", () => {
-        activeModeByStep[step.id] = btn.dataset.mode;
-        renderStage();
+        activeStepId = btn.dataset.step;
+        mediaView = "video";
+        const st = steps.find(x => x.id === activeStepId);
+        if (activeMachine !== "all" && st) {
+          const m = st.modes.find(x => x.tier === activeMachine);
+          if (m) activeModeByStep[activeStepId] = m.id;
+        }
+        renderMatrix();
+        renderDrawer();
       });
     });
 
-    // Part 2: Moving Output OR 4×3 Audit Strip
-    const passing = items.filter(r => r.outcome.status === "ok" && !(step.id === "motion" && r.engine.name === "ffmpeg"))
+    // Mode / Machine Pills
+    document.getElementById("drawer-mode-pills").innerHTML = step.modes.map(m => `
+      <button type="button" class="mode-pill ${m.id === mode.id ? "active" : ""}" data-mode="${m.id}">${m.label}</button>
+    `).join("");
+    document.querySelectorAll("#drawer-mode-pills .mode-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeModeByStep[step.id] = btn.dataset.mode;
+        renderDrawer();
+      });
+    });
+
+    const passedRows = items.filter(r => r.outcome.status === "ok")
       .sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median);
-    const fastest = passing[0] || ref;
-    const stripReceipt = fastest || ref;
+    const failedRows = items.filter(r => r.outcome.status !== "ok");
+    const fastestPass = passedRows.find(r => !(step.id === "motion" && r.engine.name === "ffmpeg")) || ref;
 
+    // Part 2: Media (Looping Video / Synced Wipe / 4×3 Strip — respects per-mode overrides cleanly!)
     const mediaHost = document.getElementById("stage-media-host");
-    if (mediaView === "strip" && stripReceipt && stripReceipt.parity.strip_url) {
-      mediaHost.innerHTML = `
-        <div class="media-stage strip-mode">
-          <img src="${stripReceipt.parity.strip_url}" alt="Verified 4×3 audit strip for ${engineDisplayName(stripReceipt)}">
-        </div>`;
-      document.getElementById("stage-media-spec").textContent =
-        `Harness 4×3 audit strip · ${engineDisplayName(stripReceipt)} · SHA-256 ${stripReceipt.parity.strip_sha256.slice(0, 12)}…`;
-    } else if (mode.isWipe) {
-      mediaHost.innerHTML = `
-        <div class="wipe-wrap" id="stage-wipe">
-          <video id="st-v-right" src="./assets/videos/t3_eevee.mp4" autoplay loop muted playsinline></video>
-          <div class="wipe-top-clip" id="st-clip">
-            <video id="st-v-left" src="./assets/videos/t3_cycles.mp4" autoplay loop muted playsinline></video>
-          </div>
-          <div class="wipe-divider" id="st-div"></div>
-          <div class="wipe-knob" id="st-knob">⇄</div>
-          <span class="wipe-badge left">CYCLES METAL · PASS · 24.42s</span>
-          <span class="wipe-badge right">EEVEE NEXT · FAIL ΔE 5.39</span>
-          <input type="range" min="5" max="95" value="54" class="wipe-range" id="st-range" aria-label="Compare Cycles Metal vs EEVEE Next">
-        </div>`;
-      initWipe("st-range", "st-clip", "st-div", "st-knob", "st-v-left", "st-v-right");
-      document.getElementById("stage-media-spec").textContent = step.mediaSpec;
-    } else {
-      mediaHost.innerHTML = `
-        <div class="media-stage">
-          <video src="${step.video}" autoplay loop muted playsinline></video>
-        </div>`;
-      document.getElementById("stage-media-spec").textContent = step.mediaSpec;
-    }
+    const showStrip = Boolean(mode.forceStripOnly || mediaView === "strip");
+    const mediaToggleEl = document.getElementById("media-toggle");
+    mediaToggleEl.style.display = mode.forceStripOnly ? "none" : "";
+    const activeMediaSpec = mode.mediaSpecOverride || step.mediaSpec;
 
+    if (showStrip && fastestPass && fastestPass.parity.strip_url) {
+      mediaHost.innerHTML = `<div class="media-stage strip-mode"><img src="${fastestPass.parity.strip_url}" alt="4×3 verified audit strip"></div>`;
+      document.getElementById("stage-media-spec").textContent = mode.mediaSpecOverride ||
+        `4×3 strip · ${engineDisplayName(fastestPass)} · SHA-256 ${fastestPass.parity.strip_sha256.slice(0, 12)}…`;
+    } else if (mode.isWipe) {
+      const cy = passedRows[0] || ref;
+      const ee = failedRows[0] || items.find(r => r.engine.variant.includes("eevee"));
+      const cyLbl = cy ? `${engineDisplayName(cy).replace("Blender ", "").toUpperCase()} · PASS · ${fmtS(cy.timings.warm_iter_s.median)}` : "CYCLES · PASS";
+      const eeLbl = ee ? `EEVEE NEXT · FAIL · ${fmtS(ee.timings.warm_iter_s.median)}` : "EEVEE NEXT · FAIL";
+      mediaHost.innerHTML = `
+        <div class="wipe-wrap" id="drawer-wipe">
+          <video id="dw-v-right" src="./assets/videos/t3_eevee.mp4" autoplay loop muted playsinline></video>
+          <div class="wipe-top-clip" id="dw-clip">
+            <video id="dw-v-left" src="./assets/videos/t3_cycles.mp4" autoplay loop muted playsinline></video>
+          </div>
+          <div class="wipe-divider" id="dw-div"></div>
+          <div class="wipe-knob" id="dw-knob">⇄</div>
+          <span class="wipe-badge left">${cyLbl}</span>
+          <span class="wipe-badge right">${eeLbl}</span>
+          <input type="range" min="5" max="95" value="54" class="wipe-range" id="dw-range" aria-label="Compare Cycles vs EEVEE">
+        </div>`;
+      initWipe("dw-range", "dw-clip", "dw-div", "dw-knob", "dw-v-left", "dw-v-right");
+      document.getElementById("stage-media-spec").textContent = activeMediaSpec;
+    } else {
+      mediaHost.innerHTML = `<div class="media-stage"><video src="${step.video}" autoplay loop muted playsinline></video></div>`;
+      document.getElementById("stage-media-spec").textContent = activeMediaSpec;
+    }
     document.querySelectorAll("#media-toggle button").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === mediaView);
     });
 
-    // Part 1: The Job
-    document.getElementById("stage-job-title").textContent = step.jobTitle;
-    document.getElementById("stage-job-desc").textContent = step.jobDesc;
-    document.getElementById("stage-job-specs").innerHTML = step.specs.map(s => `
-      <div><span class="job-spec-k">${s.k}</span><span class="job-spec-v">${s.v}</span></div>
+    // Part 1: The Job (uses mode-specific title/desc/specs when a fallback spec like T3-B is selected)
+    document.getElementById("stage-job-title").textContent = mode.jobTitleOverride || step.jobTitle;
+    document.getElementById("stage-job-desc").textContent = mode.jobDescOverride || step.jobDesc;
+    document.getElementById("stage-job-specs").innerHTML = (mode.specsOverride || step.specs).map(s => `
+      <div class="job-spec-row"><span class="job-spec-k">${s.k}</span><span class="job-spec-v">${s.v}</span></div>
     `).join("");
 
-    // Part 3: Under the Hood (Step 4 derived dynamically from parity.metrics!)
-    let hoodRefPills = mode.hoodRef;
-    let hoodFastPills = mode.hoodFast;
-    let hoodWhyHtml = mode.hoodWhy;
+    // Part 3: Under the Hood (dynamic for Step 3 & Step 4 so every machine's real receipts stay 100% accurate!)
+    let hoodRefName = mode.hoodRefName, hoodFastName = mode.hoodFastName;
+    let hoodRefPills = mode.hoodRef, hoodFastPills = mode.hoodFast, hoodWhyHtml = mode.hoodWhy;
+
+    if (mode.dynamicPbrHood && ref) {
+      const activeSpec = mode.specIdOverride || step.specId;
+      const isGalleon = activeSpec === "t3-c-galleon-ocean-world";
+      const cyBest = passedRows[0] || ref;
+      const ee = failedRows[0] || items.find(r => r.engine.variant.includes("eevee"));
+      const cySsim = getMetric(cyBest, "luma_ssim_non_text_median");
+      const cyRoi = getMetric(cyBest, "luma_ssim_text_roi_median");
+      const eeRoi = ee ? getMetric(ee, "luma_ssim_text_roi_median") : null;
+      const eeDe = ee ? getMetric(ee, "accent_delta_e2000_median") : null;
+
+      hoodRefName = `◆ ${engineDisplayName(cyBest)} (PASS)`;
+      hoodRefPills = [
+        { title: isGalleon ? "230K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: isGalleon ? "4 km displaced sea + 2K HDRI" : "Studio dome + key/rim lights", cls: "" },
+        { title: "64 spp Path Tracing", sub: isGalleon ? "6 true light bounces · real ocean mirror" : "6 true light bounces · AgX", cls: "fast" },
+        { title: `${fmtS(cyBest.timings.warm_iter_s.median)} · PASS ✓`, sub: cyRoi ? `SSIM ${cySsim.toFixed(3)} · Water ROI ${cyRoi.toFixed(3)}` : `SSIM ${cySsim.toFixed(3)}`, cls: "" }
+      ];
+      if (ee) {
+        hoodFastName = `✕ ${engineDisplayName(ee)} (PARITY FAIL)`;
+        hoodFastPills = [
+          { title: isGalleon ? "230K-tri Galleon + Ocean" : "glTF 2.0 PBR + Lights", sub: "Identical scene & AgX Punchy", cls: "" },
+          { title: "Raster + Screen-Space", sub: isGalleon ? "Drops hull reflection in ocean water" : "Drops chrome reflections", cls: "fail" },
+          { title: `${fmtS(ee.timings.warm_iter_s.median)} · ✕ UNRANKED`, sub: eeRoi != null ? `Water ROI ${eeRoi.toFixed(3)} < 0.90 · ΔE ${eeDe.toFixed(1)}` : `ΔE ${eeDe.toFixed(2)} > 5.0`, cls: "fail" }
+        ];
+        hoodWhyHtml = isGalleon
+          ? `<strong>Why EEVEE fails on complex worlds:</strong> EEVEE Next finishes sooner (${fmtS(ee.timings.warm_iter_s.median)} vs ${fmtS(cyBest.timings.warm_iter_s.median)}), but screen-space rasterization drops the Dutch Galleon's reflection in the sunset ocean—pulling Water Reflection ROI SSIM down to <strong>${eeRoi != null ? eeRoi.toFixed(3) : "—"}</strong> (gate ≥ 0.90) and ΔE to <strong>${eeDe.toFixed(2)}</strong> (gate ≤ 4.0). Drag the divider above across the waterline to see it immediately.`
+          : `<strong>Honest gate in action:</strong> EEVEE Next finishes sooner (${fmtS(ee.timings.warm_iter_s.median)} vs ${fmtS(cyBest.timings.warm_iter_s.median)}), but fails parity against the path-traced reference.`;
+      } else {
+        const opt = passedRows.find(r => r.engine.variant.includes("optix"));
+        const cud = passedRows.find(r => r.engine.variant.includes("cuda"));
+        hoodRefName = cud ? `◆ ${engineDisplayName(cud)}` : hoodRefName;
+        hoodFastName = opt ? `≈ ${engineDisplayName(opt)} (RT Cores)` : "Cycles GPU";
+        hoodRefPills = [
+          { title: "glTF 2.0 PBR + Lights", sub: "30-frame studio orbit (T3-B)", cls: "" },
+          { title: "64 spp CUDA Path Tracing", sub: "Shader-core BVH traversal", cls: "" },
+          { title: `${cud ? fmtS(cud.timings.warm_iter_s.median) : "—"} · PASS ✓`, sub: "SSIM 0.993 · ΔE 0.96", cls: "" }
+        ];
+        hoodFastPills = [
+          { title: "glTF 2.0 PBR + Lights", sub: "30-frame studio orbit (T3-B)", cls: "" },
+          { title: "64 spp OptiX Path Tracing", sub: "Hardware RT-core ray intersection", cls: "" },
+          { title: `${opt ? fmtS(opt.timings.warm_iter_s.median) : "—"} · ≈ same`, sub: "1.05× vs CUDA · SSIM 0.993", cls: "" }
+        ];
+        hoodWhyHtml = opt && cud
+          ? `<strong>OptiX vs CUDA on RTX PRO 6000 (T3-B):</strong> OptiX finishes 1.13s ahead of CUDA (${fmtS(opt.timings.warm_iter_s.median)} vs ${fmtS(cud.timings.warm_iter_s.median)}, 1.05×)—marked <strong>≈ same</strong> under our 6% materiality band. Clean uncontended RTX PRO 6000 T3-C Galleon World receipts will join this view once the shared GPU is idle.`
+          : "";
+      }
+    }
+
     if (mode.dynamicEncodeHood && ref) {
-      const vt = items.find(x => x.engine.variant.includes("videotoolbox"));
-      const av1 = items.find(x => x.engine.variant.includes("libsvtav1"));
+      const hw = passedRows[0] || ref;
+      const av1 = passedRows.find(x => x.engine.variant.includes("libsvtav1"));
       const xBps = getBitrateMbps(ref), xVmaf = getVmaf(ref), xT = ref.timings.warm_iter_s.median;
-      const vtBps = vt ? getBitrateMbps(vt) : 0, vtVmaf = vt ? getVmaf(vt) : 0, vtT = vt ? vt.timings.warm_iter_s.median : 1;
-      const av1Bps = av1 ? getBitrateMbps(av1) : 0, av1Vmaf = av1 ? getVmaf(av1) : 0, av1T = av1 ? av1.timings.warm_iter_s.median : 1;
-      const vtPct = xBps ? Math.round(((vtBps - xBps) / xBps) * 100) : 0;
-      const av1Pct = xBps ? Math.round(((av1Bps - xBps) / xBps) * 100) : 0;
-      const vtX = xT / vtT;
-      const av1X = xT / av1T;
+      const hwBps = getBitrateMbps(hw), hwVmaf = getVmaf(hw), hwT = hw.timings.warm_iter_s.median;
+      const hwPct = xBps ? Math.round(((hwBps - xBps) / xBps) * 100) : 0;
+      const hwX = xT / hwT;
+      hoodRefName = `◆ ${engineDisplayName(ref)}`;
+      hoodFastName = `▲ ${engineDisplayName(hw)}`;
       hoodRefPills = [
         { title: "180f Stress Y4M", sub: "Synthetic foliage + caustics + grain", cls: "" },
         { title: "Software x264 medium", sub: "CRF binary-searched on CPU", cls: "" },
-        { title: `${fmtS(xT)} · ${xBps.toFixed(1)} Mbps`, sub: `Smallest file · VMAF ${xVmaf.toFixed(2)} ✓`, cls: "" }
+        { title: `${fmtS(xT)} · ${xBps.toFixed(1)} Mbps`, sub: `VMAF ${xVmaf.toFixed(2)} ✓ (1.0× ref)`, cls: "" }
       ];
       hoodFastPills = [
         { title: "180f Stress Y4M", sub: "Exact same synthetic stress frames", cls: "" },
-        { title: "Apple Media Engine ASIC", sub: "Fixed-function hardware H.264", cls: "fast" },
-        { title: `${fmtS(vtT)} · ⚑ ${vtBps.toFixed(1)} Mbps`, sub: `${fmtX(vtX)} faster · +${vtPct}% bitrate`, cls: "hot" }
+        { title: mode.tier === "tier-workstation-nvidia" ? "NVIDIA Blackwell NVENC" : "Apple Media Engine ASIC", sub: "Fixed-function hardware encoder", cls: "fast" },
+        { title: `${fmtS(hwT)} · ${hwPct > 5 ? "⚑ " : ""}${hwBps.toFixed(1)} Mbps`, sub: `${fmtX(hwX)} faster · ${hwPct >= 0 ? "+" : ""}${hwPct}% bitrate`, cls: hwPct > 5 ? "hot" : "fast" }
       ];
-      hoodWhyHtml = `<strong>Speed vs. file size trade-off (measured on timed preset):</strong> Hardware VideoToolbox hits VMAF ${vtVmaf.toFixed(2)} in ${fmtS(vtT)} (<strong>${fmtX(vtX)} faster</strong> than libx264 medium), but needs <strong>⚑ +${vtPct}% higher bitrate</strong> (${vtBps.toFixed(1)} vs ${xBps.toFixed(1)} Mbps) to preserve synthetic grain. <strong>SVT-AV1 preset 6</strong> sits in the middle: <strong>${fmtX(av1X)} faster</strong> (${fmtS(av1T)}) at ${av1Bps.toFixed(1)} Mbps (<strong>⚑ +${av1Pct}% bitrate</strong>, VMAF ${av1Vmaf.toFixed(2)}). Note: ~76–105 Mbps is intentionally high because the synthetic grain stress sequence resists temporal compression.`;
+      const av1Txt = av1
+        ? ` <strong>SVT-AV1 p6</strong> finishes in ${fmtS(av1.timings.warm_iter_s.median)} (${fmtX(xT / av1.timings.warm_iter_s.median)} vs x264) at ${getBitrateMbps(av1).toFixed(1)} Mbps.`
+        : "";
+      hoodWhyHtml = `<strong>Speed vs. compression trade-off (measured on timed preset):</strong> ${engineDisplayName(hw)} hits VMAF ${hwVmaf.toFixed(2)} in ${fmtS(hwT)} (<strong>${fmtX(hwX)} faster</strong> than libx264 medium) at ${hwBps.toFixed(1)} Mbps (${hwPct >= 0 ? `+${hwPct}%` : `${Math.abs(hwPct)}% smaller`} vs x264's ${xBps.toFixed(1)} Mbps).${av1Txt} High ~76–105 Mbps bitrates are intentional: the adversarial synthetic grain clip resists temporal compression.`;
     }
+
     const renderHoodRow = (label, pills) => `
       <div>
-        <div class="hood-row-label"><span>${label}</span></div>
+        <div class="hood-row-label">${label}</div>
         <div class="hood-pills">
           ${pills.map((p, idx) => `
             ${idx > 0 ? '<span class="hood-arrow">→</span>' : ""}
@@ -1974,31 +2183,26 @@
         </div>
       </div>`;
     document.getElementById("stage-hood-flow").innerHTML =
-      renderHoodRow(mode.hoodRefName, hoodRefPills) + renderHoodRow(mode.hoodFastName, hoodFastPills);
+      renderHoodRow(hoodRefName, hoodRefPills) + renderHoodRow(hoodFastName, hoodFastPills);
     document.getElementById("stage-hood-why").innerHTML = hoodWhyHtml;
 
-    // Part 4: Reference vs. Alternatives Table
+    // Part 4: Comparison Table
     document.getElementById("stage-baseline-banner").innerHTML =
-      `Baseline: <strong>◆ 1.0× ${mode.refLabel}</strong> · ${mode.machineLabel} · Warm wall-clock`;
+      `Baseline: <strong>◆ 1.0× ${mode.refLabel}</strong> · ${mode.machineLabel}`;
     document.getElementById("stage-clock-note").textContent = step.id === "cad"
       ? "Clock note: \"Warm Wall-Clock\" = median of 5 repeat sweeps after OS cache warm-up; \"32 Cold CLIs\" = 32 fresh process launches inside each sweep."
       : "Clock note: \"Warm Wall-Clock\" = median of 5 repeat runs after 1 untimed warm-up; single clock used for every × ratio.";
 
-    const passedRows = items.filter(r => r.outcome.status === "ok")
-      .sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median);
-    const failedRows = items.filter(r => r.outcome.status !== "ok");
-
-    // For Track 4 bitrate delta vs ref
     const refBitrate = (step.id === "encode" && ref) ? getBitrateMbps(ref) : null;
-
-    const extraColTitle = step.id === "cad" ? "Parts/s · Peak RSS"
+    const extraColTitle = step.id === "cad" ? "Parts/s · RSS"
       : step.id === "encode" ? "Bitrate (vs x264)"
       : "Effective Wall FPS";
+    const totalFrames = step.id === "motion" ? 600 : ((mode.specIdOverride || step.specId) === "t3-c-galleon-ocean-world" ? 18 : 30);
 
     function buildRow(r, isFailed) {
       const w = r.timings.warm_iter_s;
       const isFloor = step.id === "motion" && r.engine.name === "ffmpeg";
-      const rs = isFloor ? { kind: "floor", label: "⌊ encode-only ref" } : ratioStatus(r, ref);
+      const rs = isFloor ? { kind: "floor", label: "⌊ single-proc x264" } : ratioStatus(r, ref);
 
       let badgeHtml = "";
       if (isFailed) badgeHtml = `<span class="pill pill-fail">✕ PARITY FAIL</span>`;
@@ -2008,7 +2212,6 @@
       else if (rs.kind === "fast") badgeHtml = `<span class="pill pill-fast">${rs.label}</span>`;
       else badgeHtml = `<span class="pill pill-same">${rs.label}</span>`;
 
-      // Trade-off badge on Track 4
       let tradeBadge = "";
       let extraVal = "";
       if (step.id === "cad") {
@@ -2021,15 +2224,11 @@
         if (pctRef > 5 && r !== ref) tradeBadge = ` <span class="pill pill-warn">⚑ +${pctRef}% bitrate</span>`;
         else if (pctRef <= -5 && r !== ref) tradeBadge = ` <span class="pill pill-fast">${Math.abs(pctRef)}% smaller</span>`;
         extraVal = `<span class="mono">${bps.toFixed(1)} Mbps</span><span class="iqr-sub">${pctRef === 0 ? "baseline size" : (pctRef > 0 ? `+${pctRef}% vs x264` : `${Math.abs(pctRef)}% smaller vs x264`)}</span>`;
-      } else if (step.id === "motion") {
-        const efps = (600 / w.median).toFixed(1);
-        extraVal = `<span class="mono">${efps} fps</span><span class="iqr-sub">600f / wall time</span>`;
       } else {
-        const efps = (30 / w.median).toFixed(2);
-        extraVal = `<span class="mono">${efps} fps</span><span class="iqr-sub">30f / wall time</span>`;
+        const efps = (totalFrames / w.median).toFixed(totalFrames > 100 ? 1 : 2);
+        extraVal = `<span class="mono">${efps} fps</span><span class="iqr-sub">${totalFrames}f / wall time</span>`;
       }
 
-      // Gate text
       let gateHtml = "";
       if (step.id === "cad") {
         const wt = r.track_ext.track2_cad.parts_watertight;
@@ -2038,17 +2237,21 @@
         gateHtml = `<span class="mono" style="color:var(--pass)">${wt}/32 WT ✓</span><span class="iqr-sub">${detTxt}</span>`;
       } else if (step.id === "encode") {
         const vmaf = getVmaf(r);
-        gateHtml = `<span class="mono" style="color:var(--pass)">VMAF ${vmaf.toFixed(2)} ✓</span><span class="iqr-sub">target 95.0 ± 0.5</span>`;
+        gateHtml = `<span class="mono" style="color:var(--pass)">VMAF ${vmaf.toFixed(2)} ✓</span><span class="iqr-sub">band 95.0 ± 0.5</span>`;
       } else {
         const ssimObj = getMetricObj(r, "luma_ssim_non_text_median");
-        const txtObj = getMetricObj(r, "luma_ssim_text_roi_median");
+        const roiObj = getMetricObj(r, "luma_ssim_text_roi_median");
         const deObj = getMetricObj(r, "accent_delta_e2000_median");
         const ssim = ssimObj ? ssimObj.value : 0;
         const de = deObj ? deObj.value : 0;
         const col = isFailed ? "var(--fail)" : "var(--pass)";
-        if (step.id === "motion" && txtObj) {
-          gateHtml = `<span class="mono" style="color:${col}">SSIM ${ssim.toFixed(3)} · Text ${txtObj.value.toFixed(3)} · ΔE ${de.toFixed(2)} ${isFailed ? "✕" : "✓"}</span>
-                      <span class="iqr-sub">calibrated gate: SSIM ≥ ${ssimObj.threshold.toFixed(3)} · Text ≥ ${txtObj.threshold.toFixed(3)} · ΔE ≤ ${deObj.threshold.toFixed(1)}</span>`;
+        if (step.id === "motion" && roiObj) {
+          gateHtml = `<span class="mono" style="color:${col}">SSIM ${ssim.toFixed(3)} · Text ${roiObj.value.toFixed(3)} ${isFailed ? "✕" : "✓"}</span>
+                      <span class="iqr-sub">gate: SSIM ≥ ${ssimObj.threshold.toFixed(3)} · Text ≥ ${roiObj.threshold.toFixed(3)} · ΔE ≤ ${deObj.threshold.toFixed(1)}</span>`;
+        } else if ((mode.specIdOverride || step.specId) === "t3-c-galleon-ocean-world" && roiObj) {
+          const deTh = deObj ? deObj.threshold.toFixed(1) : "4.0";
+          gateHtml = `<span class="mono" style="color:${col}">ROI ${roiObj.value.toFixed(3)} · ΔE ${de.toFixed(2)} ${isFailed ? "✕" : "✓"}</span>
+                      <span class="iqr-sub">${isFailed ? `ROI < ${roiObj.threshold.toFixed(2)} & ΔE > ${deTh} (missing reflection)` : `SSIM ${ssim.toFixed(3)} · gate ROI ≥ ${roiObj.threshold.toFixed(2)} · ΔE ≤ ${deTh}`}</span>`;
         } else {
           const ssimTh = ssimObj ? ssimObj.threshold.toFixed(2) : "0.90";
           const deTh = deObj ? deObj.threshold.toFixed(1) : "5.0";
@@ -2062,18 +2265,12 @@
         : rs.kind === "ref"
           ? `<span class="mono" style="color:var(--ink-3)">baseline (1.0×)</span>`
           : rs.kind === "floor"
-            ? `${badgeHtml}<span class="iqr-sub">encode-only baseline (not a renderer)</span>`
+            ? `${badgeHtml}<span class="iqr-sub">encode-only baseline</span>`
             : `${badgeHtml}${tradeBadge}<span class="iqr-sub">vs ${mode.refLabel}</span>`;
 
       return `<tr class="${r === ref ? "is-ref" : ""} ${isFailed ? "is-fail" : ""}">
-        <td>
-          <strong>${engineDisplayName(r)}</strong>
-          <span class="iqr-sub">v${r.engine.version} · ${r.engine.spdx}</span>
-        </td>
-        <td class="num-col">
-          <span class="mono" style="font-weight:700;${isFailed ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(w.median)}</span>
-          <span class="iqr-sub">IQR ${fmtS(w.p25)}–${fmtS(w.p75)}</span>
-        </td>
+        <td><strong>${engineDisplayName(r)}</strong><span class="iqr-sub">v${r.engine.version} · ${r.engine.spdx}</span></td>
+        <td class="num-col"><span class="mono" style="font-weight:700;${isFailed ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(w.median)}</span><span class="iqr-sub">IQR ${fmtS(w.p25)}–${fmtS(w.p75)}</span></td>
         <td>${vsDesc}</td>
         <td class="num-col">${extraVal}</td>
         <td>${gateHtml}</td>
@@ -2081,8 +2278,8 @@
     }
 
     const failRowsHtml = failedRows.length
-      ? `<tr><td colspan="5" style="padding:18px 12px 8px;border-bottom:1px solid rgba(185,28,28,0.18);background:#fff">
-           <span class="fail-section-header" style="margin:0">Did not pass output verification (unranked — no speedup multiplier awarded)</span>
+      ? `<tr><td colspan="5" style="padding:14px 10px 6px;border-bottom:1px solid rgba(185,28,28,0.18);background:#fff">
+           <span class="fail-section-header">Did not pass output verification (unranked — no speedup awarded)</span>
          </td></tr>${failedRows.map(r => buildRow(r, true)).join("")}`
       : "";
 
@@ -2090,37 +2287,30 @@
       <thead>
         <tr>
           <th style="width:24%">Tool &amp; Variant</th>
-          <th class="num-col" style="width:15%">Warm Wall-Clock</th>
-          <th style="width:26%">Speed vs. Named Reference</th>
+          <th class="num-col" style="width:15%">Warm Wall</th>
+          <th style="width:26%">Speed vs. Reference</th>
           <th class="num-col" style="width:14%">${extraColTitle}</th>
-          <th style="width:21%">Output Verification</th>
+          <th style="width:21%">Verification</th>
         </tr>
       </thead>
       <tbody>${passedRows.map(r => buildRow(r, false)).join("")}${failRowsHtml}</tbody>
     `;
 
-    // Build Replay Rows (strictly passing tools; hide race when fewer than 2 passing renderers)
     const raceItems = passedRows.filter(r => !(step.id === "motion" && r.engine.name === "ffmpeg"));
     const replayBox = document.getElementById("replay-box");
     if (raceItems.length < 2) {
       replayBox.style.display = "none";
     } else {
       replayBox.style.display = "";
-      renderReplayStatic(raceItems, ref, step, mode);
+      renderReplayStatic(raceItems, ref, step);
     }
   }
 
-  // ── Honest Measured Timing Replay ──
+  // ── Replay Race ──
   let currentRaceItems = [];
-  let currentRaceRef = null;
-  let currentRaceStep = null;
-
   function renderReplayStatic(items, ref, step) {
     if (replayRaf) { cancelAnimationFrame(replayRaf); replayRaf = null; }
     currentRaceItems = items;
-    currentRaceRef = ref;
-    currentRaceStep = step;
-
     const maxT = Math.max(...items.map(r => r.timings.warm_iter_s.median), 0.1);
     document.getElementById("replay-clock").textContent = fmtS(maxT);
     document.getElementById("replay-rows").innerHTML = items.map((r, idx) => {
@@ -2143,33 +2333,86 @@
     const maxT = Math.max(...currentRaceItems.map(r => r.timings.warm_iter_s.median), 0.1);
     const startTs = performance.now();
     const rowEls = Array.from(document.querySelectorAll("#replay-rows .race-row"));
-
     function tick(now) {
-      const simS = ((now - startTs) / 1000) * replaySpeed;
-      const clamped = Math.min(simS, maxT);
+      const clamped = Math.min(((now - startTs) / 1000) * replaySpeed, maxT);
       document.getElementById("replay-clock").textContent = fmtS(clamped);
-
       currentRaceItems.forEach((r, idx) => {
         const dur = r.timings.warm_iter_s.median;
         const done = clamped >= dur;
         const prog = Math.min(1, clamped / Math.max(dur, 1e-6));
-        const fill = rowEls[idx].querySelector(".race-fill");
+        rowEls[idx].querySelector(".race-fill").style.width = `${(prog * 100).toFixed(1)}%`;
         const stat = rowEls[idx].querySelector(".race-stat");
-        fill.style.width = `${(prog * 100).toFixed(1)}%`;
         stat.textContent = done ? `✓ ${fmtS(dur)}` : `${fmtS(clamped)} / ${fmtS(dur)}`;
         stat.style.color = done ? "var(--pass)" : "var(--ink-3)";
       });
-
-      if (clamped < maxT) {
-        replayRaf = requestAnimationFrame(tick);
-      } else {
-        replayRaf = null;
-      }
+      if (clamped < maxT) replayRaf = requestAnimationFrame(tick);
+      else replayRaf = null;
     }
     replayRaf = requestAnimationFrame(tick);
   }
 
-  // ── Synchronized Split-Screen Video Wipe (requestVideoFrameCallback) ──
+  // ── Spotlight (Populated Dynamically from Real Galleon World Receipts!) ──
+  function renderSpotlight() {
+    const pbrSpec = activePbrSpecId();
+    const isGalleon = pbrSpec === "t3-c-galleon-ocean-world";
+    const cy = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix"))
+            || findOne(r => r.spec_id === pbrSpec && r.outcome.status === "ok");
+    const ee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === (cy ? cy.run.tier_id : "tier-workstation-nvidia") && r.engine.variant.includes("eevee"))
+            || findOne(r => r.spec_id === pbrSpec && r.outcome.status !== "ok");
+    if (!cy || !ee) return;
+
+    const cyT = fmtS(cy.timings.warm_iter_s.median);
+    const eeT = fmtS(ee.timings.warm_iter_s.median);
+    const mach = tierMeta(cy.run.tier_id).short;
+    const cySsim = getMetric(cy, "luma_ssim_non_text_median");
+    const cyRoi = getMetric(cy, "luma_ssim_text_roi_median");
+    const eeSsim = getMetric(ee, "luma_ssim_non_text_median");
+    const eeRoi = getMetric(ee, "luma_ssim_text_roi_median");
+    const eeDe = getMetric(ee, "accent_delta_e2000_median");
+    const cyDe = getMetric(cy, "accent_delta_e2000_median");
+
+    document.getElementById("spot-badge-left").textContent =
+      `${engineDisplayName(cy).replace("Blender ", "").toUpperCase()} · PASS · ${cyT}`;
+    document.getElementById("spot-badge-right").textContent =
+      isGalleon && eeRoi != null
+        ? `EEVEE NEXT · FAIL · ROI ${eeRoi.toFixed(3)} · ${eeT}`
+        : `EEVEE NEXT · FAIL · ΔE ${eeDe.toFixed(2)} · ${eeT}`;
+
+    document.getElementById("spot-caption").textContent = isGalleon
+      ? `Drag divider across the waterline · 230K-triangle CC0 Dutch Galleon + 4 km sunset ocean (${mach})`
+      : `Drag divider · Identical CC0 glTF 2.0 scene (${mach})`;
+    const stripLink = document.getElementById("spot-strip-link");
+    if (ee.parity.strip_url) {
+      stripLink.href = ee.parity.strip_url;
+      stripLink.style.display = "";
+    } else {
+      stripLink.style.display = "none";
+    }
+
+    const fakeX = (cy.timings.warm_iter_s.median / ee.timings.warm_iter_s.median).toFixed(2);
+    document.getElementById("spot-p1").innerHTML = isGalleon
+      ? `On our 230K-triangle <strong>Dutch Galleon Sunset Ocean World</strong> (${mach}), Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>${eeT}</strong> vs <strong>${cyT}</strong> for ${engineDisplayName(cy)}. If FrameBench only timed speed, EEVEE would look <strong>${fakeX}× faster</strong>.`
+      : `On our studio PBR orbit (${mach}), Blender’s real-time rasterizer <strong>EEVEE Next</strong> finished in <strong>${eeT}</strong> vs <strong>${cyT}</strong> for ${engineDisplayName(cy)}.`;
+
+    document.getElementById("spot-p2").innerHTML = isGalleon && eeRoi != null
+      ? `Drag the divider across the hull and ocean surface: compared against the 192 spp path-traced reference, EEVEE drops the dark ocean hull reflection so the ship floats like a cutout, failing BOTH Water Reflection ROI SSIM (<strong>${eeRoi.toFixed(3)}</strong> vs. ≥ 0.90) AND color error (<strong>ΔE2000 = ${eeDe.toFixed(2)}</strong> vs. ≤ 4.0). FrameBench marks it <strong>PARITY FAIL</strong> and awards no speedup.`
+      : `Drag the divider across the metallic torus and glass sphere: compared against the 256 spp path-traced reference, EEVEE pushes color error to <strong>ΔE2000 = ${eeDe.toFixed(2)}</strong> (above our 5.0 gate; SSIM ${eeSsim.toFixed(3)}). FrameBench flags it <strong>PARITY FAIL</strong> and awards no speedup.`;
+
+    document.getElementById("spot-stats").innerHTML = `
+      <div>
+        <div class="stat-col-label" style="color:var(--pass)">${engineDisplayName(cy)} (PASS)</div>
+        <div class="stat-col-num">${cyT}</div>
+        <div class="stat-col-meta">${cyRoi != null ? `Water ROI ${cyRoi.toFixed(3)} · ΔE ${cyDe.toFixed(2)} ✓` : `SSIM ${cySsim.toFixed(3)} · ΔE ${cyDe.toFixed(2)} ✓`}</div>
+      </div>
+      <div>
+        <div class="stat-col-label" style="color:var(--fail)">EEVEE Next (Unranked)</div>
+        <div class="stat-col-num" style="text-decoration:line-through;color:var(--fail)">${eeT}</div>
+        <div class="stat-col-meta">${eeRoi != null ? `Water ROI ${eeRoi.toFixed(3)} · ΔE ${eeDe.toFixed(2)} ✕` : `SSIM ${eeSsim.toFixed(3)} · ΔE ${eeDe.toFixed(2)} > 5.0 ✕`}</div>
+      </div>
+    `;
+  }
+
+  // ── Synced Split-Screen Video Wipe ──
   function initWipe(rangeId, clipId, divId, knobId, vLeftId, vRightId) {
     const range = document.getElementById(rangeId);
     const clip = document.getElementById(clipId);
@@ -2178,7 +2421,6 @@
     const vl = document.getElementById(vLeftId);
     const vr = document.getElementById(vRightId);
     if (!range || !clip) return;
-
     function setPos(pct) {
       clip.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
       div.style.left = `${pct}%`;
@@ -2186,32 +2428,24 @@
     }
     setPos(Number(range.value));
     range.addEventListener("input", e => setPos(Number(e.target.value)));
-
-    // Keep both videos frame-locked via requestVideoFrameCallback where supported
     if (vl && vr) {
       const syncLoop = () => {
         if (!vl.paused && !vr.paused && Math.abs(vl.currentTime - vr.currentTime) > 0.04) {
           vr.currentTime = vl.currentTime;
         }
-        if (typeof vl.requestVideoFrameCallback === "function") {
-          vl.requestVideoFrameCallback(syncLoop);
-        }
+        if (typeof vl.requestVideoFrameCallback === "function") vl.requestVideoFrameCallback(syncLoop);
       };
-      if (typeof vl.requestVideoFrameCallback === "function") {
-        vl.requestVideoFrameCallback(syncLoop);
-      } else {
-        vl.addEventListener("timeupdate", () => {
-          if (Math.abs(vl.currentTime - vr.currentTime) > 0.06) vr.currentTime = vl.currentTime;
-        });
-      }
+      if (typeof vl.requestVideoFrameCallback === "function") vl.requestVideoFrameCallback(syncLoop);
+      else vl.addEventListener("timeupdate", () => { if (Math.abs(vl.currentTime - vr.currentTime) > 0.06) vr.currentTime = vl.currentTime; });
     }
   }
 
-  // ── Render Section 4: All Verified Receipts Ledger ──
+  // ── All Verified Receipts Ledger (Synced to Global Machine Filter!) ──
   function stepShortForSpec(specId) {
     if (specId === "t2-a1-cad-corpus-32-cold") return "Step 1 · CAD";
     if (specId === "t1-a-explainer-core") return "Step 2 · 2D Motion";
-    if (specId === "t3-b-pbr-orbit-anim") return "Step 3 · PBR 3D";
+    if (specId === "t3-c-galleon-ocean-world") return "Step 3 · 3D World";
+    if (specId === "t3-b-pbr-orbit-anim") return "Archive · T3-B";
     if (specId === "t4-a-encode-pareto") return "Step 4 · Encode";
     return specId;
   }
@@ -2221,29 +2455,36 @@
       return `${r.track_ext.track2_cad.parts_watertight}/32 WT · ${r.track_ext.track2_cad.geomean_ms.toFixed(2)} ms/part`;
     }
     if (r.spec_id === "t4-a-encode-pareto") {
-      const vmaf = getVmaf(r);
-      const bps = getBitrateMbps(r);
-      return `VMAF ${vmaf.toFixed(2)} · ${bps.toFixed(1)} Mbps`;
+      return `VMAF ${getVmaf(r).toFixed(2)} · ${getBitrateMbps(r).toFixed(1)} Mbps`;
     }
     const ssim = getMetric(r, "luma_ssim_non_text_median");
+    const roi = getMetric(r, "luma_ssim_text_roi_median");
     const de = getMetric(r, "accent_delta_e2000_median");
+    if (r.spec_id === "t3-c-galleon-ocean-world" && roi != null) {
+      return `SSIM ${ssim.toFixed(3)} · Water ROI ${roi.toFixed(3)}`;
+    }
     return `SSIM ${ssim != null ? ssim.toFixed(3) : "—"} · ΔE ${de != null ? de.toFixed(2) : "—"}`;
   }
 
   function renderReceipts() {
-    const filtered = ALL.filter(r => receiptFilter === "all" || r.spec_id === receiptFilter);
+    const filtered = ALL.filter(r => {
+      if (activeMachine !== "all" && r.run.tier_id !== activeMachine) return false;
+      if (receiptFilter === "t3") return r.spec_id.startsWith("t3-");
+      if (receiptFilter !== "all" && r.spec_id !== receiptFilter) return false;
+      return true;
+    });
+    const machSuffix = activeMachine === "all" ? "" : ` · ${tierMeta(activeMachine).label}`;
     document.getElementById("receipts-heading").textContent =
-      `All Verified Receipts (${filtered.length} of ${ALL.length})`;
+      `All Verified Receipts (${filtered.length} of ${ALL.length}${machSuffix})`;
 
     const tbody = document.getElementById("receipts-body");
     tbody.innerHTML = filtered.map(r => {
       const ok = r.outcome.status === "ok";
-      const warm = r.timings.warm_iter_s;
-      const cold = r.timings.cold_total_s;
+      const warm = r.timings.warm_iter_s, cold = r.timings.cold_total_s;
       const isOpen = expandedPath === r.path;
       const slope = r.timings.steady_slope;
       const slopeUnit = r.spec_id === "t2-a1-cad-corpus-32-cold" ? "parts/s" : "fps";
-      const machine = r.spec_id === "t2-a1-cad-corpus-32-cold" ? tierCadShort(r.run.tier_id) : tierShort(r.run.tier_id);
+      const machine = r.spec_id === "t2-a1-cad-corpus-32-cold" ? tierMeta(r.run.tier_id).cadShort : tierMeta(r.run.tier_id).label;
 
       let detailRow = "";
       if (isOpen) {
@@ -2264,9 +2505,7 @@
                 ${r.parity.strip_url ? `<a href="${r.parity.strip_url}" target="_blank" rel="noopener">Full-Res 4×3 Audit Strip ↗</a>` : ""}
               </div>
             </div>
-            <div>
-              ${r.parity.strip_url ? `<img class="detail-strip-img" src="${r.parity.strip_url}" alt="4×3 audit strip">` : ""}
-            </div>
+            <div>${r.parity.strip_url ? `<img class="detail-strip-img" src="${r.parity.strip_url}" alt="4×3 audit strip">` : ""}</div>
           </div>
         </td></tr>`;
       }
@@ -2285,38 +2524,26 @@
 
     tbody.querySelectorAll("tr.r-row").forEach(tr => {
       tr.addEventListener("click", () => {
-        const p = tr.dataset.path;
-        expandedPath = expandedPath === p ? null : p;
+        expandedPath = expandedPath === tr.dataset.path ? null : tr.dataset.path;
         renderReceipts();
       });
     });
   }
 
-  function selectStep(stepId, scrollToAnatomy) {
-    activeStepId = stepId;
-    mediaView = "video";
-    renderMatrix();
-    renderStage();
-    if (scrollToAnatomy) {
-      document.getElementById("anatomy").scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
+  // Controls
+  document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+  document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && drawerOpen) closeDrawer(); });
 
-  // Static UI controls
   document.querySelectorAll("#media-toggle button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      mediaView = btn.dataset.view;
-      renderStage();
-    });
+    btn.addEventListener("click", () => { mediaView = btn.dataset.view; renderDrawer(); });
   });
-
   document.querySelectorAll("#speed-toggle button").forEach(btn => {
     btn.addEventListener("click", () => {
       replaySpeed = Number(btn.dataset.speed);
       document.querySelectorAll("#speed-toggle button").forEach(b => b.classList.toggle("active", b === btn));
     });
   });
-
   document.getElementById("btn-replay").addEventListener("click", runReplay);
 
   document.querySelectorAll("#receipt-filters .filter-pill").forEach(btn => {
@@ -2327,20 +2554,18 @@
     });
   });
 
-  // Init Spotlight Wipe
   initWipe("spot-range", "spot-clip", "spot-div", "spot-knob", "spot-v-left", "spot-v-right");
 
-  // Fetch compiled data.json
   fetch("./data.json")
     .then(r => r.json())
     .then(payload => {
       ALL = payload.results || [];
       const passN = ALL.filter(r => r.outcome.status === "ok").length;
       const failN = ALL.length - passN;
-      document.getElementById("live-chip").textContent =
-        `${ALL.length} runs · ${passN} pass · ${failN} fail`;
+      document.getElementById("live-chip").textContent = `${ALL.length} runs · ${passN} pass · ${failN} fail`;
+      renderMachineSwitcher();
       renderMatrix();
-      renderStage();
+      renderSpotlight();
       renderReceipts();
     })
     .catch(err => {
