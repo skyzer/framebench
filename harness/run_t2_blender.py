@@ -182,6 +182,7 @@ def run_t2_blender(
     ver = _blender_version(blender_bin)
     install_mb = _blender_install_size_mb(blender_bin)
     arch = os.uname().machine
+    commit_sha = git_head_sha(REPO_ROOT, allow_dirty=allow_dirty)
     written: list[Path] = []
 
     with tempfile.TemporaryDirectory() as td:
@@ -274,7 +275,7 @@ def run_t2_blender(
                 "spec_subtrack": subtrack,
                 "spec_version": "1.0.0",
                 "harness_version": HARNESS_VERSION,
-                "harness_commit": git_head_sha(REPO_ROOT, allow_dirty=allow_dirty),
+                "harness_commit": commit_sha,
                 "engine": {
                     "name": "blender",
                     "variant": variant,
