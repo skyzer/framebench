@@ -1,3 +1,5 @@
+<p><img src="./web/assets/brand/framebench_logo_v1.svg" alt="FrameBench" height="44"></p>
+
 # FrameBench
 
 **Open, vendor-neutral speed & visual parity benchmarks for deterministic video, motion-graphics, CAD, and 3D rendering engines.**

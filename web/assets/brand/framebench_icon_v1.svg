@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- FrameBench Brand Icon: Swiss precision viewfinder frame + stepped cobalt F-monogram -->
+  <g fill="#0F172A">
+    <!-- Top-left corner bracket -->
+    <path d="M5 25V5H25V12H12V25H5Z"/>
+    <!-- Top-right corner bracket -->
+    <path d="M39 5H59V25H52V12H39V5Z"/>
+    <!-- Bottom-left corner bracket -->
+    <path d="M5 39H12V52H25V59H5V39Z"/>
+    <!-- Bottom-right corner bracket -->
+    <path d="M52 39H59V59H39V52H52V39Z"/>
+  </g>
+  <g fill="#1D4ED8">
+    <!-- Upper rising precision F-bar -->
+    <path d="M18 27.5L28.5 17H46V23.5H31.2L18 36.7V27.5Z"/>
+    <!-- Lower parallel precision F-bar -->
+    <path d="M18 40.5L28.5 30H40.5V36.5H31.2L18 47.5V40.5Z"/>
+  </g>
+</svg>

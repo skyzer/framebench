@@ -2,6 +2,18 @@
 
 Every media asset committed to this repository or referenced by canonical specs must have verified permissive licensing (CC0-1.0, SIL OFL-1.1, or original project-authored assets) and recorded SHA-256 hashes. No NonCommercial (NC) or NoDerivatives (ND) third-party assets are permitted.
 
+## Brand Identity Assets (`web/assets/brand/`)
+
+Original FrameBench Swiss geometric viewfinder + stepped F-monogram icon, horizontal wordmark lockup, and OpenGraph social card, released under **CC0-1.0**.
+
+| File | Usage | Resolution | License | SHA-256 |
+|---|---|---:|---|---|
+| `web/assets/brand/framebench_icon_v1.svg` | Vector app icon & browser favicon | `64×64` SVG | `CC0-1.0` | `eb907f0fa09906e823b4250c8db5654bd5677bb39a57cbe2334ccd71f26f8607` |
+| `web/assets/brand/framebench_icon_v1.png` | Raster app icon & touch icon | `512×512` | `CC0-1.0` | `2c419fbec493fc13c5bca418dc1bae7ced34957a5cf6d3285fb3e306a54f28aa` |
+| `web/assets/brand/framebench_logo_v1.svg` | Horizontal brand lockup SVG | `320×64` SVG | `CC0-1.0` | `a0e7c58b92584f29a61c9ead6bfa6f712b57c0b0a6209a67dae7fda7d1c9376f` |
+| `web/assets/brand/framebench_logo_v1.png` | Horizontal brand lockup PNG | `1200×320` | `CC0-1.0` | `47438de92e101d1c1eee340379bb3a15697e9f970bc2da5371d7adc8bbf01c0e` |
+| `web/assets/brand/framebench_og_v1.png` | Social / OpenGraph preview card | `1200×630` | `CC0-1.0` | `f851cf33d81ea4cc7db86bb5da6bf72f97a0f50ba95d8d002123af3936744508` |
+
 ## Web Frontend Preview Visuals (`web/assets/`)
 
 The 4 track preview illustrations below are original project-authored schematic visuals created for the `v0.1` draft preview UI prior to live `v0.1` lossless reference generation. They are released under **CC0-1.0** for use within FrameBench.
