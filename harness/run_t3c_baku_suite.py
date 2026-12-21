@@ -168,9 +168,10 @@ def _run_ba(ba_bin: str, session: str, cmd_args: list[str], env: dict[str, str],
 
 def _combine_with_offset(runs: list[dict[str, Any]], offsets: list[float]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for r, off in zip(runs, offsets):
+    for i, r in enumerate(runs):
+        add = float(offsets[i]) if i < len(offsets) else 0.0
         c = dict(r)
-        c["elapsed_s"] = float(r["elapsed_s"]) + float(off)
+        c["value_s"] = round(float(r["value_s"]) + add, 5)
         out.append(c)
     return out
 
@@ -267,7 +268,16 @@ def run_baku_t3c_suite(
                     mp4 = bdir / f"{tag}.mp4"
                     _png_seq_1based_to_ffv1(png_dir, mkv, fps=fps)
                     enc = encode_canonical_x264(mkv, mp4)
-                    enc_records.append(enc)
+                    ok_enc = (enc["returncode"] == 0 and not enc["timed_out"])
+                    enc_records.append({
+                        "instance_idx": 0,
+                        "run_idx": len(enc_records),
+                        "value_s": round(float(enc["elapsed_s"]), 5),
+                        "valid": ok_enc,
+                        "invalid_reason": None if ok_enc else f"rc={enc['returncode']}",
+                        "canary_drift_pct": round(float(enc["canary_drift_pct"]), 4),
+                        "steal_pct": enc["steal_pct"],
+                    })
                     return float(enc["elapsed_s"]), mkv, mp4
 
                 def _cold_trial(idx: int) -> dict[str, Any]:
@@ -533,6 +543,7 @@ def run_baku_t3c_suite(
                     },
                     "timings": {
                         "install_s": 0.0,
+                        "build_s": 0.0,
                         "cold_total_s": cold_total_stats,
                         "cold_render_s": cold_render_stats,
                         "warm_iter_s": warm_iter_stats,
@@ -562,11 +573,8 @@ def run_baku_t3c_suite(
                     "track_ext": {
                         "track2_cad": None,
                         "track3_3d": {
-                            "scene_tris": int(spec["evaluated_triangles"]),
-                            "spp": samples,
-                            "denoiser": "none",
-                            "ref_samples": int(spec["ref_samples"]),
-                            "color_transform": "AgX - Punchy",
+                            "calibrated_quality_param": {"name": "samples", "value": float(samples)},
+                            "calibration_search_s": 0.0,
                         },
                         "track4_encode": None,
                     },
