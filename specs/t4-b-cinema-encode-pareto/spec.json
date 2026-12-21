@@ -1,0 +1,15 @@
+{
+  "spec_id": "t4-b-cinema-encode-pareto",
+  "spec_version": "1.0.0",
+  "title": "120-Frame 1080p30 Dutch Galleon Cinema Encode (VMAF-NEG 95.0 +/- 0.5)",
+  "license": "CC0-1.0",
+  "source_y4m_url": "https://assets.framebench.ai/specs/t4-b-cinema-encode-pareto/t4_galleon_120f.y4m",
+  "source_y4m_sha256": "685ab4a8483aa9703f24feac46d6d676316185f86ae2b76221826355fa99cbc7",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "short_frames": 30,
+  "long_frames": 120,
+  "target_vmaf_neg": 95.0,
+  "vmaf_neg_tolerance": 0.5
+}

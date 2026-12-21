@@ -9,7 +9,7 @@ Maintainers MUST disclose any employment, investment, commercial partnership, or
 | Engine / Project | Maintainer Relationship |
 |---|---|
 | `fframes`, `Remotion`, `HyperFrames`, `Playwright`, `Revideo`, `Motion Canvas`, `Manim`, `ultrafast`, `clipkit` | Independent user / no financial or governance affiliation |
-| `Bob`, `Sculta`, `Blender`, `CadQuery`, `build123d`, `Angelo`, `Baku`, `Jolteon` | Independent user / no financial or governance affiliation |
+| `Bob`, `Sculta`, `Vork`, `Blender`, `CadQuery`, `build123d`, `Angelo`, `Baku`, `ThreeRT`, `Three.js`, `Bevy`, `Jolteon` | Independent user / no financial or governance affiliation |
 | `FFmpeg`, `Cairo`, `librsvg`, `CGAL`, `Mitsuba 3`, `pbrt-v4` | Independent user / no financial or governance affiliation |
 
 *(Updates to this disclosure table are mandatory before publishing any row for a newly affiliated engine.)*

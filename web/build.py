@@ -41,9 +41,19 @@ def build_web_data() -> dict:
                 "outcome": data["outcome"],
             }
         )
+    official_entries = [e for e in entries if e["publication_state"] == "published"]
+    draft_entries = [e for e in entries if e["publication_state"] == "draft"]
+    disputed_entries = [e for e in entries if e["publication_state"] == "disputed"]
     payload = {
         "schema_version": "1.0",
+        "round_id": "2026-R1",
+        "publication_mode": "official" if official_entries else "vendor_review_draft",
+        "official_count": len(official_entries),
+        "draft_count": len(draft_entries),
+        "disputed_count": len(disputed_entries),
         "total_results": len(entries),
+        "official_results": official_entries,
+        "draft_results": draft_entries,
         "results": entries,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

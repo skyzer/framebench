@@ -1,0 +1,321 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t2-b-turbofan-cad-assembly",
+  "spec_subtrack": "cold-cli-10-builds",
+  "spec_version": "1.0.0",
+  "harness_version": "0.2.0",
+  "harness_commit": "7f82397cf5798efd56eb427307d3b4e2f52f03dc",
+  "engine": {
+    "name": "vork",
+    "variant": "arm64-manifold-cold-cli-10",
+    "version": "0.9.4",
+    "latest_upstream_version": "0.9.4",
+    "commit": "1d99468456932f1dae0527fef9a9ab9b1296135e",
+    "upstream_ref": "https://github.com/voyager-so/vork/releases/tag/v0.9.4",
+    "release_date_utc": null,
+    "spdx": "Apache-2.0",
+    "codec_license_flags": [],
+    "adapter_author": "maintainer",
+    "flags": [
+      "kernel=Manifold-vork-export",
+      "mode=cold_cli",
+      "repeat=10",
+      "--allow-loss=environment_lighting"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-21T08:04:45Z",
+    "tier_id": "tier-workstation-apple-silicon",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": null,
+    "mutation_seed_sha256": "208efa5335bf26ff2e874d211325573d85198284584ef6011abed2bd97aa2c77",
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "macos",
+      "os_version": "27.2",
+      "arch": "arm64",
+      "cpu_model": "Apple M5 Ultra",
+      "cpu_cores": 30,
+      "ram_gb": 256.0,
+      "gpu_model": "Apple M5 Ultra",
+      "gpu_driver": null,
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 7.5467,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.8457142857142839,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.58427,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8914162058187027,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.52873,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.0405030926006615,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.5467,
+      "p25": 7.53772,
+      "p75": 7.56549,
+      "min": 7.52873,
+      "max": 7.58427,
+      "cv_pct": 0.3752,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": null,
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 7.5467,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.8457142857142839,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.58427,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8914162058187027,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.52873,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.0405030926006615,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.5467,
+      "p25": 7.53772,
+      "p75": 7.56549,
+      "min": 7.52873,
+      "max": 7.58427,
+      "cv_pct": 0.3752,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 7.36943,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.9825695926674967,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.46143,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.812816268621425,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.28971,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.0550264529809548,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 7.28582,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.5457259812184129,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 7.46594,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.250263788968835,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.36943,
+      "p25": 7.28971,
+      "p75": 7.46143,
+      "min": 7.28582,
+      "max": 7.46594,
+      "cv_pct": 1.1937,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 7.36943,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.9825695926674967,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.46143,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.812816268621425,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.28971,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.0550264529809548,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 7.28582,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.5457259812184129,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 7.46594,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.250263788968835,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.36943,
+      "p25": 7.28971,
+      "p75": 7.46143,
+      "min": 7.28582,
+      "max": 7.46594,
+      "cv_pct": 1.1937,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 1,
+      "short_median_s": 0.73694,
+      "long_frames": 10,
+      "long_median_s": 7.36943,
+      "steady_spf": 0.73694,
+      "steady_fps": 1.36
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 561.59,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "19 sub-assemblies x 10 builds (gated 80/80 timed builds)",
+    "determinism": {
+      "metric": "sha256_exact",
+      "value": 1.0,
+      "threshold": 1.0,
+      "passed": true
+    },
+    "max_dup_run": null,
+    "metrics": [
+      {
+        "name": "parts_watertight",
+        "value": 19.0,
+        "threshold": 19.0,
+        "passed": true
+      },
+      {
+        "name": "chamfer_diag_pct",
+        "value": 0.0028,
+        "threshold": 1.0,
+        "passed": true
+      },
+      {
+        "name": "hausdorff99_diag_pct",
+        "value": 0.07,
+        "threshold": 3.5,
+        "passed": true
+      }
+    ],
+    "output_sha256": "683ef738d61cb1fb33f402d3129ac6d2f2d236aa3d2c604b194fbeade6da4bb6",
+    "strip_sha256": "f7eaf74bf1beaca7ff3aac22b44d58902af106a6bc910a18e65b5984302898a0",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t2b_vork_cold_cli_v2.png"
+  },
+  "track_ext": {
+    "track2_cad": {
+      "execution_mode": "cold_cli",
+      "parts_total": 19,
+      "parts_watertight": 19,
+      "geomean_ms": 736.94,
+      "max_hausdorff_diag_pct": 0.07
+    },
+    "track3_3d": null,
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 7.2503,
+    "max_cpu_steal_pct": null,
+    "ambient_load_1m": 7.89,
+    "failure_reason": null
+  }
+}

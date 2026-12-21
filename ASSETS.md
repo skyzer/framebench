@@ -69,8 +69,17 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | `specs/t2-b-turbofan-cad-assembly/turbofan_bpy.py` | Track 2B matching Blender bpy 19-assembly CNC Turbofan generator | `CC0-1.0` | `18ab94e62baae7d04c024a3b139ba531267fe35c8c64de31e7223b4d37c58807` |
 | `specs/t3-b-pbr-orbit-anim/scene.glb` | Track 3B portable glTF 2.0 PBR studio scene | `CC0-1.0` | `39750695e8fcf86fab5b171ebdc5b61a691394a2fc038641d1ef571698da6a02` |
 
-### External Object-Storage Hero Worlds (`https://assets.framebench.ai/specs/`)
+### External Object-Storage Hero Worlds & Lossless Sources (`https://assets.framebench.ai/specs/`)
 
-- `https://assets.framebench.ai/specs/t3-c-galleon-ocean-world/galleon_ocean_world.blend` (`42 MB`, SHA-256 `e5930c30bba6353513dfede38e41bd323395f4e184804b69758b09294e358389`): Combines PolyHaven `dutch_ship_large_01` (`CC0-1.0`), PolyHaven `venice_sunset` 2K HDRI (`CC0-1.0`), and procedural displaced 4 km ocean water + deck lights (`CC0-1.0`). Verified by SHA-256 on load in `harness/run_t3c_suite.py`.
+- `https://assets.framebench.ai/specs/t3-c-galleon-ocean-world/galleon_ocean_world.blend` (`42 MB`, SHA-256 `e5930c30bba6353513dfede38e41bd323395f4e184804b69758b09294e358389`): Combines PolyHaven `dutch_ship_large_01` (`CC0-1.0`), PolyHaven `venice_sunset` 2K HDRI (`CC0-1.0`), and procedural displaced 4 km ocean water + deck lights (`CC0-1.0`). Verified by SHA-256 on load in `harness/run_t3c_suite.py` and pinned in `specs/t3-c-galleon-ocean-world/assets.sha256`.
+- `https://assets.framebench.ai/specs/t4-b-cinema-encode-pareto/t4_galleon_120f.y4m` (`356 MB`, SHA-256 `685ab4a8483aa9703f24feac46d6d676316185f86ae2b76221826355fa99cbc7`): 120-frame `1920×1080 @ 30 fps` BT.709 YUV420p Dutch Galleon sunset ocean cinema sequence (`CC0-1.0`) with subtle 35mm sensor grain used for `t4-b-cinema-encode-pareto`. Pinned in `specs/t4-b-cinema-encode-pareto/assets.sha256`.
 
-*(Lossless benchmark ground-truth assets — FFV1/PNG sequences, CC0 WAV voiceovers, SIL OFL fonts, HDRIs, and Y4M sources — are stored in external releases/object storage at `assets.framebench.ai` and pinned by SHA-256 in `specs/*/assets.sha256`.)*
+### Per-Track Asset SHA-256 Manifests (`specs/*/assets.sha256`)
+
+Every benchmark track commits a reproducible `assets.sha256` manifest pinning local spec scripts, fonts, `.pipe` definitions, and external R2 ground-truth archives:
+- `specs/t1-a-explainer-core/assets.sha256` (T1-A v1.1.0 spec, reference renderer, mutation generator, calibration script, and SIL OFL fonts)
+- `specs/t2-a1-cad-corpus-32-cold/assets.sha256` (all 32 `.pipe` part specs + `blender_tasks.py`)
+- `specs/t2-b-turbofan-cad-assembly/assets.sha256` (19-assembly CNC Turbofan `.pipe` + `turbofan_bpy.py`)
+- `specs/t3-b-pbr-orbit-anim/assets.sha256` (legacy T3-B spec + `scene.glb`)
+- `specs/t3-c-galleon-ocean-world/assets.sha256` (`spec.json` + external `galleon_ocean_world.blend`)
+- `specs/t4-b-cinema-encode-pareto/assets.sha256` (`spec.json` + external `t4_galleon_120f.y4m`)
