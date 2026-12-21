@@ -6,10 +6,10 @@
   "spec_subtrack": "pt-undenoised",
   "spec_version": "1.0.0",
   "harness_version": "0.1.0",
-  "harness_commit": "17aff6f9e355fe3f5a892c67c04bfc9d4328afba",
+  "harness_commit": "3f92bfbace9105a0c2ef597baa84b5b198b8ae34",
   "engine": {
     "name": "blender",
-    "variant": "cuda-pt-undenoised-64spp",
+    "variant": "optix-pt-undenoised-64spp",
     "version": "5.2.2",
     "latest_upstream_version": null,
     "commit": null,
@@ -22,7 +22,7 @@
     "adapter_author": "maintainer",
     "flags": [
       "--backend",
-      "CUDA",
+      "OPTIX",
       "--samples",
       "64",
       "AgX-Punchy",
@@ -33,7 +33,7 @@
     "image_digest": null
   },
   "run": {
-    "timestamp_utc": "2026-12-20T02:26:03Z",
+    "timestamp_utc": "2026-12-21T01:50:35Z",
     "tier_id": "tier-workstation-nvidia",
     "provenance": "maintainer-run",
     "telemetry_mode": "bare_metal_sensors",
@@ -65,121 +65,121 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 15.73953,
+          "value_s": 31.29093,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.6552,
+          "canary_drift_pct": 117.9578,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 15.74942,
+          "value_s": 32.46411,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 1.3844,
+          "canary_drift_pct": 51.0621,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 15.80432,
+          "value_s": 32.59763,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.6866,
+          "canary_drift_pct": 50.8657,
           "steal_pct": 0.0
         }
       ],
-      "median": 15.74942,
-      "p25": 15.74448,
-      "p75": 15.77687,
-      "min": 15.73953,
-      "max": 15.80432,
-      "cv_pct": 0.2214,
+      "median": 32.46411,
+      "p25": 31.87752,
+      "p75": 32.53087,
+      "min": 31.29093,
+      "max": 32.59763,
+      "cv_pct": 2.2386,
       "inter_instance_cv_pct": null
     },
     "canonical_encode_s": {
-      "status": "ok",
+      "status": "noisy_invalid",
       "runs": [
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 0.40076,
+          "value_s": 0.70236,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 18.6182,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 0.41309,
+          "value_s": 0.61241,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 33.8644,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 0.40317,
+          "value_s": 0.68526,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 66.1828,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 0.39973,
+          "value_s": 0.61974,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 37.3977,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 0.38714,
+          "value_s": 0.54785,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 69.2319,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 5,
-          "value_s": 0.38606,
+          "value_s": 0.56758,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 69.4949,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 6,
-          "value_s": 0.42144,
+          "value_s": 0.57469,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 217.0074,
+          "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 7,
-          "value_s": 0.39327,
+          "value_s": 0.53041,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.0,
-          "steal_pct": null
+          "canary_drift_pct": 15.3824,
+          "steal_pct": 0.0
         }
       ],
-      "median": 0.40024,
-      "p25": 0.39174,
-      "p75": 0.40565,
-      "min": 0.38606,
-      "max": 0.42144,
-      "cv_pct": 3.0487,
+      "median": 0.59355,
+      "p25": 0.56265,
+      "p75": 0.63612,
+      "min": 0.53041,
+      "max": 0.70236,
+      "cv_pct": 10.3295,
       "inter_instance_cv_pct": null
     },
     "cold_total_s": {
@@ -188,37 +188,37 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 15.73953,
+          "value_s": 31.99329,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 0.6552,
+          "canary_drift_pct": 117.9578,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 15.74942,
+          "value_s": 33.07652,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 1.3844,
+          "canary_drift_pct": 51.0621,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 15.80432,
+          "value_s": 33.28289,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.6866,
+          "canary_drift_pct": 50.8657,
           "steal_pct": 0.0
         }
       ],
-      "median": 15.74942,
-      "p25": 15.74448,
-      "p75": 15.77687,
-      "min": 15.73953,
-      "max": 15.80432,
-      "cv_pct": 0.2214,
+      "median": 33.07652,
+      "p25": 32.53491,
+      "p75": 33.1797,
+      "min": 31.99329,
+      "max": 33.28289,
+      "cv_pct": 2.1129,
       "inter_instance_cv_pct": null
     },
     "warm_iter_s": {
@@ -227,55 +227,55 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 15.84943,
+          "value_s": 34.09856,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.6358,
+          "canary_drift_pct": 124.9836,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 15.85503,
+          "value_s": 34.64012,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.3645,
+          "canary_drift_pct": 108.5988,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 15.83131,
+          "value_s": 35.7433,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 6.8495,
+          "canary_drift_pct": 199.9962,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 15.84249,
+          "value_s": 35.59424,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 11.7826,
+          "canary_drift_pct": 5.7289,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 15.78755,
+          "value_s": 35.92974,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 4.3594,
+          "canary_drift_pct": 7.0917,
           "steal_pct": 0.0
         }
       ],
-      "median": 15.84249,
-      "p25": 15.83131,
-      "p75": 15.84943,
-      "min": 15.78755,
-      "max": 15.85503,
-      "cv_pct": 0.1705,
+      "median": 35.59424,
+      "p25": 34.64012,
+      "p75": 35.7433,
+      "min": 34.09856,
+      "max": 35.92974,
+      "cv_pct": 2.2502,
       "inter_instance_cv_pct": null
     },
     "render_only_s": {
@@ -284,69 +284,69 @@
         {
           "instance_idx": 0,
           "run_idx": 0,
-          "value_s": 15.84943,
+          "value_s": 33.47882,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.6358,
+          "canary_drift_pct": 124.9836,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 1,
-          "value_s": 15.85503,
+          "value_s": 34.09227,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 2.3645,
+          "canary_drift_pct": 108.5988,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 2,
-          "value_s": 15.83131,
+          "value_s": 35.17573,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 6.8495,
+          "canary_drift_pct": 199.9962,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 3,
-          "value_s": 15.84249,
+          "value_s": 35.01955,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 11.7826,
+          "canary_drift_pct": 5.7289,
           "steal_pct": 0.0
         },
         {
           "instance_idx": 0,
           "run_idx": 4,
-          "value_s": 15.78755,
+          "value_s": 35.39933,
           "valid": true,
           "invalid_reason": null,
-          "canary_drift_pct": 4.3594,
+          "canary_drift_pct": 7.0917,
           "steal_pct": 0.0
         }
       ],
-      "median": 15.84249,
-      "p25": 15.83131,
-      "p75": 15.84943,
-      "min": 15.78755,
-      "max": 15.85503,
-      "cv_pct": 0.1705,
+      "median": 35.01955,
+      "p25": 34.09227,
+      "p75": 35.17573,
+      "min": 33.47882,
+      "max": 35.39933,
+      "cv_pct": 2.3527,
       "inter_instance_cv_pct": null
     },
     "steady_slope": {
       "status": "ok",
       "short_frames": 6,
-      "short_median_s": 5.58688,
+      "short_median_s": 12.20939,
       "long_frames": 18,
-      "long_median_s": 15.84249,
-      "steady_spf": 0.854634,
-      "steady_fps": 1.17
+      "long_median_s": 35.01955,
+      "steady_spf": 1.900847,
+      "steady_fps": 0.526
     }
   },
   "resources": {
-    "peak_rss_mb": 1464.2,
+    "peak_rss_mb": 1690.46,
     "peak_vram_mb": null,
     "install_size_mb": 0.0,
     "cloud_usd_per_1k_min": null
@@ -354,10 +354,10 @@
   "parity": {
     "passed": true,
     "all_timed_runs_gated": true,
-    "frame_coverage": "all_18_frames",
+    "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
     "determinism": {
       "metric": "ssim",
-      "value": 0.99168,
+      "value": 0.9914,
       "threshold": 0.985,
       "passed": true
     },
@@ -365,44 +365,44 @@
     "metrics": [
       {
         "name": "luma_ssim_non_text_median",
-        "value": 0.99366,
+        "value": 0.99384,
         "threshold": 0.94,
         "passed": true
       },
       {
         "name": "luma_ssim_non_text_min",
-        "value": 0.98817,
+        "value": 0.98843,
         "threshold": 0.92,
         "passed": true
       },
       {
         "name": "luma_ssim_text_roi_median",
-        "value": 0.97196,
+        "value": 0.97417,
         "threshold": 0.9,
         "passed": true
       },
       {
         "name": "luma_ssim_text_roi_min",
-        "value": 0.97002,
+        "value": 0.97218,
         "threshold": 0.88,
         "passed": true
       },
       {
         "name": "chroma_ssim_non_text_median",
-        "value": 0.99122,
+        "value": 0.99128,
         "threshold": 0.94,
         "passed": true
       },
       {
         "name": "accent_delta_e2000_median",
-        "value": 3.5799,
+        "value": 3.5282,
         "threshold": 4.0,
         "passed": true
       }
     ],
-    "output_sha256": "b3bf737270c744a20270c16e5a23c83241e7a1a551b88f0b47b2167d5da093b8",
-    "strip_sha256": "538ba69345fecc7f6896c1fa699eb596285fbd05aa997712816e665cdc6767e6",
-    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t3c_cuda_pt_undenoised.png"
+    "output_sha256": "f28d65db58d175c1bd773a7e58a1b0a572be2d8f0b313ee667d1003fca54eeba",
+    "strip_sha256": "a099e2c4cc2fa705456525118b1d9674bc7fb8feda339f41de55c007c930d9ac",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t3c_optix_pt_undenoised_v2.png"
   },
   "track_ext": {
     "track2_cad": null,
@@ -418,9 +418,9 @@
   "outcome": {
     "status": "ok",
     "thermal_throttled": null,
-    "max_canary_drift_pct": 11.7826,
+    "max_canary_drift_pct": 374.9571,
     "max_cpu_steal_pct": 0.0,
-    "ambient_load_1m": 2.57,
+    "ambient_load_1m": 4.74,
     "failure_reason": null
   }
 }

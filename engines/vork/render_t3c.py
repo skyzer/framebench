@@ -174,7 +174,7 @@ def build_vork_galleon_scene(
             "program": "std/agx",
             "inputs": {
                 "exposure": -0.1,
-                "look": "AgX - Punchy",
+                "look": "punchy",
             },
         },
     }
