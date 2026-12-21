@@ -102,13 +102,16 @@ def run_t3c_suite(
     gpu_model: str | None,
     gpu_driver: str | None,
     allow_dirty: bool,
+    engine_name: str = "blender",
+    engine_version: str | None = None,
+    upstream_ref: str = "https://www.blender.org/download/",
 ) -> list[Path]:
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
     blend = _ensure_blend(spec, blend_path)
     long_frames = int(spec["long_frames"])
     short_frames = int(spec["short_frames"])
     fps = int(spec["fps"])
-    bver = _blender_version(blender_bin)
+    bver = engine_version or _blender_version(blender_bin)
     commit_sha = git_head_sha(REPO_ROOT, allow_dirty=allow_dirty)
     written: list[Path] = []
 
@@ -283,7 +286,8 @@ def run_t3c_suite(
                 status="ok" if (short_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
             )
 
-            rel_strip = Path(round_id) / tier_id / f"t3c_{backend.lower()}_{subtrack.replace('-', '_')}_v2.png"
+            strip_prefix = f"t3c_{engine_name}_" if engine_name != "blender" else "t3c_"
+            rel_strip = Path(round_id) / tier_id / f"{strip_prefix}{backend.lower()}_{subtrack.replace('-', '_')}_v2.png"
             strip_path = strip_dir / rel_strip
             strip_sha = generate_audit_strip(rep_mp4, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
@@ -301,6 +305,8 @@ def run_t3c_suite(
             flags = ["--backend", backend, "--samples", str(samples), "AgX-Punchy", "denoise=off"]
             if backend == "EEVEE":
                 flags.append("eevee_raytracing=off")
+            if engine_name != "blender":
+                flags.append(f"fork_base_blender={_blender_version(blender_bin)}")
 
             result = {
                 "schema_version": "1.0",
@@ -312,12 +318,12 @@ def run_t3c_suite(
                 "harness_version": HARNESS_VERSION,
                 "harness_commit": commit_sha,
                 "engine": {
-                    "name": "blender",
+                    "name": engine_name,
                     "variant": variant,
                     "version": bver,
                     "latest_upstream_version": None,
                     "commit": None,
-                    "upstream_ref": "https://www.blender.org/download/",
+                    "upstream_ref": upstream_ref,
                     "release_date_utc": None,
                     "spdx": "GPL-3.0-or-later",
                     "codec_license_flags": ["libx264-gpl-canonical-profile"],
@@ -412,6 +418,9 @@ def main() -> int:
     ap.add_argument("--tenancy", default="local")
     ap.add_argument("--gpu-model", default=None)
     ap.add_argument("--gpu-driver", default=None)
+    ap.add_argument("--engine-name", default="blender")
+    ap.add_argument("--engine-version", default=None)
+    ap.add_argument("--upstream-ref", default="https://www.blender.org/download/")
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     run_t3c_suite(
@@ -429,6 +438,9 @@ def main() -> int:
         gpu_model=args.gpu_model,
         gpu_driver=args.gpu_driver,
         allow_dirty=args.allow_dirty,
+        engine_name=args.engine_name,
+        engine_version=args.engine_version,
+        upstream_ref=args.upstream_ref,
     )
     return 0
 
