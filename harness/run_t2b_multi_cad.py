@@ -101,9 +101,11 @@ def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
 from harness.runner import (
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_micro_canary,
     utc_now_iso,
     validate_and_write_result,
@@ -134,6 +136,37 @@ def _detect_pkg_version(py_bin: str, pkg: str) -> str:
     return out
 
 
+def _detect_occt_version(py_bin: str) -> str:
+    code = (
+        "import importlib.metadata as m\n"
+        "try:\n"
+        "    from OCP.Standard import Standard_Version\n"
+        "    print(Standard_Version.String_s())\n"
+        "except Exception:\n"
+        "    for p in ('cadquery-ocp', 'ocp'):\n"
+        "        try:\n"
+        "            print(m.version(p)); break\n"
+        "        except Exception:\n"
+        "            pass\n"
+    )
+    out = subprocess.check_output([py_bin, "-c", code], text=True).strip()
+    return out or "unknown"
+
+
+def _read_adapter_tessellation(script: Path) -> tuple[float, float]:
+    import ast
+    tree = ast.parse(script.read_text(encoding="utf-8"))
+    vals: dict[str, float] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in ("TESSELLATION_TOL", "TESSELLATION_ANG") and isinstance(node.value, ast.Constant):
+                vals[name] = float(node.value.value)
+    if "TESSELLATION_TOL" not in vals or "TESSELLATION_ANG" not in vals:
+        raise RuntimeError(f"Missing TESSELLATION_TOL/TESSELLATION_ANG constants in {script}")
+    return vals["TESSELLATION_TOL"], vals["TESSELLATION_ANG"]
+
+
 def _detect_vork_version(vork_bin: str) -> str:
     out = subprocess.check_output([vork_bin, "--version"], text=True).strip()
     return out.split()[1] if len(out.split()) >= 2 else "0.9.4"
@@ -155,6 +188,7 @@ def run_cad_engine(
     gpu_driver: str | None,
     commit_sha: str,
     env: dict[str, Any],
+    network_isolated: bool = False,
 ) -> Path:
     arch = env["arch"]
     subtrack = "cold-cli-10-builds" if exec_mode == "cold_cli" else "warm-batch-10-builds"
@@ -162,32 +196,36 @@ def run_cad_engine(
     if engine_name == "cadquery":
         assert occt_python is not None
         ver = _detect_pkg_version(occt_python, "cadquery")
+        occt_ver = _detect_occt_version(occt_python)
         script = REPO_ROOT / "engines" / "cadquery" / "turbofan_cadquery.py"
+        tol, ang = _read_adapter_tessellation(script)
         variant = f"{arch}-occt-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
         spdx = "Apache-2.0"
         upstream_ref = "https://github.com/CadQuery/cadquery"
         commit_ref = None
         flags = [
-            "kernel=OCCT-7.9.3-shared-with-build123d",
+            f"kernel=OCCT-{occt_ver}-shared-with-build123d",
             f"mode={exec_mode}",
             f"repeat={repeat}",
-            "tol=0.012",
-            "ang=0.22",
+            f"tol={tol}",
+            f"ang={ang}",
         ]
     elif engine_name == "build123d":
         assert occt_python is not None
         ver = _detect_pkg_version(occt_python, "build123d")
+        occt_ver = _detect_occt_version(occt_python)
         script = REPO_ROOT / "engines" / "build123d" / "turbofan_build123d.py"
+        tol, ang = _read_adapter_tessellation(script)
         variant = f"{arch}-occt-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
         spdx = "Apache-2.0"
         upstream_ref = "https://github.com/gumyr/build123d"
         commit_ref = None
         flags = [
-            "kernel=OCCT-7.9.3-shared-with-cadquery",
+            f"kernel=OCCT-{occt_ver}-shared-with-cadquery",
             f"mode={exec_mode}",
             f"repeat={repeat}",
-            "tol=0.012",
-            "ang=0.22",
+            f"tol={tol}",
+            f"ang={ang}",
         ]
     elif engine_name == "vork":
         assert vork_bin is not None
@@ -292,16 +330,18 @@ def run_cad_engine(
         return res
 
     cold_runs, rss_cold = execute_trials_with_noise_gate(_cold_fn, n_target=3, telemetry_mode="bare_metal_sensors")
-    run_sweep(workdir / "warmup")
-    warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_fn, n_target=5, telemetry_mode="bare_metal_sensors")
+    fatal_fault = has_fatal_trial_fault(cold_runs)
+    warm_runs: list[dict[str, Any]] = []
+    rss_warm = 0.0
+    if not fatal_fault:
+        run_sweep(workdir / "warmup")
+        warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_fn, n_target=5, telemetry_mode="bare_metal_sensors")
+        fatal_fault = has_fatal_trial_fault(warm_runs)
 
     cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
     warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
     all_outputs = cold_outputs + warm_outputs
-    expected_total = (sum(1 for r in cold_runs if r["valid"]) + sum(1 for r in warm_runs if r["valid"])) * repeat
-
-    assert all_outputs, f"No outputs produced for {engine_name} {exec_mode}"
-    rep_glb = warm_outputs[0] if warm_outputs else cold_outputs[0]
+    expected_total = (3 + 5) * repeat
 
     def _mval(pdict: dict[str, Any], name: str) -> float:
         for m in pdict.get("metrics", []):
@@ -309,63 +349,78 @@ def run_cad_engine(
                 return float(m["value"])
         return 0.0
 
-    # Gate EVERY produced GLB across all 8 timed sweeps (80/80)
-    rep_sha = sha256_file(rep_glb)
-    n_geoms_ref, wt_min = _inspect_glb_watertight(rep_glb)
-    self_h99_max = 0.0
-    self_ch_max = 0.0
-    for p in all_outputs:
-        if sha256_file(p) == rep_sha:
-            continue
-        n_g, n_wt = _inspect_glb_watertight(p)
-        wt_min = min(wt_min, n_wt)
-        sp = compute_track2_cad_parity(p, rep_glb)
-        self_h99_max = max(self_h99_max, _mval(sp, "hausdorff99_diag_pct"))
-        self_ch_max = max(self_ch_max, _mval(sp, "chamfer_diag_pct"))
+    # Gate EVERY produced GLB across all 8 timed sweeps (80/80) using UNROUNDED geometry metrics
+    if all_outputs and not fatal_fault:
+        rep_glb = warm_outputs[0] if warm_outputs else cold_outputs[0]
+        rep_sha: str | None = sha256_file(rep_glb)
+        n_geoms_ref, wt_min = _inspect_glb_watertight(rep_glb)
+        all_hashes_equal = True
+        self_h99_max = 0.0
+        self_ch_max = 0.0
+        self_vol_max = 0.0
+        for p in all_outputs:
+            if sha256_file(p) == rep_sha:
+                continue
+            all_hashes_equal = False
+            n_g, n_wt = _inspect_glb_watertight(p)
+            wt_min = min(wt_min, n_wt)
+            sp = compute_track2_cad_parity(p, rep_glb)
+            self_h99_max = max(self_h99_max, float(sp["raw_hausdorff99_diag_pct"]))
+            self_ch_max = max(self_ch_max, float(sp["raw_chamfer_diag_pct"]))
+            self_vol_max = max(self_vol_max, float(sp["raw_volume_err_pct"]))
 
-    if self_ch_max == 0.0 and self_h99_max == 0.0:
-        det = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
+        if all_hashes_equal:
+            det = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
+        else:
+            det = {
+                "metric": "chamfer_diag_pct",
+                "value": round(self_ch_max, 8),
+                "threshold": 1e-6,
+                "passed": (self_ch_max <= 1e-6 and self_h99_max <= 1e-4 and self_vol_max <= 1e-4),
+            }
+
+        cross = compute_track2_cad_parity(rep_glb, ref_glb)
+        ch_raw = float(cross["raw_chamfer_diag_pct"])
+        h99_raw = float(cross["raw_hausdorff99_diag_pct"])
+        ch_val = round(ch_raw, 4)
+        h99_val = round(h99_raw, 4)
+        ch_ok = ch_raw <= 1.0
+        h99_ok = h99_raw <= 3.5
+        all_wt = (wt_min == n_geoms_ref and n_geoms_ref == 19)
+        all_gated = (len(all_outputs) == expected_total and expected_total > 0)
+        passed = all_wt and det["passed"] and ch_ok and h99_ok and all_gated
+
+        parity_metrics = [
+            {"name": "parts_watertight", "value": float(wt_min), "threshold": 19.0, "passed": all_wt},
+            {"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok},
+            {"name": "hausdorff99_diag_pct", "value": h99_val, "threshold": 3.5, "passed": h99_ok},
+        ]
+
+        rel_strip = Path("2026-R1") / tier_id / f"t2b_{engine_name}_{exec_mode}_v2.png"
+        strip_path = strip_dir / rel_strip
+        strip_sha: str | None = _render_turbofan_audit_strip(rep_glb, blender_bin, strip_path)
+        strip_url: str | None = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
     else:
-        det = {
-            "metric": "chamfer_diag_pct",
-            "value": round(self_ch_max, 8),
-            "threshold": 1e-6,
-            "passed": (self_ch_max <= 1e-6 and self_h99_max <= 1e-4),
-        }
-
-    # Cross-engine parity against Bob reference matching run_t2b_turbofan.py (T2-B draft multi-assembly thresholds)
-    cross = compute_track2_cad_parity(rep_glb, ref_glb)
-    ch_val = round(_mval(cross, "chamfer_diag_pct"), 4)
-    h99_val = round(_mval(cross, "hausdorff99_diag_pct"), 4)
-    ch_ok = ch_val <= 1.0
-    h99_ok = h99_val <= 3.5
-    all_wt = (wt_min == n_geoms_ref and n_geoms_ref == 19)
-    all_gated = (len(all_outputs) == expected_total and expected_total > 0)
-    passed = all_wt and det["passed"] and ch_ok and h99_ok and all_gated
-
-    parity_metrics = [
-        {"name": "parts_watertight", "value": float(wt_min), "threshold": 19.0, "passed": all_wt},
-        {"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok},
-        {"name": "hausdorff99_diag_pct", "value": h99_val, "threshold": 3.5, "passed": h99_ok},
-    ]
-
-    rel_strip = Path("2026-R1") / tier_id / f"t2b_{engine_name}_{exec_mode}_v2.png"
-    strip_path = strip_dir / rel_strip
-    strip_sha = _render_turbofan_audit_strip(rep_glb, blender_bin, strip_path)
-    strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+        rep_sha = None
+        n_geoms_ref, wt_min = 19, 0
+        det = {"metric": "chamfer_diag_pct", "value": 100.0, "threshold": 1e-6, "passed": False}
+        ch_val, h99_val = 100.0, 100.0
+        all_gated = False
+        passed = False
+        parity_metrics = []
+        strip_sha = None
+        strip_url = None
 
     all_runs = cold_runs + warm_runs
     max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
     warm_med = float(warm_stats["median"])
 
     status = "ok"
-    if any(r.get("invalid_reason") == "timeout" for r in all_runs):
-        status = "timeout"
-    elif any((r.get("invalid_reason") or "").startswith("nonzero_exit") for r in all_runs):
-        status = "dnf"
+    if fatal_fault:
+        status = fatal_fault
     elif not passed:
         status = "parity_fail"
-    elif cold_stats["status"] != "ok" or warm_stats["status"] != "ok":
+    elif not all_timing_stats_ok(cold_stats, warm_stats):
         status = "noisy_invalid"
 
     result = {
@@ -400,7 +455,7 @@ def run_cad_engine(
             "telemetry_mode": "bare_metal_sensors",
             "encode_profile_id": None,
             "mutation_seed_sha256": hashlib.sha256(PIPE_FILE.read_bytes()).hexdigest(),
-            "network_isolated": True,
+            "network_isolated": network_isolated,
             "instance_count": 1,
             "env": env,
         },
@@ -486,6 +541,7 @@ def main() -> int:
     ap.add_argument("--gpu-model", default=None)
     ap.add_argument("--gpu-driver", default=None)
     ap.add_argument("--repeat", type=int, default=10)
+    ap.add_argument("--network-isolated", action="store_true")
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
 
@@ -514,6 +570,7 @@ def main() -> int:
                     gpu_driver=args.gpu_driver,
                     commit_sha=commit_sha,
                     env=env,
+                    network_isolated=args.network_isolated,
                 )
     return 0
 

@@ -157,6 +157,7 @@ def iter_frames_rgb(path: Path, width: int, height: int) -> Iterator[np.ndarray]
     frame_bytes = width * height * 3
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert proc.stdout is not None
+    closed_early = False
     try:
         while True:
             buf = proc.stdout.read(frame_bytes)
@@ -165,10 +166,15 @@ def iter_frames_rgb(path: Path, width: int, height: int) -> Iterator[np.ndarray]
             if len(buf) != frame_bytes:
                 raise ValueError(f"Decoded byte count mismatch for {path}")
             yield np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 3))
+    except GeneratorExit:
+        closed_early = True
+        raise
     finally:
         proc.stdout.close()
+        if closed_early and proc.poll() is None:
+            proc.terminate()
         _, err = proc.communicate()
-        if proc.returncode not in (0, -13, -15):
+        if not closed_early and proc.returncode not in (0, -13, -15):
             raise RuntimeError(f"FFmpeg decode failed for {path}: {err.decode('utf-8', errors='replace')}")
 
 
@@ -400,10 +406,19 @@ def compute_track1_metrics(
                 delta_e_scores.append(de_val)
         batch.clear()
 
+    from itertools import zip_longest
+
+    decoded_pairs = 0
+    scored_count = 0
+    stream_mismatch = False
     with ThreadPoolExecutor(max_workers=workers) as pool:
         cand_iter = iter_frames_rgb(candidate_path, cand_meta["width"], cand_meta["height"])
         ref_iter = iter_frames_rgb(reference_path, ref_meta["width"], ref_meta["height"])
-        for idx, (c_fr, r_fr) in enumerate(zip(cand_iter, ref_iter)):
+        for idx, (c_fr, r_fr) in enumerate(zip_longest(cand_iter, ref_iter)):
+            if c_fr is None or r_fr is None:
+                stream_mismatch = True
+                break
+            decoded_pairs += 1
             if prev_cand is not None:
                 mad = float(np.abs(c_fr.astype(np.int16) - prev_cand.astype(np.int16)).mean())
                 if mad <= 0.05:
@@ -414,18 +429,24 @@ def compute_track1_metrics(
                     cur_dup = 1
             prev_cand = c_fr.copy()
             if idx in wanted:
+                scored_count += 1
                 batch.append((downsample_2x(c_fr), downsample_2x(r_fr)))
                 if len(batch) >= workers * 2:
                     _flush_batch(pool)
         _flush_batch(pool)
 
+    if stream_mismatch or decoded_pairs != n_common or scored_count != len(indices) or len(non_text_luma_scores) != len(indices):
+        container_errors.append(
+            f"decoder_incomplete: decoded={decoded_pairs}/{n_common} scored={len(non_text_luma_scores)}/{len(indices)} mismatch={stream_mismatch}"
+        )
+
     raw = {
-        "luma_ssim_non_text_median": round(float(np.median(non_text_luma_scores)), 5),
-        "luma_ssim_non_text_min": round(float(np.min(non_text_luma_scores)), 5),
-        "luma_ssim_text_roi_median": round(float(np.median(text_luma_scores)) if text_luma_scores else 1.0, 5),
-        "luma_ssim_text_roi_min": round(float(np.min(text_luma_scores)) if text_luma_scores else 1.0, 5),
-        "chroma_ssim_non_text_median": round(float(np.median(chroma_scores)), 5),
-        "accent_delta_e2000_median": round(float(np.median(delta_e_scores)) if delta_e_scores else 0.0, 4),
+        "luma_ssim_non_text_median": round(float(np.median(non_text_luma_scores)) if non_text_luma_scores else 0.0, 5),
+        "luma_ssim_non_text_min": round(float(np.min(non_text_luma_scores)) if non_text_luma_scores else 0.0, 5),
+        "luma_ssim_text_roi_median": round(float(np.median(text_luma_scores)) if text_luma_scores else (1.0 if not text_boxes else 0.0), 5),
+        "luma_ssim_text_roi_min": round(float(np.min(text_luma_scores)) if text_luma_scores else (1.0 if not text_boxes else 0.0), 5),
+        "chroma_ssim_non_text_median": round(float(np.median(chroma_scores)) if chroma_scores else 0.0, 5),
+        "accent_delta_e2000_median": round(float(np.median(delta_e_scores)) if delta_e_scores else (0.0 if not accent_boxes else 100.0), 4),
     }
 
     thresholds = spec.get("thresholds", {})
@@ -440,10 +461,18 @@ def compute_track1_metrics(
             all_ok = False
         metric_rows.append({"name": m_name, "value": val, "threshold": t, "passed": passed})
 
+    scored_actual = len(non_text_luma_scores)
+    if stream_mismatch or decoded_pairs != n_common or scored_count != len(indices) or scored_actual != len(indices):
+        cov_label = f"incomplete_{scored_actual}_of_{n_common}"
+    elif scored_actual == n_common:
+        cov_label = f"all_{scored_actual}_frames"
+    else:
+        cov_label = f"hmac_{scored_actual}_of_{n_common}"
+
     return {
         "passed": all_ok,
         "container_errors": container_errors,
-        "frame_coverage": f"all_{len(indices)}_frames" if len(indices) == n_common else f"hmac_{len(indices)}_of_{n_common}",
+        "frame_coverage": cov_label,
         "max_dup_run": dup_run,
         "max_dup_passed": dup_run <= max_static,
         "raw_metrics": raw,
@@ -465,21 +494,30 @@ def compute_video_determinism(run_a: Path, run_b: Path, threshold: float = 0.999
         smap = _ssim_map_f32(ya, yb, data_range=255.0)
         return float(smap[3:-3, 3:-3].mean())
 
+    from itertools import zip_longest
+
     scores: list[float] = []
     batch: list[tuple[np.ndarray, np.ndarray]] = []
     workers = min(8, max(2, os.cpu_count() or 2))
+    stream_mismatch = False
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for fa, fb in zip(
+        for fa, fb in zip_longest(
             iter_frames_rgb(run_a, ma["width"], ma["height"]),
             iter_frames_rgb(run_b, mb["width"], mb["height"]),
         ):
+            if fa is None or fb is None:
+                stream_mismatch = True
+                break
             batch.append((downsample_2x(fa), downsample_2x(fb)))
             if len(batch) >= workers * 2:
                 scores.extend(pool.map(_pair_ssim, batch))
                 batch.clear()
         if batch:
             scores.extend(pool.map(_pair_ssim, batch))
-    min_s = round(float(np.min(scores)) if scores else 0.0, 5)
+    expected_n = int(ma["nb_frames"])
+    if stream_mismatch or expected_n <= 0 or len(scores) != expected_n:
+        return {"metric": "ssim", "value": 0.0, "threshold": threshold, "passed": False}
+    min_s = round(float(np.min(scores)), 5)
     return {"metric": "ssim", "value": min_s, "threshold": threshold, "passed": min_s >= threshold}
 
 
@@ -523,10 +561,10 @@ def compute_track2_cad_parity(
     watertight = bool(cand.is_watertight)
 
     checks = [
-        {"name": "hausdorff99_diag_pct", "value": round(hausdorff99_pct, 5), "threshold": max_hausdorff_diag_pct, "passed": hausdorff99_pct <= max_hausdorff_diag_pct},
-        {"name": "chamfer_diag_pct", "value": round(chamfer_pct, 5), "threshold": max_hausdorff_diag_pct, "passed": chamfer_pct <= max_hausdorff_diag_pct},
-        {"name": "surface_area_err_pct", "value": round(area_err_pct, 4), "threshold": area_tol_pct, "passed": area_err_pct <= area_tol_pct},
-        {"name": "volume_err_pct", "value": round(vol_err_pct, 4), "threshold": vol_tol_pct, "passed": vol_err_pct <= vol_tol_pct},
+        {"name": "hausdorff99_diag_pct", "value": round(hausdorff99_pct, 8), "threshold": max_hausdorff_diag_pct, "passed": hausdorff99_pct <= max_hausdorff_diag_pct},
+        {"name": "chamfer_diag_pct", "value": round(chamfer_pct, 8), "threshold": max_hausdorff_diag_pct, "passed": chamfer_pct <= max_hausdorff_diag_pct},
+        {"name": "surface_area_err_pct", "value": round(area_err_pct, 6), "threshold": area_tol_pct, "passed": area_err_pct <= area_tol_pct},
+        {"name": "volume_err_pct", "value": round(vol_err_pct, 6), "threshold": vol_tol_pct, "passed": vol_err_pct <= vol_tol_pct},
     ]
     passed = watertight and (cand_cc == ref_cc) and (cand_euler == ref_euler) and all(c["passed"] for c in checks)
     return {
@@ -536,6 +574,9 @@ def compute_track2_cad_parity(
         "ref_connected_components": ref_cc,
         "euler_number": cand_euler,
         "ref_euler_number": ref_euler,
+        "raw_chamfer_diag_pct": chamfer_pct,
+        "raw_hausdorff99_diag_pct": hausdorff99_pct,
+        "raw_volume_err_pct": vol_err_pct,
         "metrics": checks,
         "output_sha256": sha256_file(candidate_glb),
     }

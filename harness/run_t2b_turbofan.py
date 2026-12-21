@@ -27,9 +27,11 @@ from harness.parity import compute_track2_cad_parity, sha256_file
 from harness.runner import (
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_micro_canary,
     utc_now_iso,
     validate_and_write_result,
@@ -199,7 +201,10 @@ def run_engine_bench(
     bob_variant: str | None = None,
     bob_upstream_ref: str | None = None,
     bob_release_date: str | None = None,
-) -> tuple[Path, Path]:
+    publication_state: str = "draft",
+    provenance: str = "community-submitted",
+    network_isolated: bool = False,
+) -> tuple[Path, Path | None]:
     ver = _detect_version(bin_path, engine_name)
     arch = env["arch"]
     subtrack = "cold-cli-10-builds" if exec_mode == "cold_cli" else "warm-batch-10-builds"
@@ -330,103 +335,133 @@ def run_engine_bench(
         n_target=3,
         telemetry_mode="bare_metal_sensors",
     )
-    run_sweep(workdir / "warmup")
-    warm_runs, rss_warm = execute_trials_with_noise_gate(
-        _warm_cb,
-        n_target=5,
-        telemetry_mode="bare_metal_sensors",
-    )
-    # Duplicate determinism sweep (independent post-benchmark run)
-    _, dup_glbs = run_sweep(workdir / "dup")
-    assert warm_glbs and dup_glbs, "Missing timed warm or determinism GLB outputs"
+    fatal_fault = has_fatal_trial_fault(cold_runs)
+    warm_runs: list[dict[str, Any]] = []
+    rss_warm = 0.0
+    dup_glbs: list[Path] = []
+    if not fatal_fault:
+        run_sweep(workdir / "warmup")
+        warm_runs, rss_warm = execute_trials_with_noise_gate(
+            _warm_cb,
+            n_target=5,
+            telemetry_mode="bare_metal_sensors",
+        )
+        fatal_fault = has_fatal_trial_fault(warm_runs)
+        if not fatal_fault:
+            _, dup_glbs = run_sweep(workdir / "dup")
 
-    # Canonical audited artifact is a real timed warm output (NEVER the untimed warmup!)
-    out_glb = warm_glbs[-1]
-    dup_glb = dup_glbs[-1]
+    expected_builds = (3 + 5) * repeat
+    out_glb: Path | None = warm_glbs[-1] if (warm_glbs and not fatal_fault) else None
+    dup_glb: Path | None = dup_glbs[-1] if (dup_glbs and not fatal_fault) else None
 
-    parts_total, parts_wt = _inspect_glb_watertight(out_glb)
-    out_sha = sha256_file(out_glb)
-    dup_sha = sha256_file(dup_glb)
-    if out_sha == dup_sha:
-        det_obj = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
-    else:
-        dup_p = compute_track2_cad_parity(out_glb, dup_glb)
-        dup_ch = round(_metric_val(dup_p, "chamfer_diag_pct"), 4)
-        det_obj = {
-            "metric": "chamfer_diag_pct",
-            "value": dup_ch,
-            "threshold": 1e-6,
-            "passed": dup_ch <= 1e-6,
-        }
+    if out_glb is not None and dup_glb is not None:
+        parts_total, parts_wt = _inspect_glb_watertight(out_glb)
+        out_sha: str | None = sha256_file(out_glb)
+        dup_sha = sha256_file(dup_glb)
+        all_hashes_equal = (out_sha == dup_sha)
+        max_self_ch = 0.0
+        max_self_h99 = 0.0
+        max_self_vol = 0.0
+        if not all_hashes_equal:
+            dup_p = compute_track2_cad_parity(out_glb, dup_glb)
+            max_self_ch = max(max_self_ch, float(dup_p["raw_chamfer_diag_pct"]))
+            max_self_h99 = max(max_self_h99, float(dup_p["raw_hausdorff99_diag_pct"]))
+            max_self_vol = max(max_self_vol, float(dup_p["raw_volume_err_pct"]))
 
-    # Gate 100% of ALL timed builds (e.g. 80/80 across 3 cold + 5 warm sweeps x 10 builds each)
-    valid_sweeps = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
-    expected_builds = valid_sweeps * repeat
-    gated_builds = 0
-    all_timed_gated = (len(timed_glbs) >= expected_builds and expected_builds > 0)
-    for tg in timed_glbs:
-        if not tg.exists():
-            all_timed_gated = False
-            continue
-        if sha256_file(tg) == out_sha:
-            gated_builds += 1
-        else:
-            pt, pw = _inspect_glb_watertight(tg)
-            gp = compute_track2_cad_parity(tg, out_glb)
-            self_ok = (
-                pt == pw == 19
-                and _metric_val(gp, "chamfer_diag_pct") <= 1e-6
-                and _metric_val(gp, "hausdorff99_diag_pct") <= 1e-4
-            )
-            ref_ok = True
-            if self_ok and ref_glb is not None and ref_glb.exists():
-                rp = compute_track2_cad_parity(tg, ref_glb)
-                ref_ok = (
-                    _metric_val(rp, "chamfer_diag_pct") <= 1.0
-                    and _metric_val(rp, "hausdorff99_diag_pct") <= 3.5
-                )
-            if self_ok and ref_ok:
+        # Gate 100% of ALL timed builds (80/80 across 3 cold + 5 warm sweeps x 10 builds each)
+        gated_builds = 0
+        all_timed_gated = (len(timed_glbs) == expected_builds and expected_builds > 0)
+        for tg in timed_glbs:
+            if not tg.exists():
+                all_timed_gated = False
+                continue
+            if sha256_file(tg) == out_sha:
                 gated_builds += 1
             else:
-                all_timed_gated = False
-    if gated_builds < expected_builds:
-        all_timed_gated = False
+                all_hashes_equal = False
+                pt, pw = _inspect_glb_watertight(tg)
+                gp = compute_track2_cad_parity(tg, out_glb)
+                ch_raw = float(gp["raw_chamfer_diag_pct"])
+                h99_raw = float(gp["raw_hausdorff99_diag_pct"])
+                vol_raw = float(gp["raw_volume_err_pct"])
+                max_self_ch = max(max_self_ch, ch_raw)
+                max_self_h99 = max(max_self_h99, h99_raw)
+                max_self_vol = max(max_self_vol, vol_raw)
+                self_ok = (pt == pw == 19 and ch_raw <= 1e-6 and h99_raw <= 1e-4 and vol_raw <= 1e-4)
+                ref_ok = True
+                if self_ok and ref_glb is not None and ref_glb.exists():
+                    rp = compute_track2_cad_parity(tg, ref_glb)
+                    ref_ok = (
+                        float(rp["raw_chamfer_diag_pct"]) <= 1.0
+                        and float(rp["raw_hausdorff99_diag_pct"]) <= 3.5
+                    )
+                if self_ok and ref_ok:
+                    gated_builds += 1
+                else:
+                    all_timed_gated = False
+        if gated_builds < expected_builds:
+            all_timed_gated = False
 
-    # Cross-engine geometry parity vs reference .glb (if provided)
-    max_hausdorff = 0.0
-    parity_metrics = [
-        {"name": "parts_watertight", "value": float(parts_wt), "threshold": float(parts_total), "passed": parts_wt == parts_total and parts_total == 19},
-    ]
-    parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"] and all_timed_gated
-    if ref_glb is not None and ref_glb.exists():
-        p = compute_track2_cad_parity(out_glb, ref_glb)
-        ch_val = round(_metric_val(p, "chamfer_diag_pct"), 4)
-        max_hausdorff = round(_metric_val(p, "hausdorff99_diag_pct"), 4)
-        ch_ok = ch_val <= 1.0
-        h_ok = max_hausdorff <= 3.5
-        parity_metrics.append({"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok})
-        parity_metrics.append({"name": "hausdorff99_diag_pct", "value": max_hausdorff, "threshold": 3.5, "passed": h_ok})
-        parity_passed = parity_passed and ch_ok and h_ok
+        if all_hashes_equal:
+            det_obj = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
+        else:
+            det_obj = {
+                "metric": "chamfer_diag_pct",
+                "value": round(max_self_ch, 8),
+                "threshold": 1e-6,
+                "passed": (max_self_ch <= 1e-6 and max_self_h99 <= 1e-4 and max_self_vol <= 1e-4),
+            }
+
+        max_hausdorff = 0.0
+        parity_metrics = [
+            {"name": "parts_watertight", "value": float(parts_wt), "threshold": float(parts_total), "passed": parts_wt == parts_total and parts_total == 19},
+        ]
+        parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"] and all_timed_gated
+        if ref_glb is not None and ref_glb.exists():
+            p = compute_track2_cad_parity(out_glb, ref_glb)
+            ch_raw = float(p["raw_chamfer_diag_pct"])
+            h99_raw = float(p["raw_hausdorff99_diag_pct"])
+            ch_val = round(ch_raw, 4)
+            max_hausdorff = round(h99_raw, 4)
+            ch_ok = ch_raw <= 1.0
+            h_ok = h99_raw <= 3.5
+            parity_metrics.append({"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok})
+            parity_metrics.append({"name": "hausdorff99_diag_pct", "value": max_hausdorff, "threshold": 3.5, "passed": h_ok})
+            parity_passed = parity_passed and ch_ok and h_ok
+
+        strip_name = f"t2b_{engine_name}_{exec_mode}_v2.png"
+        strip_path = strip_dir / "2026-R1" / tier_id / strip_name
+        strip_sha: str | None = _render_turbofan_audit_strip(out_glb, blender_bin, strip_path)
+        strip_url: str | None = f"https://assets.framebench.ai/2026-R1/{tier_id}/{strip_name}"
+    else:
+        parts_total, parts_wt = 19, 0
+        out_sha = None
+        gated_builds = 0
+        all_timed_gated = False
+        det_obj = {"metric": "chamfer_diag_pct", "value": 100.0, "threshold": 1e-6, "passed": False}
+        max_hausdorff = 100.0
+        parity_metrics = []
+        parity_passed = False
+        strip_sha = None
+        strip_url = None
 
     cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
     warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
     peak_rss = max(rss_cold, rss_warm, rep_rss_mb)
     all_runs = cold_runs + warm_runs
-    max_drift = round(max((r.get("canary_drift_pct") or 0.0) for r in all_runs), 4)
-
-    strip_name = f"t2b_{engine_name}_{exec_mode}_v2.png"
-    strip_path = strip_dir / "2026-R1" / tier_id / strip_name
-    strip_sha = _render_turbofan_audit_strip(out_glb, blender_bin, strip_path)
-    strip_url = f"https://assets.framebench.ai/2026-R1/{tier_id}/{strip_name}"
+    max_drift = round(max((r.get("canary_drift_pct") or 0.0) for r in all_runs), 4) if all_runs else 0.0
 
     overall_status = "ok"
     failure_reason = None
-    if warm_stats["status"] != "ok" or cold_stats["status"] != "ok":
-        overall_status = "noisy_invalid"
-        failure_reason = f"warm={warm_stats['status']} cold={cold_stats['status']}"
+    if fatal_fault:
+        overall_status = fatal_fault
+        failure_reason = f"fatal_fault={fatal_fault}"
     elif not parity_passed:
         overall_status = "parity_fail"
         failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff}"
+    elif not all_timing_stats_ok(cold_stats, warm_stats):
+        overall_status = "noisy_invalid"
+        failure_reason = f"warm={warm_stats['status']} cold={cold_stats['status']}"
 
     import shutil
     resolved_bin = Path(bin_path) if Path(bin_path).exists() else (Path(shutil.which(bin_path)) if shutil.which(bin_path) else None)
@@ -442,7 +477,7 @@ def run_engine_bench(
     result: dict[str, Any] = {
         "schema_version": "1.0",
         "round_id": "2026-R1",
-        "publication_state": "published",
+        "publication_state": publication_state,
         "spec_id": SPEC_ID,
         "spec_subtrack": subtrack,
         "spec_version": "1.0.0",
@@ -467,11 +502,11 @@ def run_engine_bench(
         "run": {
             "timestamp_utc": utc_now_iso(),
             "tier_id": tier_id,
-            "provenance": "maintainer-run",
+            "provenance": provenance,
             "telemetry_mode": "bare_metal_sensors",
             "encode_profile_id": None,
             "mutation_seed_sha256": hashlib.sha256(PIPE_FILE.read_bytes()).hexdigest(),
-            "network_isolated": True,
+            "network_isolated": network_isolated,
             "instance_count": 1,
             "env": env,
         },
@@ -552,6 +587,9 @@ def main() -> int:
     ap.add_argument("--bob-variant", default=None)
     ap.add_argument("--bob-upstream-ref", default=None)
     ap.add_argument("--bob-release-date", default=None)
+    ap.add_argument("--publication-state", default="draft", choices=["draft", "published", "disputed"])
+    ap.add_argument("--provenance", default="community-submitted", choices=["maintainer-run", "community-submitted"])
+    ap.add_argument("--network-isolated", action="store_true")
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
 
@@ -562,19 +600,19 @@ def main() -> int:
 
     for item in args.engines:
         if item == "bob":
-            _, glb = run_engine_bench(engine_name="bob", bin_path=args.bob_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, bob_commit=args.bob_commit, bob_variant=args.bob_variant, bob_upstream_ref=args.bob_upstream_ref, bob_release_date=args.bob_release_date)
-            if ref_glb is None:
+            _, glb = run_engine_bench(engine_name="bob", bin_path=args.bob_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, bob_commit=args.bob_commit, bob_variant=args.bob_variant, bob_upstream_ref=args.bob_upstream_ref, bob_release_date=args.bob_release_date, publication_state=args.publication_state, provenance=args.provenance, network_isolated=args.network_isolated)
+            if ref_glb is None and glb is not None:
                 ref_glb = glb
         elif item == "sculta":
-            _, glb = run_engine_bench(engine_name="sculta", bin_path=args.sculta_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
-            if ref_glb is None:
+            _, glb = run_engine_bench(engine_name="sculta", bin_path=args.sculta_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, publication_state=args.publication_state, provenance=args.provenance, network_isolated=args.network_isolated)
+            if ref_glb is None and glb is not None:
                 ref_glb = glb
         elif item == "blender-cold":
-            _, glb = run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
-            if ref_glb is None:
+            _, glb = run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="cold_cli", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, publication_state=args.publication_state, provenance=args.provenance, network_isolated=args.network_isolated)
+            if ref_glb is None and glb is not None:
                 ref_glb = glb
         elif item == "blender-warm":
-            run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="warm_batch", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env)
+            run_engine_bench(engine_name="blender", bin_path=args.blender_bin, exec_mode="warm_batch", repeat=args.repeat, tier_id=args.tier, blender_bin=args.blender_bin, strip_dir=strip_dir, ref_glb=ref_glb, gpu_model=args.gpu_model, gpu_driver=args.gpu_driver, commit_sha=commit_sha, env=env, publication_state=args.publication_state, provenance=args.provenance, network_isolated=args.network_isolated)
     return 0
 
 

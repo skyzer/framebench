@@ -18,7 +18,7 @@ import jsonschema
 import numpy as np
 
 from harness import __version__ as HARNESS_VERSION
-from harness.scrubber import scan_paths
+from harness.scrubber import scan_paths, scan_text
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema" / "result.v1.json"
 
@@ -144,6 +144,49 @@ def run_timed_subprocess(
     }
 
 
+def sample_matching_processes_rss_mb(cmd_substring: str) -> float:
+    """Sum live RSS (MB) across all processes whose command line contains `cmd_substring`."""
+    if not cmd_substring:
+        return 0.0
+    col = "command=" if platform.system().lower() == "darwin" else "args="
+    try:
+        out = subprocess.check_output(["ps", "-axo", f"rss=,{col}"], text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return 0.0
+    total_kb = 0
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            continue
+        if cmd_substring in parts[1]:
+            try:
+                total_kb += int(parts[0])
+            except ValueError:
+                continue
+    return round(total_kb / 1024.0, 2)
+
+
+def has_fatal_trial_fault(runs: list[dict[str, Any]]) -> str | None:
+    """Return 'timeout' or 'dnf' if any trial recorded an unrecoverable engine fault."""
+    for r in runs:
+        reason = r.get("invalid_reason") or ""
+        if reason == "timeout":
+            return "timeout"
+    for r in runs:
+        reason = r.get("invalid_reason") or ""
+        if reason.startswith("nonzero_exit_"):
+            return "dnf"
+    return None
+
+
+def all_timing_stats_ok(*stats: dict[str, Any] | None) -> bool:
+    """Return True iff every non-null timing distribution passed the <=10% CV & min-valid gate."""
+    return all(s is None or s.get("status") == "ok" for s in stats)
+
+
 def execute_trials_with_noise_gate(
     fn: Callable[[int], dict[str, Any]],
     n_target: int,
@@ -171,6 +214,8 @@ def execute_trials_with_noise_gate(
         elif res.get("returncode", 0) != 0:
             reason = f"nonzero_exit_{res.get('returncode')}"
             engine_fault = True
+        elif res.get("thermal_throttled") is True:
+            reason = "thermal_throttled"
         elif telemetry_mode == "cloud_canary":
             if res["canary_drift_pct"] > max_canary_drift_pct:
                 reason = f"canary_drift_{res['canary_drift_pct']:.2f}pct"
@@ -417,12 +462,12 @@ def validate_and_write_result(result: dict[str, Any], results_root: Path) -> Pat
 
     out_path = result_artifact_path(results_root, result)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = out_path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    leaks = scan_paths([tmp_path])
+    payload_text = json.dumps(result, indent=2) + "\n"
+    leaks = scan_text(payload_text, str(out_path))
     if leaks:
-        tmp_path.unlink(missing_ok=True)
         raise ValueError(f"PII scrubber blocked result write: {leaks}")
+    tmp_path = out_path.with_suffix(".json.tmp")
+    tmp_path.write_text(payload_text, encoding="utf-8")
     os.replace(tmp_path, out_path)
     return out_path
 
@@ -439,15 +484,18 @@ __all__ = [
     "CANONICAL_ENCODE_PROFILE_ID",
     "HARNESS_VERSION",
     "aggregate_timing_stats",
+    "all_timing_stats_ok",
     "collect_allowlisted_env",
     "compute_steady_slope",
     "encode_canonical_x264",
     "execute_trials_with_noise_gate",
     "git_head_sha",
+    "has_fatal_trial_fault",
     "hash_text",
     "result_artifact_path",
     "run_micro_canary",
     "run_timed_subprocess",
+    "sample_matching_processes_rss_mb",
     "utc_now_iso",
     "validate_and_write_result",
 ]

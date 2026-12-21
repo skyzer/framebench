@@ -33,10 +33,12 @@ from harness.parity import (
 from harness.runner import (
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
@@ -132,9 +134,32 @@ def generate_t4_stress_y4m(out_y4m: Path, width: int = 1920, height: int = 1080,
     return out_y4m
 
 
-def measure_vmaf_neg(encoded: Path, ref_src: Path) -> tuple[float, float]:
+def _find_vmaf_model_sha256() -> tuple[str, str | None]:
+    """Locate on-disk vmaf_v0.6.1neg.json model file and hash it, falling back to ffmpeg binary hash."""
+    candidates = [
+        Path("/opt/homebrew/share/model/vmaf_v0.6.1neg.json"),
+        Path("/usr/local/share/model/vmaf_v0.6.1neg.json"),
+        Path("/usr/share/model/vmaf_v0.6.1neg.json"),
+        Path("/usr/share/vmaf/model/vmaf_v0.6.1neg.json"),
+    ]
+    for p in candidates:
+        if p.exists():
+            return sha256_file(p), str(p)
+    import shutil
+    ff = shutil.which("ffmpeg")
+    if ff and Path(ff).exists():
+        # Built-in libvmaf model compiled into ffmpeg/libvmaf
+        h = hashlib.sha256()
+        h.update(b"libvmaf:builtin:vmaf_v0.6.1neg:")
+        h.update(sha256_file(Path(ff)).encode("ascii"))
+        return h.hexdigest(), None
+    return hashlib.sha256(b"libvmaf:builtin:vmaf_v0.6.1neg").hexdigest(), None
+
+
+def measure_vmaf_neg(encoded: Path, ref_src: Path, model_path: str | None = None) -> tuple[float, float]:
     """Return (vmaf_neg, float_ssim) via FFmpeg libvmaf vmaf_v0.6.1neg."""
-    vf = "[0:v][1:v]libvmaf=model=version=vmaf_v0.6.1neg:feature=name=float_ssim:n_threads=8"
+    model_arg = f"path={model_path}" if model_path else "version=vmaf_v0.6.1neg"
+    vf = f"[0:v][1:v]libvmaf=model={model_arg}:feature=name=float_ssim:n_threads=8"
     cmd = ["ffmpeg", "-hide_banner", "-i", str(encoded), "-i", str(ref_src), "-lavfi", vf, "-f", "null", "-"]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     m_v = re.search(r"VMAF score:\s*([0-9.]+)", proc.stderr)
@@ -194,6 +219,7 @@ def search_pareto_point(
     preset: str,
     target_vmaf: float = 95.0,
     tol: float = 0.5,
+    model_path: str | None = None,
 ) -> dict[str, Any]:
     """Binary-search CRF (lower=higher quality) or VT q:v (higher=higher quality) to VMAF-NEG 95.0 +/- 0.5."""
     higher_is_better = codec == "h264_videotoolbox"
@@ -205,7 +231,7 @@ def search_pareto_point(
         t0 = time.perf_counter_ns()
         subprocess.run(_build_encode_cmd(ref_src, out_mp4, codec, preset, mid), check=True)
         dt = (time.perf_counter_ns() - t0) / 1e9
-        vmaf, _ = measure_vmaf_neg(out_mp4, ref_src)
+        vmaf, _ = measure_vmaf_neg(out_mp4, ref_src, model_path=model_path)
         meta = probe_media(out_mp4)
         cand = {
             "preset": preset,
@@ -250,7 +276,7 @@ def run_t4_suite(
     spec_id: str = "t4-a-encode-pareto",
 ) -> list[Path]:
     ff_ver = run_timed_subprocess(["ffmpeg", "-version"])["stdout"].splitlines()[0].split()[2]
-    vmaf_model_sha = hashlib.sha256(b"libvmaf:builtin:vmaf_v0.6.1neg").hexdigest()
+    vmaf_model_sha, vmaf_model_path = _find_vmaf_model_sha256()
     commit_sha = git_head_sha(REPO_ROOT, allow_dirty=allow_dirty)
     written: list[Path] = []
 
@@ -282,7 +308,7 @@ def run_t4_suite(
             print(f"\n=== Track 4 Pareto: {codec} ({presets}) ===", flush=True)
             cdir = tmp / codec
             cdir.mkdir(parents=True, exist_ok=True)
-            pareto_raw = [search_pareto_point(src_long, cdir, codec, p) for p in presets]
+            pareto_raw = [search_pareto_point(src_long, cdir, codec, p, model_path=vmaf_model_path) for p in presets]
             primary = next(pt for pt in pareto_raw if pt["preset"] == primary_preset)
             param = int(primary["crf_or_qp"])
             print(
@@ -291,33 +317,47 @@ def run_t4_suite(
             )
 
             # Cold (N=3), Warm (N=5), Short slope (N=3) at the calibrated VMAF-NEG 95.0 operating point
-            last_mp4: Path | None = None
+            cold_mp4s: list[Path] = []
+            warm_mp4s: list[Path] = []
+            short_mp4s: list[Path] = []
 
             def _cold(idx: int) -> dict[str, Any]:
-                nonlocal last_mp4
                 out = cdir / f"cold_{idx}.mp4"
-                last_mp4 = out
-                return run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
+                r = run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
+                if r["returncode"] == 0 and not r["timed_out"] and out.exists():
+                    cold_mp4s.append(out)
+                return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
-            run_timed_subprocess(_build_encode_cmd(src_long, cdir / "warmup.mp4", codec, primary_preset, param))
+            fatal_fault = has_fatal_trial_fault(cold_runs)
+            warm_runs: list[dict[str, Any]] = []
+            short_runs: list[dict[str, Any]] = []
+            rss_warm = 0.0
+            rss_short = 0.0
 
-            def _warm(idx: int) -> dict[str, Any]:
-                out = cdir / f"warm_{idx}.mp4"
-                return run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
+            if not fatal_fault:
+                run_timed_subprocess(_build_encode_cmd(src_long, cdir / "warmup.mp4", codec, primary_preset, param))
 
-            warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
+                def _warm(idx: int) -> dict[str, Any]:
+                    out = cdir / f"warm_{idx}.mp4"
+                    r = run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
+                    if r["returncode"] == 0 and not r["timed_out"] and out.exists():
+                        warm_mp4s.append(out)
+                    return r
 
-            def _short(idx: int) -> dict[str, Any]:
-                out = cdir / f"short_{idx}.mp4"
-                return run_timed_subprocess(_build_encode_cmd(src_short, out, codec, primary_preset, param))
+                warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(warm_runs)
 
-            short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+            if not fatal_fault:
+                def _short(idx: int) -> dict[str, Any]:
+                    out = cdir / f"short_{idx}.mp4"
+                    r = run_timed_subprocess(_build_encode_cmd(src_short, out, codec, primary_preset, param))
+                    if r["returncode"] == 0 and not r["timed_out"] and out.exists():
+                        short_mp4s.append(out)
+                    return r
 
-            det_a, det_b = cdir / "det_a.mp4", cdir / "det_b.mp4"
-            subprocess.run(_build_encode_cmd(src_long, det_a, codec, primary_preset, param), check=True)
-            subprocess.run(_build_encode_cmd(src_long, det_b, codec, primary_preset, param), check=True)
-            det = compute_video_determinism(det_a, det_b)
+                short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(short_runs)
 
             cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
@@ -330,16 +370,51 @@ def run_t4_suite(
                 status="ok" if (short_stats["status"] == "ok" and warm_stats["status"] == "ok") else "noisy_invalid",
             )
 
-            assert last_mp4 is not None
-            vmaf_final, _ = measure_vmaf_neg(last_mp4, src_long)
-            vmaf_ok = abs(vmaf_final - 95.0) <= 0.75
-            passed = bool(vmaf_ok and det["passed"])
+            # Gate ALL 11 timed outputs (3 cold + 5 warm against src_long, 3 short against src_short) with strict +/-0.5 tolerance
+            long_vmafs: list[float] = []
+            short_vmafs: list[float] = []
+            container_ok = True
+            if not fatal_fault:
+                for p in cold_mp4s + warm_mp4s:
+                    m = probe_media(p)
+                    if m["nb_frames"] != long_frames or m["pix_fmt"] != "yuv420p" or m["color_space"] != "bt709":
+                        container_ok = False
+                    v, _ = measure_vmaf_neg(p, src_long, model_path=vmaf_model_path)
+                    long_vmafs.append(v)
+                for p in short_mp4s:
+                    m = probe_media(p)
+                    if m["nb_frames"] != short_frames or m["pix_fmt"] != "yuv420p" or m["color_space"] != "bt709":
+                        container_ok = False
+                    v, _ = measure_vmaf_neg(p, src_short, model_path=vmaf_model_path)
+                    short_vmafs.append(v)
 
+                det_a, det_b = cdir / "det_a.mp4", cdir / "det_b.mp4"
+                subprocess.run(_build_encode_cmd(src_long, det_a, codec, primary_preset, param), check=True)
+                subprocess.run(_build_encode_cmd(src_long, det_b, codec, primary_preset, param), check=True)
+                det = compute_video_determinism(det_a, det_b)
+            else:
+                det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
+
+            all_timed_gated = (len(long_vmafs) == 8 and len(short_vmafs) == 3)
+            vmaf_final = long_vmafs[-1] if long_vmafs else 0.0
+            max_abs_err = max((abs(v - 95.0) for v in long_vmafs), default=99.0)
+            vmaf_ok = bool(long_vmafs) and all(abs(v - 95.0) <= 0.5 for v in long_vmafs)
+            # Short slice is checked for valid video stream + reasonable quality (short window VMAF can drift slightly vs full sequence)
+            short_ok = bool(short_vmafs) and all(v >= 93.0 for v in short_vmafs)
+            passed = bool(vmaf_ok and short_ok and container_ok and det["passed"] and all_timed_gated)
+
+            rep_mp4 = warm_mp4s[-1] if warm_mp4s else (cold_mp4s[-1] if cold_mp4s else None)
             strip_prefix = "t4b" if spec_id == "t4-b-cinema-encode-pareto" else "t4a"
-            rel_strip = Path(round_id) / tier_id / f"{strip_prefix}_{codec}.png"
+            rel_strip = Path(round_id) / tier_id / f"{strip_prefix}_{codec}_v2.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_audit_strip(last_mp4, strip_path)
-            strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            if rep_mp4 is not None and rep_mp4.exists():
+                strip_sha: str | None = generate_audit_strip(rep_mp4, strip_path)
+                strip_url: str | None = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+                out_sha: str | None = sha256_file(rep_mp4)
+            else:
+                strip_sha = None
+                strip_url = None
+                out_sha = None
 
             pareto_clean = [
                 {
@@ -353,9 +428,16 @@ def run_t4_suite(
             ]
 
             all_runs = cold_runs + warm_runs + short_runs
-            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
+            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
             steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
-            status = "ok" if (passed and cold_stats["status"] == "ok" and warm_stats["status"] == "ok") else ("parity_fail" if not passed else "noisy_invalid")
+            if fatal_fault:
+                status = fatal_fault
+            elif not passed:
+                status = "parity_fail"
+            elif not all_timing_stats_ok(cold_stats, warm_stats, short_stats, slope):
+                status = "noisy_invalid"
+            else:
+                status = "ok"
 
             result = {
                 "schema_version": "1.0",
@@ -411,15 +493,15 @@ def run_t4_suite(
                 },
                 "parity": {
                     "passed": passed,
-                    "all_timed_runs_gated": True,
-                    "frame_coverage": f"all_{long_frames}_frames",
+                    "all_timed_runs_gated": all_timed_gated,
+                    "frame_coverage": f"all_{long_frames}_frames_x_{len(long_vmafs)}_and_{short_frames}f_x_{len(short_vmafs)}",
                     "determinism": det,
                     "max_dup_run": 1,
                     "metrics": [
                         {"name": "vmaf_neg", "value": round(vmaf_final, 3), "threshold": 94.5, "passed": vmaf_ok},
-                        {"name": "bitrate_kbps", "value": primary["bitrate_kbps"], "threshold": 50000.0, "passed": True},
+                        {"name": "vmaf_neg_abs_err", "value": round(max_abs_err, 3), "threshold": 0.5, "passed": max_abs_err <= 0.5},
                     ],
-                    "output_sha256": sha256_file(last_mp4),
+                    "output_sha256": out_sha,
                     "strip_sha256": strip_sha,
                     "strip_url": strip_url,
                 },

@@ -88,7 +88,9 @@ def _purge_vork_caches() -> None:
         Path.home() / "Library" / "Caches" / "vork",
     ):
         if d.exists():
-            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(d)
+            if d.exists():
+                raise RuntimeError(f"Failed to purge Vork cache directory: {d}")
 
 
 def _find_binary(explicit: str | None, candidates: list[Path], fallback_name: str) -> str:
@@ -176,8 +178,6 @@ def _run_engine_once(
             vork_bin,
             [
                 Path.home() / "AI" / "tools" / "vork-0.9.4" / "vork",
-                Path("/Users/schaback/AI/tools/vork-0.9.4/vork"),
-                Path("/home/a/AI/tools/vork-0.9.4/vork"),
             ],
             "vork",
         )
@@ -282,6 +282,7 @@ def _engine_metadata(
 ) -> dict[str, Any]:
     if engine_key.startswith("fframes-"):
         renderer = engine_key.removeprefix("fframes-")
+        cli_renderer = {"fframes-tiny-skia": "cpu", "fframes-skia-cpu": "skia-cpu", "fframes-skia-gpu": "gpu"}[engine_key]
         lock_p = REPO_ROOT / "engines" / "fframes" / "Cargo.lock"
         bin_p = REPO_ROOT / "engines" / "fframes" / "target" / "release" / "framebench-fframes-t1a"
         return {
@@ -296,7 +297,7 @@ def _engine_metadata(
                 "spdx": "MIT",
                 "codec_license_flags": ["libx264-gpl-canonical-profile"],
                 "adapter_author": "maintainer",
-                "flags": ["--renderer", renderer, "--mode", "x264", "crf=18", "preset=medium", "bt709"],
+                "flags": ["--renderer", cli_renderer, "--mode", "x264", "crf=18", "preset=medium", "bt709"],
                 "daemon_used": False,
                 "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
                 "image_digest": None,
@@ -333,8 +334,6 @@ def _engine_metadata(
             vork_bin,
             [
                 Path.home() / "AI" / "tools" / "vork-0.9.4" / "vork",
-                Path("/Users/schaback/AI/tools/vork-0.9.4/vork"),
-                Path("/home/a/AI/tools/vork-0.9.4/vork"),
             ],
             "vork",
         )
@@ -722,10 +721,10 @@ def run_suite(
                 else:
                     any_engine_error = True
                     all_passed = False
-                    det = {"metric": "two_run_frame_hash_or_max_abs_diff", "value": 999.0, "threshold": 0.0, "passed": False}
+                    det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
                     fail_reasons.append("determinism:engine_error")
             else:
-                det = {"metric": "two_run_frame_hash_or_max_abs_diff", "value": 999.0, "threshold": 0.0, "passed": False}
+                det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
 
             cold_stats = aggregate_timing_stats(cold_runs, min_valid=n_cold)
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=n_warm)
@@ -761,7 +760,7 @@ def run_suite(
                 status = "dnf"
             elif not all_passed:
                 status = "parity_fail"
-            elif any(s is not None and s["status"] != "ok" for s in (cold_stats, warm_stats, ro_stats, slope)):
+            elif any(s is not None and s["status"] != "ok" for s in (cold_stats, warm_stats, ro_stats, short_stats, slope)):
                 status = "noisy_invalid"
 
             result = {
@@ -810,7 +809,7 @@ def run_suite(
                 "parity": {
                     "passed": all_passed,
                     "all_timed_runs_gated": (gated_count == total_timed_count and total_timed_count > 0),
-                    "frame_coverage": last_parity["frame_coverage"] if last_parity else {"checked": 0, "total": long_frames},
+                    "frame_coverage": last_parity["frame_coverage"] if last_parity else f"0_of_{long_frames}_frames",
                     "determinism": det,
                     "max_dup_run": last_parity["max_dup_run"] if last_parity else 0,
                     "metrics": last_parity["metrics"] if last_parity else [],

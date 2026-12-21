@@ -45,11 +45,13 @@ from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     encode_canonical_x264,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
@@ -63,7 +65,17 @@ VORK_ADAPTER = REPO_ROOT / "engines" / "vork" / "render_t3c.py"
 def _purge_vork_caches() -> None:
     for d in (Path.home() / ".cache" / "vork", Path.home() / "Library" / "Caches" / "vork"):
         if d.exists():
-            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(d)
+            if d.exists():
+                raise RuntimeError(f"Failed to purge Vork cache directory: {d}")
+
+
+def _blender_version(blender_bin: str) -> str:
+    out = subprocess.check_output([blender_bin, "--version"], text=True)
+    for line in out.splitlines():
+        if line.startswith("Blender "):
+            return line.split()[1]
+    return "unknown"
 
 
 def _ensure_cycles_ref_any_backend(
@@ -75,21 +87,26 @@ def _ensure_cycles_ref_any_backend(
     tmp_dir: Path,
     ref_backend: str,
 ) -> Path:
-    if ref_backend == "METAL":
-        return _ensure_cycles_ref(blender_bin, blend_path, spec, frames, ref_mkv, tmp_dir)
-
     sidecar = ref_mkv.with_suffix(".meta.json")
     fps = int(spec["fps"])
     ref_samples = int(spec["ref_samples"])
+    b_ver = _blender_version(blender_bin)
+    expected_meta = {
+        "blend_sha256": spec["blend_sha256"],
+        "spec_version": spec.get("spec_version", "1.0.0"),
+        "frames": frames,
+        "fps": fps,
+        "width": int(spec["width"]),
+        "height": int(spec["height"]),
+        "max_bounces": int(spec.get("max_bounces", 6)),
+        "ref_samples": ref_samples,
+        "ref_backend": ref_backend,
+        "blender_version": b_ver,
+    }
     if ref_mkv.exists() and sidecar.exists():
         try:
             m = json.loads(sidecar.read_text(encoding="utf-8"))
-            if (
-                m.get("blend_sha256") == spec["blend_sha256"]
-                and m.get("frames") == frames
-                and m.get("ref_samples") == ref_samples
-                and m.get("mkv_sha256") == sha256_file(ref_mkv)
-            ):
+            if all(m.get(k) == v for k, v in expected_meta.items()) and m.get("mkv_sha256") == sha256_file(ref_mkv):
                 print(f"[T3-C] Reusing SHA-256 verified {ref_samples}-spp Cycles {ref_backend} ref ({frames}f): {ref_mkv}", flush=True)
                 return ref_mkv
         except Exception:
@@ -112,28 +129,23 @@ def _ensure_cycles_ref_any_backend(
     )
     ref_mkv.parent.mkdir(parents=True, exist_ok=True)
     _png_seq_to_ffv1(ref_dir, ref_mkv, fps=fps)
-    sidecar.write_text(
-        json.dumps(
-            {
-                "blend_sha256": spec["blend_sha256"],
-                "frames": frames,
-                "ref_samples": ref_samples,
-                "mkv_sha256": sha256_file(ref_mkv),
-            },
-            indent=2,
-        ) + "\n",
-        encoding="utf-8",
-    )
+    expected_meta["mkv_sha256"] = sha256_file(ref_mkv)
+    sidecar.write_text(json.dumps(expected_meta, indent=2) + "\n", encoding="utf-8")
     return ref_mkv
 
 
 def _ensure_env_exr(hdr_path: Path, asset_dir: Path, blender_bin: str) -> Path:
-    """Convert .hdr -> linear uncompressed .exr for Vork, asserting the file actually exists."""
+    """Convert .hdr -> linear uncompressed .exr for Vork, verified by SHA-256 sidecar."""
     exr = asset_dir / "venice_sunset_2k.exr"
-    if exr.exists() and exr.stat().st_size > 100_000:
-        return exr
-    # Blender 5.3 changed img.save() behavior when filepath_raw changes on loaded images;
-    # set scene render format to OPEN_EXR (NONE compression) and use img.save_render() for 5.2+5.3 reliability.
+    sidecar = asset_dir / "venice_sunset_2k.exr.meta.json"
+    hdr_sha = sha256_file(hdr_path)
+    if exr.exists() and sidecar.exists():
+        try:
+            m = json.loads(sidecar.read_text(encoding="utf-8"))
+            if m.get("hdr_sha256") == hdr_sha and m.get("exr_sha256") == sha256_file(exr):
+                return exr
+        except Exception:
+            pass
     py = (
         f"import bpy; s = bpy.context.scene.render.image_settings; "
         f"s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.exr_codec = 'NONE'; "
@@ -142,6 +154,7 @@ def _ensure_env_exr(hdr_path: Path, asset_dir: Path, blender_bin: str) -> Path:
     )
     subprocess.run([blender_bin, "-b", "--factory-startup", "--python-expr", py], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert exr.exists() and exr.stat().st_size > 100_000, f"Failed to write linear EXR environment map: {exr}"
+    sidecar.write_text(json.dumps({"hdr_sha256": hdr_sha, "exr_sha256": sha256_file(exr)}, indent=2) + "\n", encoding="utf-8")
     return exr
 
 
@@ -328,14 +341,22 @@ def run_vork_t3c_suite(
             if not any_engine_error:
                 short_runs, rss_short = execute_trials_with_noise_gate(_short_trial, n_target=3, telemetry_mode=telemetry_mode)
 
-            # Determinism across two warm outputs
-            if not any_engine_error and (mdir / "warm_0.mp4").exists() and (mdir / "warm_1.mp4").exists():
-                det = compute_video_determinism(mdir / "warm_0.mp4", mdir / "warm_1.mp4")
-                det_thr = float(spec["determinism_threshold_stochastic"])
-                det["threshold"] = det_thr
-                det["passed"] = float(det["value"]) >= det_thr
+            # Dedicated post-benchmark 6f determinism runs (distinct from warm_0 / warm_1)
+            det_thr = float(spec["determinism_threshold_stochastic"])
+            if not any_engine_error:
+                da_res = _exec_vork(mdir / "det_a", short_frames, purge_cache=False)
+                db_res = _exec_vork(mdir / "det_b", short_frames, purge_cache=False)
+                if da_res["returncode"] == 0 and db_res["returncode"] == 0 and not da_res.get("timed_out") and not db_res.get("timed_out"):
+                    _, _, det_a_mp4 = _eval_and_encode(mdir / "det_a", "det_a", short_frames, ref_short)
+                    _, _, det_b_mp4 = _eval_and_encode(mdir / "det_b", "det_b", short_frames, ref_short)
+                    det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+                else:
+                    any_engine_error = True
+                    if da_res.get("timed_out") or db_res.get("timed_out"):
+                        any_timeout = True
+                    det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
             else:
-                det = {"metric": "two_run_min_luma_ssim", "value": 0.0, "threshold": float(spec["determinism_threshold_stochastic"]), "passed": False}
+                det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
 
             # Compose canonical encode + total wall clocks (matching run_t3c_suite.py & run_t3c_threert_suite.py!)
             def _combine_runs(r_runs: list[dict[str, Any]], e_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -370,18 +391,18 @@ def run_vork_t3c_suite(
 
             all_long_ok = bool(gated_long) and all(ev["passed"] for ev in gated_long)
             all_short_ok = bool(gated_short) and all(ev["passed"] for ev in gated_short)
-            valid_timed_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
             gated_total = len(gated_long) + len(gated_short)
-            all_timed_gated = (valid_timed_total > 0 and gated_total == valid_timed_total)
+            all_timed_gated = (len(gated_long) == 8 and len(gated_short) == 3)
             passed = all_long_ok and all_short_ok and det["passed"] and all_timed_gated
 
-            if any_timeout:
+            fatal_fault = has_fatal_trial_fault(cold_runs + warm_runs + short_runs)
+            if any_timeout or fatal_fault == "timeout":
                 status = "timeout"
-            elif any_engine_error:
+            elif any_engine_error or fatal_fault == "dnf":
                 status = "dnf"
             elif not passed:
                 status = "parity_fail"
-            elif any(s["status"] != "ok" for s in (cold_total_stats, warm_iter_stats, render_only_stats, slope)):
+            elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_total_stats, slope):
                 status = "noisy_invalid"
             else:
                 status = "ok"
@@ -488,7 +509,7 @@ def run_vork_t3c_suite(
                     "failure_reason": (
                         None
                         if status == "ok"
-                        else ("; ".join(fail_notes[:3]) or f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/{valid_timed_total}")
+                        else ("; ".join(fail_notes[:3]) or f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/11")
                     ),
                 },
             }
@@ -500,7 +521,7 @@ def run_vork_t3c_suite(
             print(
                 f"  -> {variant}: status={status} warm_iter={warm_iter_stats['median']:.2f}s render_only={render_only_stats['median']:.2f}s "
                 f"slope={slope['steady_fps']:.2f}fps ssim={s_med:.4f} roi={s_roi:.4f} dE={de:.2f} det={det['value']:.4f} "
-                f"gated={gated_total}/{valid_timed_total} -> {out_json.name}",
+                f"gated={gated_total}/11 -> {out_json.name}",
                 flush=True,
             )
     return written

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 name: playwright-canvas
-version: "1.65.2"
-latest_upstream_version: "1.65.2"
+version: "1.58.0"
+latest_upstream_version: "1.58.0"
 spdx: Apache-2.0
 adapter_author: maintainer
 upstream_ref: "https://github.com/microsoft/playwright"

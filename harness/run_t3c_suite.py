@@ -29,11 +29,13 @@ from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     encode_canonical_x264,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
@@ -122,28 +124,38 @@ def run_t3c_suite(
         if ref_backend is None:
             raise ValueError("Refusing to use EEVEE as its own Cycles reference; pass at least one Cycles backend (OPTIX, CUDA, METAL, or CPU).")
 
-        def _render_ref(frames: int, out_mkv: Path) -> Path:
-            ref_bin = ref_blender_bin or blender_bin
-            print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f) via {ref_bin}...", flush=True)
-            rdir = tmp / f"ref_{frames}f"
-            subprocess.run(
-                [
-                    ref_bin, "-b", "--factory-startup", "--python-exit-code", "1",
-                    "--python", str(ADAPTER), "--",
-                    "--spec", str(SPEC_PATH),
-                    "--blend", str(blend),
-                    "--out-dir", str(rdir),
-                    "--backend", ref_backend,
-                    "--samples", str(ref_samples),
-                    "--frames", str(frames),
-                ],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            _png_seq_to_ffv1(rdir, out_mkv, fps=fps)
-            return out_mkv
+        ref_long_mkv: Path | None = None
+        ref_short_mkv: Path | None = None
 
-        ref_long_mkv = _render_ref(long_frames, tmp / f"ref_t3c_{long_frames}f.mkv")
-        ref_short_mkv = _render_ref(short_frames, tmp / f"ref_t3c_{short_frames}f.mkv")
+        def _ensure_refs() -> tuple[Path, Path]:
+            nonlocal ref_long_mkv, ref_short_mkv
+            if ref_long_mkv is not None and ref_short_mkv is not None:
+                return ref_long_mkv, ref_short_mkv
+            ref_bin = ref_blender_bin or blender_bin
+            for frames, target_name in ((long_frames, f"ref_t3c_{long_frames}f.mkv"), (short_frames, f"ref_t3c_{short_frames}f.mkv")):
+                print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f) via {ref_bin}...", flush=True)
+                rdir = tmp / f"ref_{frames}f"
+                subprocess.run(
+                    [
+                        ref_bin, "-b", "--factory-startup", "--python-exit-code", "1",
+                        "--python", str(ADAPTER), "--",
+                        "--spec", str(SPEC_PATH),
+                        "--blend", str(blend),
+                        "--out-dir", str(rdir),
+                        "--backend", ref_backend,
+                        "--samples", str(ref_samples),
+                        "--frames", str(frames),
+                    ],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                out_mkv = tmp / target_name
+                _png_seq_to_ffv1(rdir, out_mkv, fps=fps)
+                if frames == long_frames:
+                    ref_long_mkv = out_mkv
+                else:
+                    ref_short_mkv = out_mkv
+            assert ref_long_mkv is not None and ref_short_mkv is not None
+            return ref_long_mkv, ref_short_mkv
 
         roi_box = spec["reflection_roi_box"]
         parity_spec = {
@@ -172,9 +184,9 @@ def run_t3c_suite(
                 if subtrack == "raster-realtime"
                 else spec["determinism_threshold_stochastic"]
             )
-            print(f"\n=== Track 3C Galleon Ocean World: Blender {bver} {variant} ===", flush=True)
+            print(f"\n=== Track 3C Galleon Ocean World: {engine_name} {bver} {variant} ===", flush=True)
 
-            def _run_render(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
+            def _run_render(frames: int, tag: str, isolate_cache: bool = False) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
                 odir = tmp / f"{backend}_{tag}"
                 cmd = [
                     blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
@@ -186,7 +198,13 @@ def run_t3c_suite(
                     "--samples", str(samples),
                     "--frames", str(frames),
                 ]
-                res = run_timed_subprocess(cmd, timeout_s=900)
+                run_env = None
+                if isolate_cache:
+                    cdir = tmp / f"cache_{backend}_{tag}"
+                    cdir.mkdir(parents=True, exist_ok=True)
+                    run_env = dict(os.environ)
+                    run_env["BLENDER_USER_CACHE"] = str(cdir)
+                res = run_timed_subprocess(cmd, env=run_env, timeout_s=900)
                 mkv = tmp / f"{backend}_{tag}.mkv"
                 mp4 = tmp / f"{backend}_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
@@ -226,56 +244,73 @@ def run_t3c_suite(
                 return float(enc_res["elapsed_s"])
 
             def _cold(idx: int) -> dict[str, Any]:
-                r, _, mp4, enc_res = _run_render(long_frames, f"cold_{idx}")
+                r, _, mp4, enc_res = _run_render(long_frames, f"cold_{idx}", isolate_cache=True)
                 es = _record_enc(enc_res)
                 cold_enc_s.append(es)
-                if r["returncode"] == 0 and mp4.exists():
+                if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
                     cold_mp4s.append(mp4)
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
-            _run_render(long_frames, "warmup")
+            fatal_fault = has_fatal_trial_fault(cold_runs)
+            warm_runs: list[dict[str, Any]] = []
+            short_runs: list[dict[str, Any]] = []
+            rss_warm = 0.0
+            rss_short = 0.0
 
-            def _warm(idx: int) -> dict[str, Any]:
-                r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
-                es = _record_enc(enc_res)
-                warm_enc_s.append(es)
-                if r["returncode"] == 0 and mp4.exists():
-                    warm_mp4s.append(mp4)
-                return r
+            if not fatal_fault:
+                _run_render(long_frames, "warmup")
 
-            warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
-            _run_render(short_frames, "short_warmup")
+                def _warm(idx: int) -> dict[str, Any]:
+                    r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
+                    es = _record_enc(enc_res)
+                    warm_enc_s.append(es)
+                    if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
+                        warm_mp4s.append(mp4)
+                    return r
 
-            def _short(idx: int) -> dict[str, Any]:
-                r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
-                if r["returncode"] == 0 and mp4.exists():
-                    short_mp4s.append(mp4)
-                return r
+                warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(warm_runs)
 
-            short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+            if not fatal_fault:
+                _run_render(short_frames, "short_warmup")
 
-            # Gate EVERY timed output (cold + warm against 18f ref; short against 6f ref)
-            for mp4 in cold_mp4s + warm_mp4s:
-                gated_evals_long.append(compute_track1_metrics(mp4, ref_long_mkv, parity_spec, check_container_tags=True))
-            for mp4 in short_mp4s:
-                gated_evals_short.append(compute_track1_metrics(mp4, ref_short_mkv, parity_spec, check_container_tags=True))
+                def _short(idx: int) -> dict[str, Any]:
+                    r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
+                    if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
+                        short_mp4s.append(mp4)
+                    return r
 
-            # Determinism across 2 independent runs (6f)
-            _, _, mp4_a, _ = _run_render(short_frames, "det_a")
-            _, _, mp4_b, _ = _run_render(short_frames, "det_b")
-            det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
+                short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(short_runs)
 
-            valid_timed_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
+            # Render references AFTER candidate timed trials so cold runs are never pre-warmed by reference rendering
+            if not fatal_fault:
+                r_long, r_short = _ensure_refs()
+                for mp4 in cold_mp4s + warm_mp4s:
+                    gated_evals_long.append(compute_track1_metrics(mp4, r_long, parity_spec, check_container_tags=True))
+                for mp4 in short_mp4s:
+                    gated_evals_short.append(compute_track1_metrics(mp4, r_short, parity_spec, check_container_tags=True))
+
+                r_da, _, mp4_a, _ = _run_render(short_frames, "det_a")
+                r_db, _, mp4_b, _ = _run_render(short_frames, "det_b")
+                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and mp4_a.exists() and mp4_b.exists():
+                    det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
+                else:
+                    fatal_fault = "timeout" if (r_da.get("timed_out") or r_db.get("timed_out")) else "dnf"
+                    det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+            else:
+                det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+
+            expected_long = 8
+            expected_short = 3
             gated_total = len(gated_evals_long) + len(gated_evals_short)
-            all_timed_gated = (gated_total >= valid_timed_total and valid_timed_total > 0)
+            all_timed_gated = (len(gated_evals_long) == expected_long and len(gated_evals_short) == expected_short)
 
-            assert warm_mp4s and gated_evals_long, "No valid warm MP4 available for audit"
-            # Representative metrics from last warm trial; pass flag fails-closed across ALL timed trials!
-            rep_mp4 = warm_mp4s[-1]
-            rep_eval = gated_evals_long[-1]
-            all_long_ok = all(ev["passed"] for ev in gated_evals_long)
-            all_short_ok = all(ev["passed"] for ev in gated_evals_short)
+            rep_mp4 = warm_mp4s[-1] if warm_mp4s else (cold_mp4s[-1] if cold_mp4s else None)
+            rep_eval = gated_evals_long[-1] if gated_evals_long else {"metrics": [], "output_sha256": None, "max_dup_run": 0}
+            all_long_ok = bool(gated_evals_long) and all(ev["passed"] for ev in gated_evals_long)
+            all_short_ok = bool(gated_evals_short) and all(ev["passed"] for ev in gated_evals_short)
 
             cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
             cold_total_stats = aggregate_timing_stats(_combine_runs_with_offset(cold_runs, cold_enc_s), min_valid=3)
@@ -291,18 +326,25 @@ def run_t3c_suite(
             strip_prefix = f"t3c_{engine_name}_" if engine_name != "blender" else "t3c_"
             rel_strip = Path(round_id) / tier_id / f"{strip_prefix}{backend.lower()}_{subtrack.replace('-', '_')}_v2.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_audit_strip(rep_mp4, strip_path)
-            strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            if rep_mp4 is not None and rep_mp4.exists():
+                strip_sha: str | None = generate_audit_strip(rep_mp4, strip_path)
+                strip_url: str | None = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            else:
+                strip_sha = None
+                strip_url = None
 
             passed = bool(all_long_ok and all_short_ok and det["passed"] and all_timed_gated)
             all_runs = cold_runs + warm_runs + short_runs
-            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
+            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
             steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
-            status = (
-                "ok"
-                if (passed and warm_iter_stats["status"] == "ok" and render_only_stats["status"] == "ok")
-                else ("parity_fail" if not passed else "noisy_invalid")
-            )
+            if fatal_fault:
+                status = fatal_fault
+            elif not passed:
+                status = "parity_fail"
+            elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, render_only_stats, warm_iter_stats, short_stats, enc_stats, slope):
+                status = "noisy_invalid"
+            else:
+                status = "ok"
 
             flags = ["--backend", backend, "--samples", str(samples), "AgX-Punchy", "denoise=off"]
             if backend == "EEVEE":
@@ -367,7 +409,7 @@ def run_t3c_suite(
                     "all_timed_runs_gated": all_timed_gated,
                     "frame_coverage": f"all_{long_frames}_frames_x_{len(gated_evals_long)}_and_{short_frames}f_x_{len(gated_evals_short)}",
                     "determinism": det,
-                    "max_dup_run": max(ev["max_dup_run"] for ev in gated_evals_long),
+                    "max_dup_run": max((ev["max_dup_run"] for ev in gated_evals_long), default=0),
                     "metrics": rep_eval["metrics"],
                     "output_sha256": rep_eval["output_sha256"],
                     "strip_sha256": strip_sha,
@@ -387,7 +429,7 @@ def run_t3c_suite(
                     "failure_reason": (
                         None
                         if status == "ok"
-                        else f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/{valid_timed_total}"
+                        else f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/11"
                     ),
                 },
             }
@@ -399,7 +441,7 @@ def run_t3c_suite(
             print(
                 f"  -> {variant}: status={status} warm_iter={warm_iter_stats['median']:.2f}s render_only={render_only_stats['median']:.2f}s "
                 f"slope={slope['steady_fps']:.2f}fps({slope['status']}) ssim={s_med:.4f} roi={s_roi:.4f} dE={de:.2f} "
-                f"det={det['value']:.4f} gated={gated_total}/{valid_timed_total} -> {out_json.name}",
+                f"det={det['value']:.4f} gated={gated_total}/11 -> {out_json.name}",
                 flush=True,
             )
     return written

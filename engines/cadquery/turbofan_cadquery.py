@@ -100,7 +100,11 @@ def _tube(pts: list[tuple[float, float, float]], r: float) -> cq.Shape:
     return _fuse_all(segs)
 
 
-def _shape_to_trimesh_yup(shape: cq.Shape, tol: float = 0.004, ang: float = 0.12) -> trimesh.Trimesh:
+TESSELLATION_TOL = 0.004
+TESSELLATION_ANG = 0.12
+
+
+def _shape_to_trimesh_yup(shape: cq.Shape, tol: float = TESSELLATION_TOL, ang: float = TESSELLATION_ANG) -> trimesh.Trimesh:
     verts, tris = shape.tessellate(tol, ang)
     v = np.array([[p.x, p.z, -p.y] for p in verts], dtype=np.float64)
     f = np.array(tris, dtype=np.int64)

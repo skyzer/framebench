@@ -10,9 +10,11 @@ from harness.cost_model import compute_cloud_usd_per_1k_min
 from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     execute_trials_with_noise_gate,
+    has_fatal_trial_fault,
     validate_and_write_result,
 )
 from harness.scrubber import scan_paths
@@ -171,3 +173,54 @@ def test_noise_retry_cap_and_cv_invalidation() -> None:
 def test_cloud_cost_null_on_local_tiers() -> None:
     assert compute_cloud_usd_per_1k_min("tier-cloud-cpu-8vcpu", 2.0, 20.0) is not None
     assert compute_cloud_usd_per_1k_min("tier-workstation-apple-silicon", 2.0, 20.0) is None
+
+
+def test_validate_and_write_blocks_pii_and_allows_null_crash_output(tmp_path: Path) -> None:
+    # B13: validate_and_write_result MUST block private paths before touching disk (no .json.tmp bypass)
+    leaky = _sample_result()
+    leaky["outcome"]["failure_reason"] = "crash in /" + "Users/alice/private/build"
+    with pytest.raises(ValueError, match="PII scrubber"):
+        validate_and_write_result(leaky, tmp_path)
+    assert list(tmp_path.rglob("*.json")) == []
+    assert list(tmp_path.rglob("*.tmp")) == []
+
+    # B6: schema-valid crash/DNF receipt when engine produces no artifact (output_sha256: null)
+    crashed = _sample_result()
+    crashed["parity"]["passed"] = False
+    crashed["parity"]["all_timed_runs_gated"] = False
+    crashed["parity"]["output_sha256"] = None
+    crashed["parity"]["strip_sha256"] = None
+    crashed["parity"]["strip_url"] = None
+    crashed["outcome"]["status"] = "dnf"
+    crashed["outcome"]["failure_reason"] = "exit 139"
+    written = validate_and_write_result(crashed, tmp_path)
+    assert written.exists()
+
+
+def test_bare_metal_thermal_throttle_and_fatal_fault_helpers() -> None:
+    # B12: bare_metal_sensors MUST invalidate thermal_throttled=True trials
+    calls = {"n": 0}
+
+    def throttled_once(_idx: int) -> dict:
+        calls["n"] += 1
+        return {
+            "returncode": 0,
+            "timed_out": False,
+            "thermal_throttled": (calls["n"] == 1),
+            "elapsed_s": 1.5,
+            "peak_rss_mb": 200.0,
+            "canary_drift_pct": 0.1,
+            "steal_pct": None,
+        }
+
+    runs, _ = execute_trials_with_noise_gate(throttled_once, n_target=3, telemetry_mode="bare_metal_sensors")
+    assert len(runs) == 4
+    assert runs[0]["valid"] is False and runs[0]["invalid_reason"] == "thermal_throttled"
+    assert sum(1 for r in runs if r["valid"]) == 3
+    assert has_fatal_trial_fault(runs) is None
+
+    # B6 & B5: fatal faults and multi-stat noise rejection
+    assert has_fatal_trial_fault([{"invalid_reason": "nonzero_exit_139"}]) == "dnf"
+    assert has_fatal_trial_fault([{"invalid_reason": "timeout"}]) == "timeout"
+    assert all_timing_stats_ok({"status": "ok"}, None, {"status": "noisy_invalid"}) is False
+    assert all_timing_stats_ok({"status": "ok"}, None, {"status": "ok"}) is True

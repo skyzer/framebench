@@ -31,11 +31,13 @@ from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     encode_canonical_x264,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
@@ -114,6 +116,8 @@ def run_t3c_bob_suite(
     tenancy: str,
     gpu_model: str | None,
     allow_dirty: bool,
+    publication_state: str = "draft",
+    network_isolated: bool = False,
 ) -> list[Path]:
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
     blend = _ensure_blend(spec, blend_path)
@@ -241,46 +245,63 @@ def run_t3c_bob_suite(
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
-            _run_render(long_frames, "warmup")
+            fatal_fault = has_fatal_trial_fault(cold_runs)
+            warm_runs: list[dict[str, Any]] = []
+            short_runs: list[dict[str, Any]] = []
+            rss_warm = 0.0
+            rss_short = 0.0
 
-            def _warm(idx: int) -> dict[str, Any]:
-                r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
-                warm_enc_s.append(_record_enc(enc_res))
-                if r["returncode"] == 0 and mp4.exists():
-                    warm_mp4s.append(mp4)
-                return r
+            if not fatal_fault:
+                _run_render(long_frames, "warmup")
 
-            warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
-            _run_render(short_frames, "short_warmup")
+                def _warm(idx: int) -> dict[str, Any]:
+                    r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
+                    warm_enc_s.append(_record_enc(enc_res))
+                    if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
+                        warm_mp4s.append(mp4)
+                    return r
 
-            def _short(idx: int) -> dict[str, Any]:
-                r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
-                if r["returncode"] == 0 and mp4.exists():
-                    short_mp4s.append(mp4)
-                return r
+                warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(warm_runs)
 
-            short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+            if not fatal_fault:
+                _run_render(short_frames, "short_warmup")
 
-            # Gate 100% of timed runs (cold + warm against 18f ref; short against 6f ref)
-            for mp4 in cold_mp4s + warm_mp4s:
-                gated_evals_long.append(compute_track1_metrics(mp4, ref_long_mkv, parity_spec, check_container_tags=True))
-            for mp4 in short_mp4s:
-                gated_evals_short.append(compute_track1_metrics(mp4, ref_short_mkv, parity_spec, check_container_tags=True))
+                def _short(idx: int) -> dict[str, Any]:
+                    r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
+                    if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
+                        short_mp4s.append(mp4)
+                    return r
 
-            # Determinism across 2 independent 6f runs
-            _, _, mp4_a, _ = _run_render(short_frames, "det_a")
-            _, _, mp4_b, _ = _run_render(short_frames, "det_b")
-            det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
+                short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(short_runs)
 
-            valid_timed_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
+            if not fatal_fault:
+                for mp4 in cold_mp4s + warm_mp4s:
+                    gated_evals_long.append(compute_track1_metrics(mp4, ref_long_mkv, parity_spec, check_container_tags=True))
+                for mp4 in short_mp4s:
+                    gated_evals_short.append(compute_track1_metrics(mp4, ref_short_mkv, parity_spec, check_container_tags=True))
+
+                r_da, _, mp4_a, _ = _run_render(short_frames, "det_a")
+                r_db, _, mp4_b, _ = _run_render(short_frames, "det_b")
+                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and mp4_a.exists() and mp4_b.exists():
+                    det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
+                else:
+                    fatal_fault = "timeout" if (r_da.get("timed_out") or r_db.get("timed_out")) else "dnf"
+                    det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+            else:
+                det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+
             gated_total = len(gated_evals_long) + len(gated_evals_short)
-            all_timed_gated = (gated_total >= valid_timed_total and valid_timed_total > 0)
-            assert warm_mp4s and gated_evals_long, "No valid warm MP4 available for audit"
+            all_timed_gated = (len(gated_evals_long) == 8 and len(gated_evals_short) == 3)
 
-            rep_mp4 = warm_mp4s[-1]
-            rep_eval = gated_evals_long[-1]
-            all_long_ok = all(ev["passed"] for ev in gated_evals_long)
-            all_short_ok = all(ev["passed"] for ev in gated_evals_short)
+            rep_mp4 = warm_mp4s[-1] if warm_mp4s else (cold_mp4s[-1] if cold_mp4s else None)
+            rep_eval = gated_evals_long[-1] if gated_evals_long else {
+                "frame_coverage": f"0_of_{long_frames}_frames", "max_dup_run": 0, "metrics": [], "output_sha256": None,
+                "raw_metrics": {"luma_ssim_non_text_median": 0.0, "luma_ssim_text_roi_median": 0.0, "accent_delta_e2000_median": 0.0},
+            }
+            all_long_ok = bool(gated_evals_long) and all(ev["passed"] for ev in gated_evals_long)
+            all_short_ok = bool(gated_evals_short) and all(ev["passed"] for ev in gated_evals_short)
 
             cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
             cold_total_stats = aggregate_timing_stats(_combine_runs_with_offset(cold_runs, cold_enc_s), min_valid=3)
@@ -293,26 +314,33 @@ def run_t3c_bob_suite(
                 status="ok" if (short_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
             )
 
-            strip_name = f"t3c_bob_metal_{'pt_denoised' if denoise else 'pt_undenoised'}_{samples}spp.png"
+            strip_name = f"t3c_bob_metal_{'pt_denoised' if denoise else 'pt_undenoised'}_{samples}spp_v2.png"
             rel_strip = Path(round_id) / tier_id / strip_name
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_audit_strip(rep_mp4, strip_path)
-            strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            if rep_mp4 is not None and rep_mp4.exists():
+                strip_sha: str | None = generate_audit_strip(rep_mp4, strip_path)
+                strip_url: str | None = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            else:
+                strip_sha = None
+                strip_url = None
 
             passed = bool(all_long_ok and all_short_ok and det["passed"] and all_timed_gated)
             all_runs = cold_runs + warm_runs + short_runs
-            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
+            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
             steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
-            status = (
-                "ok"
-                if (passed and warm_iter_stats["status"] == "ok" and render_only_stats["status"] == "ok")
-                else ("parity_fail" if not passed else "noisy_invalid")
-            )
+            if fatal_fault:
+                status = fatal_fault
+            elif not passed:
+                status = "parity_fail"
+            elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, render_only_stats, warm_iter_stats, short_stats, enc_stats, slope):
+                status = "noisy_invalid"
+            else:
+                status = "ok"
 
             result = {
                 "schema_version": "1.0",
                 "round_id": round_id,
-                "publication_state": "published",
+                "publication_state": publication_state,
                 "spec_id": "t3-c-galleon-ocean-world",
                 "spec_subtrack": subtrack,
                 "spec_version": "1.0.0",
@@ -345,7 +373,7 @@ def run_t3c_bob_suite(
                     "telemetry_mode": telemetry_mode,
                     "encode_profile_id": CANONICAL_ENCODE_PROFILE_ID,
                     "mutation_seed_sha256": manifest["blend_sha256"],
-                    "network_isolated": True,
+                    "network_isolated": network_isolated,
                     "instance_count": 1,
                     "env": collect_allowlisted_env(tenancy=tenancy, gpu_model=gpu_model),
                 },
@@ -370,7 +398,7 @@ def run_t3c_bob_suite(
                 "parity": {
                     "passed": passed,
                     "all_timed_runs_gated": all_timed_gated,
-                    "frame_coverage": f"{rep_eval['frame_coverage']} (gated {gated_total}/{valid_timed_total} timed trials)",
+                    "frame_coverage": f"{rep_eval['frame_coverage']} (gated {gated_total}/11 timed trials)",
                     "determinism": det,
                     "max_dup_run": rep_eval["max_dup_run"],
                     "metrics": rep_eval["metrics"],
@@ -404,7 +432,7 @@ def run_t3c_bob_suite(
                 f"  -> bob/{variant}: status={status} warm_iter={warm_iter_stats['median']:.2f}s (cv={warm_iter_stats['cv_pct']:.1f}% {warm_iter_stats['status']}) "
                 f"render_only={render_only_stats['median']:.2f}s slope={slope['steady_fps']:.2f}fps({slope['status']}) "
                 f"ssim={rm['luma_ssim_non_text_median']:.4f} roi={rm['luma_ssim_text_roi_median']:.4f} "
-                f"dE={rm['accent_delta_e2000_median']:.2f} det={det['value']:.4f} gated={gated_total}/{valid_timed_total} -> {out_json.name}",
+                f"dE={rm['accent_delta_e2000_median']:.2f} det={det['value']:.4f} gated={gated_total}/11 -> {out_json.name}",
                 flush=True,
             )
     return written
@@ -429,6 +457,8 @@ def main() -> int:
     ap.add_argument("--strip-base-url", default="https://assets.framebench.ai")
     ap.add_argument("--tenancy", default="local")
     ap.add_argument("--gpu-model", default="Apple M5 Ultra")
+    ap.add_argument("--publication-state", default="draft", choices=["draft", "published", "disputed"])
+    ap.add_argument("--network-isolated", action="store_true")
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
 
@@ -451,6 +481,8 @@ def main() -> int:
         tenancy=args.tenancy,
         gpu_model=args.gpu_model,
         allow_dirty=args.allow_dirty,
+        publication_state=args.publication_state,
+        network_isolated=args.network_isolated,
     )
     return 0
 

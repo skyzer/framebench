@@ -232,23 +232,22 @@ def run_t2_blender(
                 for a, b in zip(glbs_a, glbs_b):
                     if sha256_file(a) != sha256_file(b):
                         ev = compute_track2_cad_parity(a, b)
-                        ch = next(m["value"] for m in ev["metrics"] if m["name"] == "chamfer_diag_pct")
-                        max_dup_chamfer = max(max_dup_chamfer, float(ch))
+                        max_dup_chamfer = max(max_dup_chamfer, float(ev["raw_chamfer_diag_pct"]))
                 det = {
                     "metric": "chamfer_diag_pct",
-                    "value": round(max_dup_chamfer, 6),
-                    "threshold": 0.01,
-                    "passed": max_dup_chamfer <= 0.01,
+                    "value": round(max_dup_chamfer, 8),
+                    "threshold": 1e-6,
+                    "passed": max_dup_chamfer <= 1e-6,
                 }
 
             watertight_ok = sum(1 for g in glbs_a if bool(_load_mesh(g).is_watertight))
 
-            # Gate 100% of ALL timed builds (e.g. 256/256 across 3 cold + 5 warm sweeps x 32 parts)
+            # Gate 100% of ALL timed builds (256/256 across 3 cold + 5 warm sweeps x 32 parts)
             ref_shas = [sha256_file(g) for g in glbs_a]
-            valid_sweeps = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
-            expected_parts = valid_sweeps * len(task_ids)
+            expected_sweeps = 3 + 5
+            expected_parts = expected_sweeps * len(task_ids)
             gated_parts = 0
-            all_timed_gated = (len(timed_sweep_dirs) >= valid_sweeps and expected_parts > 0)
+            all_timed_gated = (len(timed_sweep_dirs) == expected_sweeps and expected_parts > 0)
             for sdir in timed_sweep_dirs:
                 for tid, expected_sha, ref_a in zip(task_ids, ref_shas, glbs_a):
                     cand = sdir / f"{tid}.glb"
@@ -260,9 +259,9 @@ def run_t2_blender(
                     else:
                         if bool(_load_mesh(cand).is_watertight):
                             ev_t = compute_track2_cad_parity(cand, ref_a)
-                            ch = next((float(m["value"]) for m in ev_t["metrics"] if m["name"] == "chamfer_diag_pct"), 999.0)
-                            ha = next((float(m["value"]) for m in ev_t["metrics"] if m["name"] == "hausdorff99_diag_pct"), 999.0)
-                            if ch <= 0.01 and ha <= 1.0:
+                            ch = float(ev_t["raw_chamfer_diag_pct"])
+                            ha = float(ev_t["raw_hausdorff99_diag_pct"])
+                            if ch <= 1e-6 and ha <= 1e-4:
                                 gated_parts += 1
                             else:
                                 all_timed_gated = False

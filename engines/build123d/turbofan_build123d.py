@@ -90,7 +90,11 @@ def _tube(pts: list[tuple[float, float, float]], r: float) -> b3d.Shape:
     return _fuse_all(segs)
 
 
-def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = 0.003, ang: float = 0.10) -> trimesh.Trimesh:
+TESSELLATION_TOL = 0.003
+TESSELLATION_ANG = 0.10
+
+
+def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = TESSELLATION_TOL, ang: float = TESSELLATION_ANG) -> trimesh.Trimesh:
     verts, tris = shape.tessellate(tol, ang)
     v = np.array([[p.X, p.Z, -p.Y] for p in verts], dtype=np.float64)
     f = np.array(tris, dtype=np.int64)

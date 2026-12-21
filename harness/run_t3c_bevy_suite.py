@@ -35,11 +35,13 @@ from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     HARNESS_VERSION,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     encode_canonical_x264,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_timed_subprocess,
     utc_now_iso,
     validate_and_write_result,
@@ -194,12 +196,21 @@ def run_bevy_t3c_suite(
 
         short_runs, rss_short = ([], 0.0) if any_err else execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
 
-        if not any_err and (tmp / "warm_0.mp4").exists() and (tmp / "warm_1.mp4").exists():
-            det = compute_video_determinism(tmp / "warm_0.mp4", tmp / "warm_1.mp4")
-            det["threshold"] = float(spec["determinism_threshold_deterministic"])
-            det["passed"] = float(det["value"]) >= det["threshold"]
+        det_thr = float(spec["determinism_threshold_deterministic"])
+        if not any_err:
+            da_res = _exec_bevy(tmp / "det_a", short_frames)
+            db_res = _exec_bevy(tmp / "det_b", short_frames)
+            if da_res["returncode"] == 0 and db_res["returncode"] == 0 and not da_res.get("timed_out") and not db_res.get("timed_out"):
+                _, det_a_mp4 = _eval_and_encode(tmp / "det_a", "det_a", ref_short)
+                _, det_b_mp4 = _eval_and_encode(tmp / "det_b", "det_b", ref_short)
+                det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+            else:
+                any_err = True
+                if da_res.get("timed_out") or db_res.get("timed_out"):
+                    any_timeout = True
+                det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
         else:
-            det = {"metric": "ssim", "value": 0.0, "threshold": float(spec["determinism_threshold_deterministic"]), "passed": False}
+            det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
 
         def _combine(rr: list[dict[str, Any]], er: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out = []
@@ -233,18 +244,17 @@ def run_bevy_t3c_suite(
 
         all_long_ok = bool(gated_long) and all(ev["passed"] for ev in gated_long)
         all_short_ok = bool(gated_short) and all(ev["passed"] for ev in gated_short)
-        valid_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
-        gated_total = len(gated_long) + len(gated_short)
-        all_gated = (valid_total > 0 and gated_total == valid_total)
+        all_gated = (len(gated_long) == 8 and len(gated_short) == 3)
         passed = all_long_ok and all_short_ok and det["passed"] and all_gated
 
-        if any_timeout:
+        fatal_fault = has_fatal_trial_fault(cold_runs + warm_runs + short_runs)
+        if any_timeout or fatal_fault == "timeout":
             status = "timeout"
-        elif any_err:
+        elif any_err or fatal_fault == "dnf":
             status = "dnf"
         elif not passed:
             status = "parity_fail"
-        elif any(s["status"] != "ok" for s in (cold_total_stats, warm_iter_stats, render_only_stats, slope)):
+        elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_total_stats, slope):
             status = "noisy_invalid"
         else:
             status = "ok"
@@ -282,7 +292,7 @@ def run_bevy_t3c_suite(
                 "spdx": "MIT OR Apache-2.0",
                 "codec_license_flags": ["libx264-gpl-canonical-profile"],
                 "adapter_author": "maintainer",
-                "flags": [f"wgpu={gpu_backend_label}", "tonemapping=AgX", f"glb_sha={glb_sha[:12]}"],
+                "flags": [f"wgpu={gpu_backend_label}", "tonemapping=AgX", "lighting=clearcolor-ambient-no-hdri", f"glb_sha={glb_sha[:12]}"],
                 "daemon_used": False,
                 "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
                 "image_digest": None,

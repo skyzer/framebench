@@ -19,6 +19,15 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
 TEXT_SUFFIXES = {".json", ".md", ".yml", ".yaml", ".py", ".html", ".css", ".js", ".txt"}
 
 
+def scan_text(text: str, source_label: str = "<memory>") -> list[str]:
+    findings: list[str] = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for name, rx in PATTERNS:
+            if rx.search(line):
+                findings.append(f"{source_label}:{lineno}: [{name}] matched")
+    return findings
+
+
 def scan_paths(roots: list[Path]) -> list[str]:
     findings: list[str] = []
     for root in roots:
@@ -33,10 +42,7 @@ def scan_paths(roots: list[Path]) -> list[str]:
             if path.resolve() == Path(__file__).resolve():
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
-            for lineno, line in enumerate(text.splitlines(), 1):
-                for name, rx in PATTERNS:
-                    if rx.search(line):
-                        findings.append(f"{path}:{lineno}: [{name}] matched")
+            findings.extend(scan_text(text, str(path)))
     return findings
 
 

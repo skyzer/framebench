@@ -215,7 +215,7 @@
             }
           }
         },
-        "output_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "output_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
         "strip_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
         "strip_url": { "type": ["string", "null"], "format": "uri" }
       }

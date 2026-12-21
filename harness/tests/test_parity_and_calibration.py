@@ -137,3 +137,56 @@ def test_track2_cad_parity_rejects_same_volume_box_cheat(tmp_path: Path) -> None
     cheat_box.export(cheat_glb)
     res_cheat = compute_track2_cad_parity(cheat_glb, ref_glb, max_hausdorff_diag_pct=0.5)
     assert not res_cheat["passed"], "Same-volume cube cheat should NEVER pass Track 2 geometric parity!"
+
+
+def test_track2_cad_parity_exposes_unrounded_micro_drift(tmp_path: Path) -> None:
+    """B7: Micro-drift above 1e-6% must NOT round to 0.0 and falsely certify determinism."""
+    ref_box = trimesh.creation.box(extents=[2.0, 2.0, 2.0])
+    ref_glb = tmp_path / "ref_box.glb"
+    ref_box.export(ref_glb)
+
+    # Shift one vertex/extent by ~3e-6% of bbox diagonal (~1e-7m on 3.464m diag)
+    drifted_box = trimesh.creation.box(extents=[2.0 + 2e-7, 2.0, 2.0])
+    drifted_glb = tmp_path / "drifted_box.glb"
+    drifted_box.export(drifted_glb)
+
+    ev = compute_track2_cad_parity(drifted_glb, ref_glb, max_hausdorff_diag_pct=1e-6)
+    assert ev["raw_chamfer_diag_pct"] > 0.0
+    assert ev["raw_volume_err_pct"] > 1e-6
+    assert not ev["passed"]
+
+
+def test_video_parity_and_determinism_reject_truncated_stream(tmp_path: Path, monkeypatch) -> None:
+    """B10: Incomplete decoded frame stream must NEVER pass parity or determinism."""
+    import numpy as np
+    import harness.parity as parity_mod
+
+    spec_path = REPO_ROOT / "specs" / "t1-a-explainer-core" / "spec.json"
+    base_spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    n_frames = 12
+    base_spec["long_frames"] = n_frames
+    base_spec["max_static_run"] = 1
+
+    audio_wav = synthesize_cc0_audio_wav(tmp_path / "audio.wav", duration_s=n_frames / 30.0)
+    ref_mkv = render_reference_ffv1(base_spec, tmp_path / "ref.mkv", REPO_ROOT, num_frames=n_frames, supersample=1)
+    cand_mp4 = tmp_path / "cand.mp4"
+    encode_canonical_x264(ref_mkv, cand_mp4, audio_wav=audio_wav)
+
+    orig_iter = parity_mod.iter_frames_rgb
+
+    def _truncated_cand_iter(path: Path, w: int, h: int):
+        gen = orig_iter(path, w, h)
+        if path == cand_mp4:
+            # Yield only 1 frame out of 12 (simulating silent decoder truncation)
+            yield next(gen)
+            return
+        yield from gen
+
+    monkeypatch.setattr(parity_mod, "iter_frames_rgb", _truncated_cand_iter)
+    ev = compute_track1_metrics(cand_mp4, ref_mkv, base_spec, harness_nonce=b"1" * 32)
+    assert not ev["passed"], "Truncated candidate stream unexpectedly passed Track 1 parity!"
+    assert any("decoder_incomplete" in e for e in ev["container_errors"])
+    assert ev["frame_coverage"].startswith("incomplete_")
+
+    det = compute_video_determinism(cand_mp4, ref_mkv)
+    assert not det["passed"], "Truncated candidate stream unexpectedly passed video determinism!"

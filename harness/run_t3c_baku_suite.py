@@ -41,14 +41,18 @@ from harness.run_t3c_vork_suite import _ensure_cycles_ref_any_backend
 from harness.runner import (
     CANONICAL_ENCODE_PROFILE_ID,
     HARNESS_VERSION,
+    _sample_tree_rss_mb,
     aggregate_timing_stats,
+    all_timing_stats_ok,
     collect_allowlisted_env,
     compute_steady_slope,
     encode_canonical_x264,
     execute_trials_with_noise_gate,
     git_head_sha,
+    has_fatal_trial_fault,
     run_micro_canary,
     run_timed_subprocess,
+    sample_matching_processes_rss_mb,
     utc_now_iso,
     validate_and_write_result,
 )
@@ -161,6 +165,37 @@ return {{ ok: true, frames: N, baseZ }};
 """
 
 
+def _sample_baku_daemon_rss_mb(rt_dir: Path) -> float:
+    """Measure live RSS (MB) of Baku's persistent ba-daemon + Blender worker processes."""
+    rss_by_pid = 0.0
+    seen_pids: set[int] = set()
+    for p in rt_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        if p.suffix in (".pid", ".json") and p.stat().st_size < 4096:
+            try:
+                txt = p.read_text(encoding="utf-8", errors="ignore").strip()
+                if txt.isdigit():
+                    pid = int(txt)
+                    if pid not in seen_pids:
+                        seen_pids.add(pid)
+                        rss_by_pid += _sample_tree_rss_mb(pid)
+                elif txt.startswith("{"):
+                    obj = json.loads(txt)
+                    pid = obj.get("pid")
+                    if isinstance(pid, int) and pid not in seen_pids:
+                        seen_pids.add(pid)
+                        rss_by_pid += _sample_tree_rss_mb(pid)
+            except Exception:
+                pass
+    rss_by_cmd = max(
+        sample_matching_processes_rss_mb(str(rt_dir)),
+        sample_matching_processes_rss_mb("ba-daemon"),
+        sample_matching_processes_rss_mb("baku-daemon"),
+    )
+    return round(max(rss_by_pid, rss_by_cmd), 2)
+
+
 def _run_ba(ba_bin: str, session: str, cmd_args: list[str], env: dict[str, str], timeout_s: int = 600) -> subprocess.CompletedProcess[str]:
     full_cmd = [ba_bin, "--session", session, *cmd_args]
     return subprocess.run(full_cmd, env=env, capture_output=True, text=True, timeout=timeout_s)
@@ -263,24 +298,28 @@ def run_baku_t3c_suite(
                 gated_short: list[dict[str, Any]] = []
                 fail_notes: list[str] = []
 
-                def _encode_pngs(png_dir: Path, tag: str) -> tuple[float, Path, Path]:
+                def _encode_pngs(png_dir: Path, tag: str, *, record_in_stats: bool = True) -> tuple[float, Path, Path]:
                     mkv = bdir / f"{tag}.mkv"
                     mp4 = bdir / f"{tag}.mp4"
                     _png_seq_1based_to_ffv1(png_dir, mkv, fps=fps)
                     enc = encode_canonical_x264(mkv, mp4)
                     ok_enc = (enc["returncode"] == 0 and not enc["timed_out"])
-                    enc_records.append({
-                        "instance_idx": 0,
-                        "run_idx": len(enc_records),
-                        "value_s": round(float(enc["elapsed_s"]), 5),
-                        "valid": ok_enc,
-                        "invalid_reason": None if ok_enc else f"rc={enc['returncode']}",
-                        "canary_drift_pct": round(float(enc["canary_drift_pct"]), 4),
-                        "steal_pct": enc["steal_pct"],
-                    })
+                    if record_in_stats:
+                        enc_records.append({
+                            "instance_idx": 0,
+                            "run_idx": len(enc_records),
+                            "value_s": round(float(enc["elapsed_s"]), 5),
+                            "valid": ok_enc,
+                            "invalid_reason": None if ok_enc else f"rc={enc['returncode']}",
+                            "canary_drift_pct": round(float(enc["canary_drift_pct"]), 4),
+                            "steal_pct": enc["steal_pct"],
+                        })
                     return float(enc["elapsed_s"]), mkv, mp4
 
+                daemon_peak_rss = 0.0
+
                 def _cold_trial(idx: int) -> dict[str, Any]:
+                    nonlocal daemon_peak_rss
                     sess = f"fb-cold-{backend.lower()}-{idx}"
                     active_sessions.append(sess)
                     out_dir = bdir / f"cold_{idx}_pngs"
@@ -290,6 +329,7 @@ def run_baku_t3c_suite(
                     t0 = time.perf_counter_ns()
                     rc = 0
                     timed_out = False
+                    trial_rss = 0.0
                     try:
                         for step_name, args_list in [
                             ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
@@ -308,6 +348,8 @@ def run_baku_t3c_suite(
                             ]),
                         ]:
                             p = _run_ba(ba_bin, sess, args_list, ba_env, timeout_s=600)
+                            if step_name in ("open", "render"):
+                                trial_rss = max(trial_rss, _sample_baku_daemon_rss_mb(rt_dir))
                             if p.returncode != 0:
                                 rc = p.returncode
                                 fail_notes.append(f"cold_{idx}:{step_name}:{(p.stderr or p.stdout)[:160]}")
@@ -319,12 +361,13 @@ def run_baku_t3c_suite(
                     elapsed_s = (time.perf_counter_ns() - t0) / 1e9
                     post_c = run_micro_canary()
                     drift = abs(post_c - pre_c) / max(pre_c, 1e-6) * 100.0
+                    daemon_peak_rss = max(daemon_peak_rss, trial_rss)
                     try:
                         _run_ba(ba_bin, sess, ["session.shutdown"], ba_env, timeout_s=30)
                     except Exception:
                         pass
                     if rc == 0:
-                        es, _, mp4 = _encode_pngs(out_dir, f"cold_{idx}")
+                        es, _, mp4 = _encode_pngs(out_dir, f"cold_{idx}", record_in_stats=True)
                         cold_enc_s.append(es)
                         cold_mp4s.append(mp4)
                     else:
@@ -333,45 +376,29 @@ def run_baku_t3c_suite(
                         "returncode": rc,
                         "timed_out": timed_out,
                         "elapsed_s": elapsed_s,
-                        "peak_rss_mb": 0.0,
+                        "peak_rss_mb": trial_rss,
                         "canary_drift_pct": drift,
                         "steal_pct": None,
                     }
 
                 cold_runs, rss_cold = execute_trials_with_noise_gate(_cold_trial, n_target=3, telemetry_mode=telemetry_mode)
+                fatal_fault = has_fatal_trial_fault(cold_runs)
+                warm_runs: list[dict[str, Any]] = []
+                short_runs: list[dict[str, Any]] = []
+                rss_warm = 0.0
+                rss_short = 0.0
 
-                # Boot ONE persistent warm daemon session for warm 18f + 6f slope + determinism
-                warm_sess = f"fb-warm-{backend.lower()}"
-                active_sessions.append(warm_sess)
-                for step_name, args_list in [
-                    ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
-                    ("open", ["session.open", "--path", str(blend_path.resolve())]),
-                    ("setup_long", ["script.run", "--path", str(setup_long_js)]),
-                    ("warmup", [
-                        "render.sequence",
-                        "--out_dir", str(bdir / "warmup_pngs"),
-                        "--frame_start", "1",
-                        "--frame_end", str(long_frames),
-                        "--chunk_size", str(long_frames),
-                        "--samples", str(samples),
-                        "--width", str(spec["width"]),
-                        "--height", str(spec["height"]),
-                        "--device", "GPU",
-                    ]),
-                ]:
-                    p = _run_ba(ba_bin, warm_sess, args_list, ba_env, timeout_s=600)
-                    if p.returncode != 0:
-                        raise RuntimeError(f"Baku warm {step_name} failed: {p.stdout} {p.stderr}")
-
-                def _warm_trial(idx: int) -> dict[str, Any]:
-                    out_dir = bdir / f"warm_{idx}_pngs"
-                    if out_dir.exists():
-                        shutil.rmtree(out_dir, ignore_errors=True)
-                    r = run_timed_subprocess(
-                        [
-                            ba_bin, "--session", warm_sess,
+                if not fatal_fault:
+                    # Boot ONE persistent warm daemon session for warm 18f
+                    warm_sess = f"fb-warm-{backend.lower()}"
+                    active_sessions.append(warm_sess)
+                    for step_name, args_list in [
+                        ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                        ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                        ("setup_long", ["script.run", "--path", str(setup_long_js)]),
+                        ("warmup", [
                             "render.sequence",
-                            "--out_dir", str(out_dir),
+                            "--out_dir", str(bdir / "warmup_pngs"),
                             "--frame_start", "1",
                             "--frame_end", str(long_frames),
                             "--chunk_size", str(long_frames),
@@ -379,53 +406,63 @@ def run_baku_t3c_suite(
                             "--width", str(spec["width"]),
                             "--height", str(spec["height"]),
                             "--device", "GPU",
-                        ],
-                        env=ba_env,
-                        timeout_s=600,
-                    )
-                    if r["returncode"] == 0:
-                        es, _, mp4 = _encode_pngs(out_dir, f"warm_{idx}")
-                        warm_enc_s.append(es)
-                        warm_mp4s.append(mp4)
-                    else:
-                        warm_enc_s.append(0.0)
-                        fail_notes.append(f"warm_{idx}:rc={r['returncode']}")
-                    return r
+                        ]),
+                    ]:
+                        p = _run_ba(ba_bin, warm_sess, args_list, ba_env, timeout_s=600)
+                        if p.returncode != 0:
+                            fatal_fault = "dnf"
+                            fail_notes.append(f"warm_{step_name}:{(p.stderr or p.stdout)[:160]}")
+                            break
+                    daemon_peak_rss = max(daemon_peak_rss, _sample_baku_daemon_rss_mb(rt_dir))
 
-                warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_trial, n_target=5, telemetry_mode=telemetry_mode)
+                if not fatal_fault:
+                    def _warm_trial(idx: int) -> dict[str, Any]:
+                        nonlocal daemon_peak_rss
+                        out_dir = bdir / f"warm_{idx}_pngs"
+                        if out_dir.exists():
+                            shutil.rmtree(out_dir, ignore_errors=True)
+                        r = run_timed_subprocess(
+                            [
+                                ba_bin, "--session", warm_sess,
+                                "render.sequence",
+                                "--out_dir", str(out_dir),
+                                "--frame_start", "1",
+                                "--frame_end", str(long_frames),
+                                "--chunk_size", str(long_frames),
+                                "--samples", str(samples),
+                                "--width", str(spec["width"]),
+                                "--height", str(spec["height"]),
+                                "--device", "GPU",
+                            ],
+                            env=ba_env,
+                            timeout_s=600,
+                        )
+                        d_rss = _sample_baku_daemon_rss_mb(rt_dir)
+                        daemon_peak_rss = max(daemon_peak_rss, d_rss)
+                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), d_rss)
+                        if r["returncode"] == 0 and not r["timed_out"]:
+                            es, _, mp4 = _encode_pngs(out_dir, f"warm_{idx}", record_in_stats=True)
+                            warm_enc_s.append(es)
+                            warm_mp4s.append(mp4)
+                        else:
+                            warm_enc_s.append(0.0)
+                            fail_notes.append(f"warm_{idx}:rc={r['returncode']}")
+                        return r
 
-                # Boot a clean persistent warm session for exact 6f slope + determinism (zero 18f action bleed)
-                short_sess = f"fb-short-{backend.lower()}"
-                active_sessions.append(short_sess)
-                for step_name, args_list in [
-                    ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
-                    ("open", ["session.open", "--path", str(blend_path.resolve())]),
-                    ("setup_short", ["script.run", "--path", str(setup_short_js)]),
-                    ("short_warmup", [
-                        "render.sequence",
-                        "--out_dir", str(bdir / "short_warmup_pngs"),
-                        "--frame_start", "1",
-                        "--frame_end", str(short_frames),
-                        "--chunk_size", str(short_frames),
-                        "--samples", str(samples),
-                        "--width", str(spec["width"]),
-                        "--height", str(spec["height"]),
-                        "--device", "GPU",
-                    ]),
-                ]:
-                    p = _run_ba(ba_bin, short_sess, args_list, ba_env, timeout_s=600)
-                    if p.returncode != 0:
-                        raise RuntimeError(f"Baku short {step_name} failed: {p.stdout} {p.stderr}")
+                    warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_trial, n_target=5, telemetry_mode=telemetry_mode)
+                    fatal_fault = has_fatal_trial_fault(warm_runs)
 
-                def _short_trial(idx: int) -> dict[str, Any]:
-                    out_dir = bdir / f"short_{idx}_pngs"
-                    if out_dir.exists():
-                        shutil.rmtree(out_dir, ignore_errors=True)
-                    r = run_timed_subprocess(
-                        [
-                            ba_bin, "--session", short_sess,
+                if not fatal_fault:
+                    # Boot a clean persistent warm session for exact 6f slope + determinism (zero 18f action bleed)
+                    short_sess = f"fb-short-{backend.lower()}"
+                    active_sessions.append(short_sess)
+                    for step_name, args_list in [
+                        ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                        ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                        ("setup_short", ["script.run", "--path", str(setup_short_js)]),
+                        ("short_warmup", [
                             "render.sequence",
-                            "--out_dir", str(out_dir),
+                            "--out_dir", str(bdir / "short_warmup_pngs"),
                             "--frame_start", "1",
                             "--frame_end", str(short_frames),
                             "--chunk_size", str(short_frames),
@@ -433,62 +470,97 @@ def run_baku_t3c_suite(
                             "--width", str(spec["width"]),
                             "--height", str(spec["height"]),
                             "--device", "GPU",
-                        ],
-                        env=ba_env,
-                        timeout_s=600,
-                    )
-                    if r["returncode"] == 0:
-                        _, _, mp4 = _encode_pngs(out_dir, f"short_{idx}")
-                        short_mp4s.append(mp4)
-                    return r
+                        ]),
+                    ]:
+                        p = _run_ba(ba_bin, short_sess, args_list, ba_env, timeout_s=600)
+                        if p.returncode != 0:
+                            fatal_fault = "dnf"
+                            fail_notes.append(f"short_{step_name}:{(p.stderr or p.stdout)[:160]}")
+                            break
 
-                short_runs, rss_short = execute_trials_with_noise_gate(_short_trial, n_target=3, telemetry_mode=telemetry_mode)
+                if not fatal_fault:
+                    def _short_trial(idx: int) -> dict[str, Any]:
+                        nonlocal daemon_peak_rss
+                        out_dir = bdir / f"short_{idx}_pngs"
+                        if out_dir.exists():
+                            shutil.rmtree(out_dir, ignore_errors=True)
+                        r = run_timed_subprocess(
+                            [
+                                ba_bin, "--session", short_sess,
+                                "render.sequence",
+                                "--out_dir", str(out_dir),
+                                "--frame_start", "1",
+                                "--frame_end", str(short_frames),
+                                "--chunk_size", str(short_frames),
+                                "--samples", str(samples),
+                                "--width", str(spec["width"]),
+                                "--height", str(spec["height"]),
+                                "--device", "GPU",
+                            ],
+                            env=ba_env,
+                            timeout_s=600,
+                        )
+                        d_rss = _sample_baku_daemon_rss_mb(rt_dir)
+                        daemon_peak_rss = max(daemon_peak_rss, d_rss)
+                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), d_rss)
+                        if r["returncode"] == 0 and not r["timed_out"]:
+                            _, _, mp4 = _encode_pngs(out_dir, f"short_{idx}", record_in_stats=False)
+                            short_mp4s.append(mp4)
+                        return r
 
-                # Determinism across 2 independent 6f renders
-                det_mp4s: list[Path] = []
-                for tag in ("det_a", "det_b"):
-                    od = bdir / f"{tag}_pngs"
-                    if od.exists():
-                        shutil.rmtree(od, ignore_errors=True)
-                    p_det = _run_ba(
-                        ba_bin, short_sess,
-                        [
-                            "render.sequence",
-                            "--out_dir", str(od),
-                            "--frame_start", "1",
-                            "--frame_end", str(short_frames),
-                            "--chunk_size", str(short_frames),
-                            "--samples", str(samples),
-                            "--width", str(spec["width"]),
-                            "--height", str(spec["height"]),
-                            "--device", "GPU",
-                        ],
-                        ba_env,
-                        timeout_s=600,
-                    )
-                    if p_det.returncode != 0:
-                        raise RuntimeError(f"Baku {tag} failed: {p_det.stdout} {p_det.stderr}")
-                    _, _, mp4_d = _encode_pngs(od, tag)
-                    det_mp4s.append(mp4_d)
+                    short_runs, rss_short = execute_trials_with_noise_gate(_short_trial, n_target=3, telemetry_mode=telemetry_mode)
+                    fatal_fault = has_fatal_trial_fault(short_runs)
 
                 det_thresh = float(spec["determinism_threshold_stochastic"])
-                det = compute_video_determinism(det_mp4s[0], det_mp4s[1], threshold=det_thresh)
+                if not fatal_fault:
+                    det_mp4s: list[Path] = []
+                    for tag in ("det_a", "det_b"):
+                        od = bdir / f"{tag}_pngs"
+                        if od.exists():
+                            shutil.rmtree(od, ignore_errors=True)
+                        p_det = _run_ba(
+                            ba_bin, short_sess,
+                            [
+                                "render.sequence",
+                                "--out_dir", str(od),
+                                "--frame_start", "1",
+                                "--frame_end", str(short_frames),
+                                "--chunk_size", str(short_frames),
+                                "--samples", str(samples),
+                                "--width", str(spec["width"]),
+                                "--height", str(spec["height"]),
+                                "--device", "GPU",
+                            ],
+                            ba_env,
+                            timeout_s=600,
+                        )
+                        if p_det.returncode != 0:
+                            fatal_fault = "dnf"
+                            fail_notes.append(f"{tag}:{(p_det.stderr or p_det.stdout)[:160]}")
+                            break
+                        _, _, mp4_d = _encode_pngs(od, tag, record_in_stats=False)
+                        det_mp4s.append(mp4_d)
 
-                # Gate 100% of timed trials
-                for mp4 in cold_mp4s + warm_mp4s:
-                    gated_long.append(compute_track1_metrics(mp4, ref_long, parity_spec, check_container_tags=True))
-                for mp4 in short_mp4s:
-                    gated_short.append(compute_track1_metrics(mp4, ref_short, parity_spec, check_container_tags=True))
+                    if not fatal_fault and len(det_mp4s) == 2:
+                        det = compute_video_determinism(det_mp4s[0], det_mp4s[1], threshold=det_thresh)
+                    else:
+                        det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+                else:
+                    det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
 
-                valid_timed_total = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
+                if not fatal_fault:
+                    for mp4 in cold_mp4s + warm_mp4s:
+                        gated_long.append(compute_track1_metrics(mp4, ref_long, parity_spec, check_container_tags=True))
+                    for mp4 in short_mp4s:
+                        gated_short.append(compute_track1_metrics(mp4, ref_short, parity_spec, check_container_tags=True))
+
                 gated_total = len(gated_long) + len(gated_short)
-                all_timed_gated = (gated_total >= valid_timed_total and valid_timed_total > 0)
+                all_timed_gated = (len(gated_long) == 8 and len(gated_short) == 3)
 
-                assert warm_mp4s and gated_long, "No valid warm MP4 available for Baku audit"
-                rep_mp4 = warm_mp4s[-1]
-                rep_eval = gated_long[-1]
-                all_long_ok = all(ev["passed"] for ev in gated_long)
-                all_short_ok = all(ev["passed"] for ev in gated_short)
+                rep_mp4 = warm_mp4s[-1] if warm_mp4s else (cold_mp4s[-1] if cold_mp4s else None)
+                rep_eval = gated_long[-1] if gated_long else {"metrics": [], "max_dup_run": 0}
+                all_long_ok = bool(gated_long) and all(ev["passed"] for ev in gated_long)
+                all_short_ok = bool(gated_short) and all(ev["passed"] for ev in gated_short)
 
                 cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
                 cold_total_stats = aggregate_timing_stats(_combine_with_offset(cold_runs, cold_enc_s), min_valid=3)
@@ -503,18 +575,27 @@ def run_baku_t3c_suite(
 
                 rel_strip = Path(round_id) / tier_id / f"t3c_baku_{backend.lower()}_{subtrack.replace('-', '_')}_v2.png"
                 strip_path = strip_dir / rel_strip
-                strip_sha = generate_audit_strip(rep_mp4, strip_path)
-                strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+                if rep_mp4 is not None and rep_mp4.exists():
+                    strip_sha: str | None = generate_audit_strip(rep_mp4, strip_path)
+                    strip_url: str | None = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+                    out_sha: str | None = sha256_file(rep_mp4)
+                else:
+                    strip_sha = None
+                    strip_url = None
+                    out_sha = None
 
                 passed = bool(all_long_ok and all_short_ok and det["passed"] and all_timed_gated)
                 all_runs = cold_runs + warm_runs + short_runs
-                max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
+                max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
                 steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
-                status = (
-                    "ok"
-                    if (passed and warm_iter_stats["status"] == "ok" and render_only_stats["status"] == "ok")
-                    else ("parity_fail" if not passed else "noisy_invalid")
-                )
+                if fatal_fault:
+                    status = fatal_fault
+                elif not passed:
+                    status = "parity_fail"
+                elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, render_only_stats, warm_iter_stats, short_stats, enc_stats, slope):
+                    status = "noisy_invalid"
+                else:
+                    status = "ok"
 
                 result = {
                     "schema_version": "1.0",
@@ -570,7 +651,7 @@ def run_baku_t3c_suite(
                         "steady_slope": slope,
                     },
                     "resources": {
-                        "peak_rss_mb": max(rss_cold, rss_warm, rss_short),
+                        "peak_rss_mb": round(max(rss_cold, rss_warm, rss_short, daemon_peak_rss), 2),
                         "peak_vram_mb": None,
                         "install_size_mb": 0.0,
                         "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(
@@ -580,11 +661,11 @@ def run_baku_t3c_suite(
                     "parity": {
                         "passed": passed,
                         "all_timed_runs_gated": all_timed_gated,
-                        "frame_coverage": f"{long_frames}f @ {spec['width']}x{spec['height']} (gated {gated_total}/{valid_timed_total} timed runs)",
+                        "frame_coverage": f"{long_frames}f @ {spec['width']}x{spec['height']} (gated {gated_total}/11 timed runs)",
                         "determinism": det,
                         "max_dup_run": rep_eval["max_dup_run"],
                         "metrics": rep_eval["metrics"],
-                        "output_sha256": sha256_file(rep_mp4),
+                        "output_sha256": out_sha,
                         "strip_sha256": strip_sha,
                         "strip_url": strip_url,
                     },
@@ -605,7 +686,7 @@ def run_baku_t3c_suite(
                         "failure_reason": (
                             None
                             if status == "ok"
-                            else f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/{valid_timed_total} {'; '.join(fail_notes[:3])}"
+                            else f"status={status} long_ok={all_long_ok} short_ok={all_short_ok} det={det['passed']} gated={gated_total}/11 {'; '.join(fail_notes[:3])}"
                         ),
                     },
                 }
@@ -616,8 +697,8 @@ def run_baku_t3c_suite(
                 de = next((m["value"] for m in rep_eval["metrics"] if m["name"] == "accent_delta_e2000_median"), 0.0)
                 print(
                     f"  -> baku {variant}: status={status} warm_iter={warm_iter_stats['median']:.2f}s render_only={render_only_stats['median']:.2f}s "
-                    f"cold_total={cold_total_stats['median']:.2f}s slope={slope['steady_fps']:.2f}fps ssim={s_med:.4f} roi={s_roi:.4f} dE={de:.2f} "
-                    f"det={det['value']:.4f} gated={gated_total}/{valid_timed_total} -> {out_json.name}",
+                    f"cold_total={cold_total_stats['median']:.2f}s rss={result['resources']['peak_rss_mb']:.0f}MB slope={slope['steady_fps']:.2f}fps "
+                    f"ssim={s_med:.4f} roi={s_roi:.4f} dE={de:.2f} det={det['value']:.4f} gated={gated_total}/11 -> {out_json.name}",
                     flush=True,
                 )
             finally:
