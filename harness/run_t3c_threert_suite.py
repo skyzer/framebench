@@ -438,40 +438,41 @@ def run_t3c_threert_suite(
             )
             print(f"\n=== Track 3C Galleon Ocean World: {engine_name} {version} {variant} ({subtrack}) ===", flush=True)
 
-            cold_mp4s: list[Path] = []
-            warm_mp4s: list[Path] = []
-            short_mp4s: list[Path] = []
-            cold_enc_s: list[float] = []
-            warm_enc_s: list[float] = []
-            enc_records: list[dict[str, Any]] = []
+            cold_mp4s_by_idx: dict[int, Path] = {}
+            warm_mp4s_by_idx: dict[int, Path] = {}
+            short_mp4s_by_idx: dict[int, Path] = {}
+            cold_enc_by_idx: dict[int, float] = {}
+            warm_enc_by_idx: dict[int, float] = {}
+            cold_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
+            warm_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
             runtime_extra_flags: list[str] = []
 
-            def _record_enc(enc_res: dict[str, Any] | None) -> float:
+            def _make_enc_rec(enc_res: dict[str, Any] | None, run_idx: int) -> tuple[float, dict[str, Any]]:
                 if enc_res is None:
-                    enc_records.append({
-                        "instance_idx": 0, "run_idx": len(enc_records), "value_s": 0.0,
-                        "valid": False, "invalid_reason": "render_failed",
+                    return 0.0, {
+                        "instance_idx": 0, "run_idx": run_idx, "value_s": 0.0,
+                        "valid": False, "invalid_reason": "render_or_encode_failed",
                         "canary_drift_pct": None, "steal_pct": None,
-                    })
-                    return 0.0
-                ok_enc = (enc_res["returncode"] == 0 and not enc_res["timed_out"])
-                enc_records.append({
-                    "instance_idx": 0, "run_idx": len(enc_records),
+                    }
+                ok_enc = (enc_res["returncode"] == 0 and not enc_res.get("timed_out"))
+                return float(enc_res["elapsed_s"]), {
+                    "instance_idx": 0, "run_idx": run_idx,
                     "value_s": round(float(enc_res["elapsed_s"]), 5),
                     "valid": ok_enc,
-                    "invalid_reason": None if ok_enc else f"rc={enc_res['returncode']}",
+                    "invalid_reason": None if ok_enc else ("timeout" if enc_res.get("timed_out") else f"rc={enc_res['returncode']}"),
                     "canary_drift_pct": round(float(enc_res["canary_drift_pct"]), 4),
                     "steal_pct": enc_res["steal_pct"],
-                })
-                return float(enc_res["elapsed_s"])
+                }
 
             def _cold(idx: int) -> dict[str, Any]:
                 r, _, mp4, enc_res, extra_f = run_fn(long_frames, f"cold_{idx}")
                 if extra_f and not runtime_extra_flags:
                     runtime_extra_flags.extend(extra_f)
-                cold_enc_s.append(_record_enc(enc_res))
-                if r["returncode"] == 0 and mp4.exists():
-                    cold_mp4s.append(mp4)
+                es, erec = _make_enc_rec(enc_res, idx)
+                cold_enc_by_idx[idx] = es
+                cold_enc_rec_by_idx[idx] = erec
+                if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
+                    cold_mp4s_by_idx[idx] = mp4
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
@@ -486,9 +487,11 @@ def run_t3c_threert_suite(
 
                 def _warm(idx: int) -> dict[str, Any]:
                     r, _, mp4, enc_res, _ = run_fn(long_frames, f"warm_{idx}")
-                    warm_enc_s.append(_record_enc(enc_res))
+                    es, erec = _make_enc_rec(enc_res, idx)
+                    warm_enc_by_idx[idx] = es
+                    warm_enc_rec_by_idx[idx] = erec
                     if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
-                        warm_mp4s.append(mp4)
+                        warm_mp4s_by_idx[idx] = mp4
                     return r
 
                 warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
@@ -501,11 +504,20 @@ def run_t3c_threert_suite(
                 def _short(idx: int) -> dict[str, Any]:
                     r, _, mp4, _, _ = run_fn(short_frames, f"short_{idx}")
                     if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
-                        short_mp4s.append(mp4)
+                        short_mp4s_by_idx[idx] = mp4
                     return r
 
                 short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
                 fatal_fault = has_fatal_trial_fault(short_runs)
+
+            cold_mp4s = [cold_mp4s_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_mp4s_by_idx]
+            warm_mp4s = [warm_mp4s_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_mp4s_by_idx]
+            short_mp4s = [short_mp4s_by_idx[r["run_idx"]] for r in short_runs if r["valid"] and r["run_idx"] in short_mp4s_by_idx]
+            cold_enc_s = [cold_enc_by_idx.get(r["run_idx"], 0.0) for r in cold_runs]
+            warm_enc_s = [warm_enc_by_idx.get(r["run_idx"], 0.0) for r in warm_runs]
+            enc_records = [cold_enc_rec_by_idx[r["run_idx"]] for r in cold_runs if r["run_idx"] in cold_enc_rec_by_idx] + [
+                warm_enc_rec_by_idx[r["run_idx"]] for r in warm_runs if r["run_idx"] in warm_enc_rec_by_idx
+            ]
 
             if not fatal_fault:
                 gated_evals_long = [
@@ -518,7 +530,7 @@ def run_t3c_threert_suite(
                 ]
                 r_da, _, mp4_a, _, _ = run_fn(short_frames, "det_a")
                 r_db, _, mp4_b, _, _ = run_fn(short_frames, "det_b")
-                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and mp4_a.exists() and mp4_b.exists():
+                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and not r_da.get("timed_out") and not r_db.get("timed_out") and mp4_a.exists() and mp4_b.exists():
                     det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
                 else:
                     fatal_fault = "timeout" if (r_da.get("timed_out") or r_db.get("timed_out")) else "dnf"
@@ -697,10 +709,22 @@ def run_t3c_threert_suite(
                         f"denoiser={entry.get('denoiser')}",
                         f"tris={entry.get('triangles')}",
                     ]
-                    _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="%05d.png")
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="%05d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res, extra_f
 
             _record_engine(
@@ -742,10 +766,22 @@ def run_t3c_threert_suite(
                         f"denoiser={entry.get('denoiser')}",
                         f"tris={entry.get('triangles')}",
                     ]
-                    _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="%05d.png")
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="%05d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res, extra_f
 
             _record_engine(
@@ -796,10 +832,22 @@ def run_t3c_threert_suite(
                 mp4 = tmp / f"pt64_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
                 if res["returncode"] == 0 and not res["timed_out"]:
-                    _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res, []
 
             _record_engine(
@@ -846,10 +894,22 @@ def run_t3c_threert_suite(
                 mp4 = tmp / f"pt4_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
                 if res["returncode"] == 0 and not res["timed_out"]:
-                    _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res, []
 
             _record_engine(
@@ -883,10 +943,22 @@ def run_t3c_threert_suite(
                 mp4 = tmp / f"wgl2_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
                 if res["returncode"] == 0 and not res["timed_out"]:
-                    _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res, []
 
             _record_engine(
