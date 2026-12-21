@@ -130,7 +130,9 @@ const baseZ = ship ? globalThis.__fbBaseZ : 0.0;
 const N = {frames};
 const radius = {radius};
 const camZ = {cam_z};
-const target = new Vector([{target[0]}, {target[1]}, {target[2]}]);
+const tx = {target[0]};
+const ty = {target[1]};
+const tz = {target[2]};
 const a0 = ({a0}) * Math.PI / 180.0;
 const a1 = ({a1}) * Math.PI / 180.0;
 
@@ -141,7 +143,7 @@ for (let f = 0; f < N; f++) {{
   const cx = radius * Math.cos(ang);
   const cy = radius * Math.sin(ang);
   cam.location = [cx, cy, elev];
-  cam.rotation_euler = target.copy().sub(new Vector([cx, cy, elev])).to_track_quat("-Z", "Y").to_euler();
+  cam.rotation_euler = new Vector([tx, ty, tz]).sub(new Vector([cx, cy, elev])).to_track_quat("-Z", "Y").to_euler();
   cam.keyframe_insert("location", {{ frame: f + 1 }});
   cam.keyframe_insert("rotation_euler", {{ frame: f + 1 }});
   if (ship) {{
@@ -280,7 +282,7 @@ def run_baku_t3c_suite(
                     timed_out = False
                     try:
                         for step_name, args_list in [
-                            ("config", ["config.set", "--cycles_device", backend, "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                            ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
                             ("open", ["session.open", "--path", str(blend_path.resolve())]),
                             ("setup", ["script.run", "--path", str(setup_long_js)]),
                             ("render", [
@@ -332,7 +334,7 @@ def run_baku_t3c_suite(
                 warm_sess = f"fb-warm-{backend.lower()}"
                 active_sessions.append(warm_sess)
                 for step_name, args_list in [
-                    ("config", ["config.set", "--cycles_device", backend, "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                    ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
                     ("open", ["session.open", "--path", str(blend_path.resolve())]),
                     ("setup_long", ["script.run", "--path", str(setup_long_js)]),
                     ("warmup", [
