@@ -1,0 +1,9 @@
+name: cadquery
+version: "2.8.0"
+spdx: Apache-2.0
+upstream_ref: https://github.com/CadQuery/cadquery
+shared_kernel_disclosure: "Shares the OpenCascade Technology (OCCT 7.9.3 via cadquery-ocp) B-Rep kernel with build123d; timing differences reflect Python API orchestration, tessellation, and glTF export overhead."
+tracks:
+  - t2-b-turbofan-cad-assembly
+  - t2-a1-cad-corpus-32-cold
+adapter_author: maintainer

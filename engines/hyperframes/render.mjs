@@ -233,8 +233,9 @@ try {
   const prefix = m ? m[1] : "";
   const pattern = path.join(framesDir, `${prefix}%0${pad}d.png`);
 
-  const ffArgs = ["-y", "-v", "error", "-framerate", String(fps), "-start_number", String(startNum), "-i", pattern, "-frames:v", String(totalFrames)];
+  const ffArgs = ["-y", "-v", "error", "-framerate", String(fps), "-start_number", String(startNum), "-i", pattern];
   if (mode === "x264" && audioPath) ffArgs.push("-i", audioPath);
+  ffArgs.push("-frames:v", String(totalFrames));
   if (mode === "ffv1") {
     ffArgs.push("-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", outPath);
   } else {

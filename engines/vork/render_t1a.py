@@ -225,7 +225,7 @@ def build_vork_scene(spec: dict[str, Any], total_frames: int, font_path: Path) -
             for idx_w, item in enumerate(win):
                 txt = (" " if idx_w > 0 else "") + item["word"]
                 col = s["accent_hex"] if (win_start + idx_w) == active else s["ink_hex"]
-                runs.append({"text": txt, "fill": col})
+                runs.append({"content": txt, "fill": col})
             t_key = f"{fi}/{fps}" if fi > 0 else 0
             cap_keys.append([t_key, runs])
 
@@ -299,10 +299,11 @@ def main() -> int:
         ff_cmd = [
             "ffmpeg", "-y", "-v", "error",
             "-framerate", str(fps), "-start_number", str(start_num),
-            "-i", pattern, "-frames:v", str(total_frames),
+            "-i", pattern,
         ]
         if args.mode == "x264" and args.audio is not None:
             ff_cmd.extend(["-i", str(args.audio)])
+        ff_cmd.extend(["-frames:v", str(total_frames)])
         if args.mode == "ffv1":
             ff_cmd.extend(["-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", str(args.out)])
         else:
