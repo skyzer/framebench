@@ -1,0 +1,471 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t3-c-galleon-ocean-world",
+  "spec_subtrack": "pt-undenoised-warm-daemon",
+  "spec_version": "1.0.0",
+  "harness_version": "0.1.0",
+  "harness_commit": "1159302e80010011456fc7534727f77d64291258",
+  "engine": {
+    "name": "baku",
+    "variant": "optix-pt-undenoised-warm-daemon-64spp",
+    "version": "0.7.5",
+    "latest_upstream_version": null,
+    "commit": null,
+    "upstream_ref": "https://github.com/anomalyco/baku",
+    "release_date_utc": null,
+    "spdx": "GPL-3.0-or-later",
+    "codec_license_flags": [
+      "libx264-gpl-canonical-profile"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "in-process-blender-5.3-daemon",
+      "--cycles_device=OPTIX",
+      "--samples=64",
+      "AgX-Punchy",
+      "denoise=off",
+      "chunk_size=18"
+    ],
+    "daemon_used": true,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-21T03:23:41Z",
+    "tier_id": "tier-workstation-nvidia",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+    "mutation_seed_sha256": null,
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "linux",
+      "os_version": "7.0.0-44-generic",
+      "arch": "x86_64",
+      "cpu_model": "AMD Ryzen 9 9900X 12-Core Processor",
+      "cpu_cores": 24,
+      "ram_gb": 121.2,
+      "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "gpu_driver": "595.99.02",
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 8.30484,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 6.653310305123777,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.75204,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 677.3295629018878,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.6122,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 9.129015520350189,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.75204,
+      "p25": 7.68212,
+      "p75": 8.02844,
+      "min": 7.6122,
+      "max": 8.30484,
+      "cv_pct": 4.6423,
+      "inter_instance_cv_pct": null
+    },
+    "cold_render_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 7.92329,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 6.653310305123777,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 7.37271,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 677.3295629018878,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 7.22058,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 9.129015520350189,
+          "steal_pct": null
+        }
+      ],
+      "median": 7.37271,
+      "p25": 7.29664,
+      "p75": 7.648,
+      "min": 7.22058,
+      "max": 7.92329,
+      "cv_pct": 4.9257,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 6.63942,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.9881,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 6.55911,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 8.3954,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 6.44794,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.4811,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 6.45097,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.0244,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 6.43612,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.6099,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 6.45097,
+      "p25": 6.44794,
+      "p75": 6.55911,
+      "min": 6.43612,
+      "max": 6.63942,
+      "cv_pct": 1.3725,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 6.24512,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.9881,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 6.16907,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 8.3954,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 6.06019,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.4811,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 6.06329,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.0244,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 6.05026,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.6099,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 6.06329,
+      "p25": 6.06019,
+      "p75": 6.16907,
+      "min": 6.05026,
+      "max": 6.24512,
+      "cv_pct": 1.4083,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": {
+      "status": "noisy_invalid",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.38155,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.0477,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.37933,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.0824,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.39162,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.8034,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.3943,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.1037,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.39004,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.4998,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 5,
+          "value_s": 0.38775,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 7.8179,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 6,
+          "value_s": 0.38767,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.7783,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 7,
+          "value_s": 0.38586,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.4971,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 8,
+          "value_s": 0.23958,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1850.6162,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 9,
+          "value_s": 0.23036,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.4365,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 10,
+          "value_s": 0.23854,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 9.6893,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 11,
+          "value_s": 0.23241,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.7542,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 12,
+          "value_s": 0.24738,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.4465,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 0.38155,
+      "p25": 0.23958,
+      "p75": 0.38775,
+      "min": 0.23036,
+      "max": 0.3943,
+      "cv_pct": 23.0354,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 6,
+      "short_median_s": 2.0319,
+      "long_frames": 18,
+      "long_median_s": 6.06329,
+      "steady_spf": 0.335949,
+      "steady_fps": 2.977
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 8.36,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "18f @ 1920x1080 (gated 11/11 timed runs)",
+    "determinism": {
+      "metric": "ssim",
+      "value": 0.99202,
+      "threshold": 0.985,
+      "passed": true
+    },
+    "max_dup_run": 1,
+    "metrics": [
+      {
+        "name": "luma_ssim_non_text_median",
+        "value": 0.9937,
+        "threshold": 0.94,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_non_text_min",
+        "value": 0.98564,
+        "threshold": 0.92,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_median",
+        "value": 0.97115,
+        "threshold": 0.9,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_min",
+        "value": 0.96702,
+        "threshold": 0.88,
+        "passed": true
+      },
+      {
+        "name": "chroma_ssim_non_text_median",
+        "value": 0.9914,
+        "threshold": 0.94,
+        "passed": true
+      },
+      {
+        "name": "accent_delta_e2000_median",
+        "value": 3.5498,
+        "threshold": 4.0,
+        "passed": true
+      }
+    ],
+    "output_sha256": "b67ecb0a26caaacb6cd2e717d808f37cd4e04c177ddaa3a1d8a9e43376226ab8",
+    "strip_sha256": "7b686e6ae14567dd9186d7cbae3b3928efb0c0c0af122a85e4a8059dc67369dc",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t3c_baku_optix_pt_undenoised_warm_daemon_v2.png"
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": {
+      "calibrated_quality_param": {
+        "name": "samples",
+        "value": 64.0
+      },
+      "calibration_search_s": 0.0
+    },
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 677.3296,
+    "max_cpu_steal_pct": 0.0,
+    "ambient_load_1m": 4.74,
+    "failure_reason": null
+  }
+}
