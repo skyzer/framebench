@@ -178,16 +178,16 @@
     ]
   ],
   "thresholds": {
-    "luma_ssim_non_text_median": 0.97171,
-    "luma_ssim_non_text_min": 0.92833,
-    "luma_ssim_text_roi_median": 0.92165,
-    "luma_ssim_text_roi_min": 0.78581,
-    "chroma_ssim_non_text_median": 0.942,
-    "accent_delta_e2000_median": 12.463
+    "luma_ssim_non_text_median": 0.97164,
+    "luma_ssim_non_text_min": 0.92729,
+    "luma_ssim_text_roi_median": 0.92199,
+    "luma_ssim_text_roi_min": 0.74401,
+    "chroma_ssim_non_text_median": 0.94279,
+    "accent_delta_e2000_median": 12.3736
   },
   "calibration_engines": [
     "fframes-1.5.0-skia-cpu",
     "playwright-canvas-chromium"
   ],
-  "calibration_frames": 90
+  "calibration_frames": 300
 }
