@@ -114,6 +114,12 @@ window.renderFrame = function(frameIdx) {
     ctx.strokeStyle = s.background_hex; ctx.lineWidth = 2; ctx.stroke();
   });
 
+  // High-contrast geometric backdrop behind the frosted HUD pill (verifies real sigma=12px blur)
+  for (let bi = 0; bi < 6; bi++) {
+    ctx.fillStyle = (bi % 2 === 0) ? s.accent_hex : s.ink_hex;
+    ctx.fillRect(136 + bi * 88, 74, 44, 98);
+  }
+
   // Frosted HUD pill with Gaussian blur sigma=12px
   const px0 = 104, py0 = 84, pw = 586, ph = 78;
   ctx.save();
@@ -122,7 +128,7 @@ window.renderFrame = function(frameIdx) {
   ctx.filter = 'blur(' + s.frosted_pill_blur_sigma_px + 'px)';
   ctx.drawImage(canvas, px0, py0, pw, ph, px0, py0, pw, ph);
   ctx.filter = 'none';
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
   ctx.fillRect(px0, py0, pw, ph);
   ctx.restore();
   ctx.strokeStyle = '#cbd5e1';

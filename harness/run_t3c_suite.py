@@ -283,7 +283,7 @@ def run_t3c_suite(
                 status="ok" if (short_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
             )
 
-            rel_strip = Path(round_id) / tier_id / f"t3c_{backend.lower()}_{subtrack.replace('-', '_')}.png"
+            rel_strip = Path(round_id) / tier_id / f"t3c_{backend.lower()}_{subtrack.replace('-', '_')}_v2.png"
             strip_path = strip_dir / rel_strip
             strip_sha = generate_audit_strip(rep_mp4, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"

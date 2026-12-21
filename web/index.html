@@ -1960,7 +1960,17 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     return Math.max(ta.p25, tb.p25) <= Math.min(ta.p75, tb.p75);
   }
 
-  function ratioStatus(cand, ref) {
+  const harnessMajor = r => String(r?.harness_version || "0").split(".")[0];
+  function canCompareTuple(cand, ref, allowCrossSubtrack = false) {
+    if (!cand || !ref) return false;
+    return cand.run.tier_id === ref.run.tier_id
+      && cand.spec_id === ref.spec_id
+      && cand.spec_version === ref.spec_version
+      && harnessMajor(cand) === harnessMajor(ref)
+      && (allowCrossSubtrack || cand.spec_subtrack === ref.spec_subtrack);
+  }
+
+  function ratioStatus(cand, ref, opts = {}) {
     if (!ref || !cand) return { kind: "same", ratio: null, label: "measured" };
     if (cand === ref) {
       if (cand.outcome.status !== "ok" || cand.timings.warm_iter_s.status !== "ok") {
@@ -1968,8 +1978,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       }
       return { kind: "ref", ratio: 1.0, label: "◆ 1.0× reference" };
     }
-    if (cand.run.tier_id !== ref.run.tier_id || cand.spec_id !== ref.spec_id) {
-      return { kind: "fail", ratio: null, label: "— cross-tier invalid" };
+    if (!canCompareTuple(cand, ref, Boolean(opts.allowCrossSubtrack))) {
+      return { kind: "fail", ratio: null, label: "— tuple mismatch" };
     }
     if (cand.outcome.status !== "ok" || ref.outcome.status !== "ok") {
       return { kind: "fail", ratio: null, label: "✕ unranked (parity fail)" };
@@ -2671,11 +2681,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       ffmpegEncHtml = pendCell("Not measured on this machine");
     }
 
-    const bobPrimaryX = blCadPrimary && bobCad ? blCadPrimary.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
-    const bobWarmX = blCadWarm && bobCad ? blCadWarm.timings.warm_iter_s.median / bobCad.timings.warm_iter_s.median : 0;
-    const scuPrimaryX = blCadPrimary && scuCad ? blCadPrimary.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
-    const scuWarmX = blCadWarm && scuCad ? blCadWarm.timings.warm_iter_s.median / scuCad.timings.warm_iter_s.median : 0;
-    const ffT1X = pwT1 && ffT1 ? pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median : 0;
+    const bobPrimaryRs = ratioStatus(bobCad, blCadPrimary);
+    const scuPrimaryRs = ratioStatus(scuCad, blCadPrimary);
+    const ffT1Rs = ratioStatus(ffT1, pwT1);
+    const bobPrimaryX = bobPrimaryRs.ratio || 0;
+    const scuPrimaryX = scuPrimaryRs.ratio || 0;
+    const ffT1X = ffT1Rs.ratio || 0;
     const cadHwTag = tierMeta(cadTier).hwTag;
     const cadCellMode = cadTier === "tier-workstation-nvidia" ? "nvidia-cold" : "m5-cold";
     const blenderPbrMode = (!scopeAll && activeMachine === "tier-workstation-apple-silicon")
@@ -2707,11 +2718,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         steps: ((scopeAll || activeMachine === "tier-workstation-apple-silicon") && bobM5PtU) ? "2 of 4" : "1 of 4",
         multi: Boolean((scopeAll || activeMachine === "tier-workstation-apple-silicon") && bobM5PtU),
         cells: {
-          cad: bobCad && blCadPrimary ? {
+          cad: bobCad && blCadPrimary && bobPrimaryX > 0 ? {
             step: "cad",
             mode: cadCellMode,
             html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(bobPrimaryX)} faster</span>${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(bobCad.timings.warm_iter_s.median)}</strong>${blCadCold && blCadWarm ? ` · ${fmtX(bobWarmX)} vs warm` : ""}</span>`
+                   <span class="cell-sub"><strong>${fmtS(bobCad.timings.warm_iter_s.median)}</strong> cold CLI${blCadWarm ? ` · Blender warm ${fmtS(blCadWarm.timings.warm_iter_s.median)}` : ""}</span>`
           } : { html: pendCell("Not measured on selected machine") },
           motion: { html: naCell(DOCS.bob, "Bob is a 3D CSG & path-tracing engine, not a 2D SVG/caption video renderer") },
           pbr: (scopeAll || activeMachine === "tier-workstation-apple-silicon") && bobM5PtU ? {
@@ -2729,11 +2740,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         ver: "0.4.7 · GPL-3.0",
         steps: "1 of 4",
         cells: {
-          cad: scuCad && blCadPrimary ? {
+          cad: scuCad && blCadPrimary && scuPrimaryX > 0 ? {
             step: "cad",
             mode: cadCellMode,
             html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(scuPrimaryX)} faster</span>${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(scuCad.timings.warm_iter_s.median)}</strong>${blCadCold && blCadWarm ? ` · ${fmtX(scuWarmX)} vs warm` : ""}</span>`
+                   <span class="cell-sub"><strong>${fmtS(scuCad.timings.warm_iter_s.median)}</strong> cold CLI${blCadWarm ? ` · Blender warm ${fmtS(blCadWarm.timings.warm_iter_s.median)}` : ""}</span>`
           } : { html: pendCell("Not measured on selected machine") },
           motion: { html: naCell(DOCS.sculta, "Sculta is a parametric CAD mesh CLI") },
           pbr: { html: naCell(DOCS.sculta, "Sculta exports .glb meshes only") },
@@ -3545,7 +3556,10 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     function buildRow(r, isFailed) {
       const w = r.timings.warm_iter_s;
       const isFloor = step.id === "motion" && r.engine.name === "ffmpeg";
-      const rs = isFloor ? { kind: "floor", label: "⌊ single-proc x264" } : ratioStatus(r, ref);
+      const isCrossSubCad = step.id === "cad" && ref && r !== ref && r.spec_subtrack !== ref.spec_subtrack;
+      const rs = isFloor
+        ? { kind: "floor", label: "⌊ single-proc x264" }
+        : (isCrossSubCad ? { kind: "same", ratio: null, label: "cold CLI (unranked vs warm)" } : ratioStatus(r, ref));
 
       let badgeHtml = "";
       if (isFailed) badgeHtml = `<span class="pill pill-fail">✕ PARITY FAIL</span>`;

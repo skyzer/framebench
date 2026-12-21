@@ -164,10 +164,13 @@ def execute_trials_with_noise_gate(
         res = fn(run_idx)
         peak_rss = max(peak_rss, float(res.get("peak_rss_mb", 0.0)))
         reason: str | None = None
+        engine_fault = False
         if res.get("timed_out"):
             reason = "timeout"
+            engine_fault = True
         elif res.get("returncode", 0) != 0:
             reason = f"nonzero_exit_{res.get('returncode')}"
+            engine_fault = True
         elif telemetry_mode == "cloud_canary":
             if res["canary_drift_pct"] > max_canary_drift_pct:
                 reason = f"canary_drift_{res['canary_drift_pct']:.2f}pct"
@@ -189,6 +192,9 @@ def execute_trials_with_noise_gate(
         run_idx += 1
         if is_valid:
             valid_count += 1
+        elif engine_fault:
+            # Never retry engine crashes or timeouts as environmental noise (methodology §2.4)
+            break
         else:
             invalid_count += 1
 

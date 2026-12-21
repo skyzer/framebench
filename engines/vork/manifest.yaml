@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: vork
+version: "0.9.4"
+latest_upstream_version: "0.9.4"
+spdx: MIT OR Apache-2.0
+adapter_author: maintainer
+upstream_ref: "https://github.com/voyager-so/vork/releases/tag/v0.9.4"
+release_date_utc: "2026-12-19T08:34:13Z"
+provenance_notes: "Nullframe, Inc. public release v0.9.4 (release tag commit 508df3ac, binary build commit 1d994684). Bundles Slang 2026.21 (Apache-2.0 WITH LLVM-exception) and Intel OIDN 2.5.1 (Apache-2.0). Cold benchmarks prohibit downloaded vork-native pipeline caches (--skip-warmup + purged cache)."
+tracks:
+  - t1-a-explainer-core
+  - t3-c-galleon-ocean-world
+  - t2-b-turbofan-cad-assembly
+variants:
+  - id: metal-2d-canonical-x264
+    flags: ["render", "--out", "<frames_dir>", "canonical-libx264-medium-crf18-bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: vulkan-2d-canonical-x264
+    flags: ["render", "--out", "<frames_dir>", "canonical-libx264-medium-crf18-bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: metal-std-path-undenoised-64spp
+    flags: ["render", "--profile", "custom-std-path-64spp-undenoised-6bounces"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: vulkan-std-path-undenoised-64spp
+    flags: ["render", "--profile", "custom-std-path-64spp-undenoised-6bounces"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: metal-std-final-hybrid-rt
+    flags: ["render", "--profile", "std/final"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: vulkan-std-final-hybrid-rt
+    flags: ["render", "--profile", "std/final"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: export-glb-manifold-cold-cli-10
+    flags: ["export", "--out", "<out.glb>"]
+    daemon_used: false
+    codec_license_flags: []
+cache_paths:
+  - ~/.cache/vork
+  - ~/Library/Caches/vork

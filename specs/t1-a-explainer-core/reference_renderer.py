@@ -158,20 +158,30 @@ def render_frame_pil(
             r = 9 * ss
             draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=accent_rgb, outline=bg_rgb, width=2 * ss)
 
-    # Frosted single-line HUD pill (Gaussian blur sigma = 12px)
+    # High-contrast geometric backdrop behind the frosted HUD pill (forces real sigma=12px blur)
     px0, py0, px1, py1 = 104 * ss, 84 * ss, 690 * ss, 162 * ss
-    if cheat_mode != "aa_off_no_blur":
-        sigma = float(scene["frosted_pill_blur_sigma_px"]) * ss
-        region = img.crop((px0, py0, px1, py1)).filter(ImageFilter.GaussianBlur(radius=sigma))
+    stripe_y0, stripe_y1 = 74 * ss, 172 * ss
+    for b_idx in range(6):
+        sx0 = (136 + b_idx * 88) * ss
+        sx1 = sx0 + 44 * ss
+        scol = accent_rgb if (b_idx % 2 == 0) else ink_rgb
+        draw.rectangle([sx0, stripe_y0, sx1, stripe_y1], fill=scol)
+
+    # Frosted single-line HUD pill (Gaussian blur sigma = 12px over the backdrop stripes)
+    if cheat_mode == "aa_off_no_blur":
+        draw.rectangle([px0, py0, px1, py1], fill=(20, 20, 20))
+    else:
+        sigma = 0.0 if cheat_mode == "no_blur_only" else float(scene["frosted_pill_blur_sigma_px"]) * ss
+        region = img.crop((px0, py0, px1, py1))
+        if sigma > 0.0:
+            region = region.filter(ImageFilter.GaussianBlur(radius=sigma))
         tint = Image.new("RGB", region.size, (248, 250, 252))
-        blended = Image.blend(region, tint, 0.86)
+        blended = Image.blend(region, tint, 0.72)
         mask = Image.new("L", region.size, 0)
         ImageDraw.Draw(mask).rounded_rectangle([0, 0, region.size[0], region.size[1]], radius=36 * ss, fill=255)
         img.paste(blended, (px0, py0), mask)
         draw = ImageDraw.Draw(img)
         draw.rounded_rectangle([px0, py0, px1, py1], radius=36 * ss, outline=(203, 213, 225), width=max(1, ss))
-    else:
-        draw.rectangle([px0, py0, px1, py1], fill=(20, 20, 20))
 
     # Load SIL OFL fonts (or fallback font for cheat_mode == 'substituted_font')
     sans_path = repo_root / spec["fonts"]["sans"]["path"]

@@ -355,8 +355,8 @@ def run_engine_bench(
         det_obj = {
             "metric": "chamfer_diag_pct",
             "value": dup_ch,
-            "threshold": 0.15,
-            "passed": dup_ch <= 0.15,
+            "threshold": 1e-6,
+            "passed": dup_ch <= 1e-6,
         }
 
     # Gate 100% of ALL timed builds (e.g. 80/80 across 3 cold + 5 warm sweeps x 10 builds each)
@@ -375,8 +375,8 @@ def run_engine_bench(
             gp = compute_track2_cad_parity(tg, out_glb)
             self_ok = (
                 pt == pw == 19
-                and _metric_val(gp, "chamfer_diag_pct") <= 0.15
-                and _metric_val(gp, "hausdorff99_diag_pct") <= 3.5
+                and _metric_val(gp, "chamfer_diag_pct") <= 1e-6
+                and _metric_val(gp, "hausdorff99_diag_pct") <= 1e-4
             )
             ref_ok = True
             if self_ok and ref_glb is not None and ref_glb.exists():

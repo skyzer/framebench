@@ -148,6 +148,26 @@ def test_noise_retry_cap_and_cv_invalidation() -> None:
     assert aggregate_timing_stats(wild_runs)["status"] == "noisy_invalid"
 
 
+    # Engine crashes and timeouts must fail immediately with zero retries (methodology §2.4)
+    crash_calls = {"n": 0}
+
+    def crashing_engine(_idx: int) -> dict:
+        crash_calls["n"] += 1
+        return {"returncode": 139, "timed_out": False, "elapsed_s": 0.5, "peak_rss_mb": 50.0, "canary_drift_pct": 0.1, "steal_pct": 0.0}
+
+    crash_runs, _ = execute_trials_with_noise_gate(crashing_engine, n_target=3, max_retries=2)
+    assert crash_calls["n"] == 1 and len(crash_runs) == 1 and crash_runs[0]["invalid_reason"] == "nonzero_exit_139"
+
+    timeout_calls = {"n": 0}
+
+    def hanging_engine(_idx: int) -> dict:
+        timeout_calls["n"] += 1
+        return {"returncode": -1, "timed_out": True, "elapsed_s": 60.0, "peak_rss_mb": 50.0, "canary_drift_pct": 0.1, "steal_pct": 0.0}
+
+    to_runs, _ = execute_trials_with_noise_gate(hanging_engine, n_target=3, max_retries=2)
+    assert timeout_calls["n"] == 1 and len(to_runs) == 1 and to_runs[0]["invalid_reason"] == "timeout"
+
+
 def test_cloud_cost_null_on_local_tiers() -> None:
     assert compute_cloud_usd_per_1k_min("tier-cloud-cpu-8vcpu", 2.0, 20.0) is not None
     assert compute_cloud_usd_per_1k_min("tier-workstation-apple-silicon", 2.0, 20.0) is None

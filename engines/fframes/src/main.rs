@@ -126,7 +126,7 @@ fn render_svg(spec: &SpecDoc, frame_idx: usize) -> String {
         spec.width, spec.height, spec.width, spec.height
     ));
     out.push_str(&format!(
-        r#"<defs><filter id="pillBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="{:.1}"/></filter></defs>"#,
+        r#"<defs><filter id="pillBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="{:.1}"/></filter><clipPath id="pillClip"><rect x="104" y="84" width="586" height="78" rx="36"/></clipPath></defs>"#,
         s.frosted_pill_blur_sigma_px
     ));
     out.push_str(&format!(
@@ -191,11 +191,33 @@ fn render_svg(spec: &SpecDoc, frame_idx: usize) -> String {
         ));
     }
 
-    // Frosted HUD pill (exact alphabetic baseline y=135 matching Pillow & Canvas)
+    // High-contrast geometric backdrop behind the frosted HUD pill (verifies real Gaussian blur)
+    for b_idx in 0..6usize {
+        let sx = 136 + b_idx * 88;
+        let scol = if b_idx % 2 == 0 { &s.accent_hex } else { &s.ink_hex };
+        out.push_str(&format!(
+            r#"<rect x="{sx}" y="74" width="44" height="98" fill="{scol}"/>"#
+        ));
+    }
+
+    // Frosted HUD pill: clipped Gaussian-blurred backdrop + 0.72 frosted white glass overlay
+    out.push_str(r#"<g clip-path="url(#pillClip)">"#);
+    out.push_str(&format!(r#"<rect x="104" y="84" width="586" height="78" fill="{}"/>"#, s.background_hex));
+    out.push_str(r#"<g filter="url(#pillBlur)">"#);
+    for b_idx in 0..6usize {
+        let sx = 136 + b_idx * 88;
+        let scol = if b_idx % 2 == 0 { &s.accent_hex } else { &s.ink_hex };
+        out.push_str(&format!(
+            r#"<rect x="{sx}" y="74" width="44" height="98" fill="{scol}"/>"#
+        ));
+    }
+    out.push_str(r#"</g>"#);
     out.push_str(&format!(
-        r##"<rect x="104" y="84" width="586" height="78" rx="36" fill="{}" fill-opacity="0.88" stroke="#cbd5e1" stroke-width="1"/>"##,
+        r#"<rect x="104" y="84" width="586" height="78" fill="{}" fill-opacity="0.72"/>"#,
         s.background_hex
     ));
+    out.push_str(r#"</g>"#);
+    out.push_str(r##"<rect x="104" y="84" width="586" height="78" rx="36" fill="none" stroke="#cbd5e1" stroke-width="1"/>"##);
     out.push_str(&format!(
         r#"<text x="132" y="135" font-family="IBM Plex Sans" font-size="34" font-weight="400" fill="{}">{}</text>"#,
         s.accent_hex,

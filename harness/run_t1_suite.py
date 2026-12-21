@@ -81,6 +81,28 @@ def _find_chromium_executable() -> str | None:
     return None
 
 
+def _purge_vork_caches() -> None:
+    """Purge Vork shader/pipeline caches before cold runs (zero prewarmed downloads)."""
+    for d in (
+        Path.home() / ".cache" / "vork",
+        Path.home() / "Library" / "Caches" / "vork",
+    ):
+        if d.exists():
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def _find_binary(explicit: str | None, candidates: list[Path], fallback_name: str) -> str:
+    if explicit:
+        return explicit
+    for p in candidates:
+        if p.exists():
+            return str(p)
+    found = shutil.which(fallback_name)
+    if found:
+        return found
+    return str(candidates[0])
+
+
 def _run_engine_once(
     engine_key: str,
     spec_path: Path,
@@ -89,6 +111,12 @@ def _run_engine_once(
     mode: str,
     audio_wav: Path | None,
     ref_mkv_for_floor: Path | None = None,
+    *,
+    vork_bin: str | None = None,
+    remotion_bin: str | None = None,
+    remotion_bundle: Path | None = None,
+    hyperframes_bin: str | None = None,
+    purge_cold_cache: bool = False,
 ) -> dict[str, Any]:
     if engine_key == "ffmpeg-floor":
         assert ref_mkv_for_floor is not None
@@ -141,10 +169,117 @@ def _run_engine_once(
             cmd.extend(["--audio", str(audio_wav)])
         return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
 
+    if engine_key == "vork-2d":
+        if purge_cold_cache:
+            _purge_vork_caches()
+        vb = _find_binary(
+            vork_bin,
+            [
+                Path.home() / "AI" / "tools" / "vork-0.9.4" / "vork",
+                Path("/Users/schaback/AI/tools/vork-0.9.4/vork"),
+                Path("/home/a/AI/tools/vork-0.9.4/vork"),
+            ],
+            "vork",
+        )
+        cmd = [
+            sys.executable,
+            str(REPO_ROOT / "engines" / "vork" / "render_t1a.py"),
+            "--vork-bin",
+            vb,
+            "--spec",
+            str(spec_path),
+            "--out",
+            str(out_path),
+            "--frames",
+            str(num_frames),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--mode",
+            mode,
+        ]
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
+
+    if engine_key == "remotion":
+        env = dict(os.environ)
+        exe = _find_chromium_executable()
+        if exe:
+            env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"] = exe
+        rb = _find_binary(
+            remotion_bin,
+            [Path.home() / "AI" / "tools" / "remotion-bench" / "node_modules" / ".bin" / "remotion"],
+            "remotion",
+        )
+        cmd = [
+            "node",
+            str(REPO_ROOT / "engines" / "remotion" / "render.mjs"),
+            "--remotion-bin",
+            rb,
+            "--spec",
+            str(spec_path),
+            "--out",
+            str(out_path),
+            "--frames",
+            str(num_frames),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--mode",
+            mode,
+        ]
+        if remotion_bundle is not None:
+            cmd.extend(["--bundle-dir", str(remotion_bundle)])
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
+
+    if engine_key == "hyperframes":
+        env = dict(os.environ)
+        exe = _find_chromium_executable()
+        if exe:
+            env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"] = exe
+        hb = _find_binary(
+            hyperframes_bin,
+            [Path.home() / "AI" / "tools" / "hyperframes-bench" / "node_modules" / ".bin" / "hyperframes"],
+            "hyperframes",
+        )
+        cmd = [
+            "node",
+            str(REPO_ROOT / "engines" / "hyperframes" / "render.mjs"),
+            "--hyperframes-bin",
+            hb,
+            "--spec",
+            str(spec_path),
+            "--out",
+            str(out_path),
+            "--frames",
+            str(num_frames),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--mode",
+            mode,
+        ]
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
+
     raise ValueError(f"Unsupported engine_key: {engine_key}")
 
 
-def _engine_metadata(engine_key: str) -> dict[str, Any]:
+def _engine_metadata(
+    engine_key: str,
+    *,
+    vork_bin: str | None = None,
+    remotion_bin: str | None = None,
+    hyperframes_bin: str | None = None,
+    build_s: float = 0.0,
+) -> dict[str, Any]:
     if engine_key.startswith("fframes-"):
         renderer = engine_key.removeprefix("fframes-")
         lock_p = REPO_ROOT / "engines" / "fframes" / "Cargo.lock"
@@ -193,6 +328,104 @@ def _engine_metadata(engine_key: str) -> dict[str, Any]:
             "install_size_mb": _dir_size_mb(REPO_ROOT / "engines" / "playwright-canvas" / "node_modules"),
             "build_s": 0.0,
         }
+    if engine_key == "vork-2d":
+        vb = _find_binary(
+            vork_bin,
+            [
+                Path.home() / "AI" / "tools" / "vork-0.9.4" / "vork",
+                Path("/Users/schaback/AI/tools/vork-0.9.4/vork"),
+                Path("/home/a/AI/tools/vork-0.9.4/vork"),
+            ],
+            "vork",
+        )
+        ver_out = run_timed_subprocess([vb, "--version"])["stdout"].strip()
+        v_ver = ver_out.split()[1] if len(ver_out.split()) >= 2 else "0.9.4"
+        return {
+            "meta": {
+                "name": "vork",
+                "variant": "2d-native-canonical-x264",
+                "version": v_ver,
+                "latest_upstream_version": v_ver,
+                "commit": "1d99468456932f1dae0527fef9a9ab9b1296135e",
+                "upstream_ref": "https://github.com/voyager-so/vork/releases/tag/v0.9.4",
+                "release_date_utc": None,
+                "spdx": "Apache-2.0",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": ["vork render --out frames/", "cache=purged", "crf=18", "preset=medium", "bt709"],
+                "daemon_used": False,
+                "lockfile_sha256": None,
+                "image_digest": None,
+            },
+            "install_size_mb": _dir_size_mb(Path(vb).parent),
+            "build_s": round(build_s, 3),
+        }
+    if engine_key == "remotion":
+        rb = _find_binary(
+            remotion_bin,
+            [Path.home() / "AI" / "tools" / "remotion-bench" / "node_modules" / ".bin" / "remotion"],
+            "remotion",
+        )
+        rem_root = Path(rb).resolve().parents[2] if "node_modules" in rb else (REPO_ROOT / "engines" / "remotion")
+        pkg_json = rem_root / "package.json"
+        lock_p = rem_root / "package-lock.json"
+        r_ver = "4.0.290"
+        if pkg_json.exists():
+            pkg = json.loads(pkg_json.read_text(encoding="utf-8"))
+            r_ver = str(pkg.get("dependencies", {}).get("remotion", r_ver)).lstrip("^~")
+        return {
+            "meta": {
+                "name": "remotion",
+                "variant": "react-chromium-canonical-x264",
+                "version": r_ver,
+                "latest_upstream_version": r_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/remotion-dev/remotion",
+                "release_date_utc": None,
+                "spdx": "LicenseRef-Remotion-Source-Available",
+                "codec_license_flags": ["libx264-gpl-canonical-profile", "remotion-source-available-eula"],
+                "adapter_author": "maintainer",
+                "flags": ["--sequence", "--image-format=png", "--concurrency=8", "--gl=angle", "crf=18", "preset=medium", "bt709"],
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": _dir_size_mb(rem_root / "node_modules"),
+            "build_s": round(build_s, 3),
+        }
+    if engine_key == "hyperframes":
+        hb = _find_binary(
+            hyperframes_bin,
+            [Path.home() / "AI" / "tools" / "hyperframes-bench" / "node_modules" / ".bin" / "hyperframes"],
+            "hyperframes",
+        )
+        hf_root = Path(hb).resolve().parents[2] if "node_modules" in hb else (REPO_ROOT / "engines" / "hyperframes")
+        pkg_json = hf_root / "package.json"
+        lock_p = hf_root / "package-lock.json"
+        h_ver = "0.10.58"
+        if pkg_json.exists():
+            pkg = json.loads(pkg_json.read_text(encoding="utf-8"))
+            h_ver = str(pkg.get("dependencies", {}).get("hyperframes", h_ver)).lstrip("^~")
+        return {
+            "meta": {
+                "name": "hyperframes",
+                "variant": "html-chromium-canonical-x264",
+                "version": h_ver,
+                "latest_upstream_version": h_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/heygen-com/hyperframes",
+                "release_date_utc": None,
+                "spdx": "Apache-2.0",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": ["--format=png-sequence", "--frames-cache-dir=off", "crf=18", "preset=medium", "bt709"],
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": _dir_size_mb(hf_root / "node_modules"),
+            "build_s": round(build_s, 3),
+        }
     if engine_key == "ffmpeg-floor":
         ff_ver = run_timed_subprocess(["ffmpeg", "-version"])["stdout"].splitlines()[0].split()[2]
         return {
@@ -233,9 +466,13 @@ def run_suite(
     tenancy: str,
     gpu_model: str | None,
     allow_dirty: bool,
+    vork_bin: str | None = None,
+    remotion_bin: str | None = None,
+    hyperframes_bin: str | None = None,
 ) -> list[Path]:
     spec = json.loads((SPEC_DIR / "spec.json").read_text(encoding="utf-8"))
     assert spec.get("thresholds"), "Spec thresholds missing; run calibrate_spec.py first."
+    commit_sha = git_head_sha(REPO_ROOT, allow_dirty=allow_dirty)
 
     round_seed = f"{round_id}:{secrets.token_hex(16)}"
     nonce = secrets.token_bytes(32)
@@ -276,20 +513,66 @@ def run_suite(
 
         for eng in engines:
             print(f"\n=== Benchmarking {eng} ({long_frames}f + {short_frames}f slope) ===", flush=True)
-            info = _engine_metadata(eng)
             eng_dir = tmp / eng
             eng_dir.mkdir(parents=True, exist_ok=True)
+            remotion_bundle: Path | None = None
+            build_s = 0.0
+            if eng == "remotion":
+                rb = _find_binary(
+                    remotion_bin,
+                    [Path.home() / "AI" / "tools" / "remotion-bench" / "node_modules" / ".bin" / "remotion"],
+                    "remotion",
+                )
+                rem_cwd = Path(rb).resolve().parents[2] if "node_modules" in rb else REPO_ROOT
+                remotion_bundle = eng_dir / "bundle"
+                b_res = run_timed_subprocess(
+                    [rb, "bundle", str(REPO_ROOT / "engines" / "remotion" / "src" / "index.ts"), "--out-dir", str(remotion_bundle), "--log=error"],
+                    cwd=rem_cwd,
+                )
+                if b_res["returncode"] == 0:
+                    build_s = float(b_res["elapsed_s"])
+                    print(f"  [remotion bundle] {build_s:.3f}s", flush=True)
+                else:
+                    print(f"  [remotion bundle failed] {b_res['stderr'][:240]}", flush=True)
+                    remotion_bundle = None
+
+            info = _engine_metadata(
+                eng,
+                vork_bin=vork_bin,
+                remotion_bin=remotion_bin,
+                hyperframes_bin=hyperframes_bin,
+                build_s=build_s,
+            )
             all_passed = True
+            any_engine_error = False
+            any_timeout = False
+            gated_count = 0
+            total_timed_count = 0
             fail_reasons: list[str] = []
             last_parity: dict[str, Any] | None = None
             last_mp4: Path | None = None
 
             def _cold_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed, last_parity, last_mp4
+                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count, last_parity, last_mp4
                 out_mp4 = eng_dir / f"cold_{idx}.mp4"
-                res = _run_engine_once(eng, base_spec_path, out_mp4, long_frames, "x264", audio_long, ref_long)
-                if res["returncode"] == 0:
+                res = _run_engine_once(
+                    eng, base_spec_path, out_mp4, long_frames, "x264", audio_long, ref_long,
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin, purge_cold_cache=True,
+                )
+                total_timed_count += 1
+                if res.get("timed_out"):
+                    any_timeout = True
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"cold_{idx}:timeout")
+                elif res["returncode"] != 0:
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
+                else:
                     ev = compute_track1_metrics(out_mp4, ref_long, spec, harness_nonce=nonce)
+                    gated_count += 1
                     if not ev["passed"]:
                         all_passed = False
                         fail_reasons.append(f"cold_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
@@ -302,39 +585,77 @@ def run_suite(
             )
             print(f"  [cold] {[round(r['value_s'], 3) for r in cold_runs]} passed={all_passed}", flush=True)
 
-            # 1 untimed warmup on warm_0
-            _run_engine_once(eng, warm_spec_paths[0], eng_dir / "warmup.mp4", long_frames, "x264", audio_long, warm_refs[0])
+            # 1 untimed warmup on warm_0 (only if cold succeeded)
+            if not any_engine_error:
+                _run_engine_once(
+                    eng, warm_spec_paths[0], eng_dir / "warmup.mp4", long_frames, "x264", audio_long, warm_refs[0],
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin,
+                )
 
             def _warm_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed
+                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
                 mi = min(idx + 1, len(warm_refs) - 1)
                 out_mp4 = eng_dir / f"warm_{idx}.mp4"
-                res = _run_engine_once(eng, warm_spec_paths[mi], out_mp4, long_frames, "x264", audio_long, warm_refs[mi])
-                if res["returncode"] == 0:
+                res = _run_engine_once(
+                    eng, warm_spec_paths[mi], out_mp4, long_frames, "x264", audio_long, warm_refs[mi],
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin,
+                )
+                total_timed_count += 1
+                if res.get("timed_out"):
+                    any_timeout = True
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"warm_{idx}:timeout")
+                elif res["returncode"] != 0:
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"warm_{idx}:rc={res['returncode']}")
+                else:
                     ev = compute_track1_metrics(out_mp4, warm_refs[mi], warm_specs[mi], harness_nonce=nonce)
+                    gated_count += 1
                     if not ev["passed"]:
                         all_passed = False
                         fail_reasons.append(f"warm_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                 return res
 
-            warm_runs, rss_warm = execute_trials_with_noise_gate(
-                _warm_trial, n_target=n_warm, telemetry_mode=telemetry_mode
-            )
-            print(f"  [warm] {[round(r['value_s'], 3) for r in warm_runs]} passed={all_passed}", flush=True)
+            warm_runs: list[dict[str, Any]] = []
+            rss_warm = 0.0
+            if not any_engine_error:
+                warm_runs, rss_warm = execute_trials_with_noise_gate(
+                    _warm_trial, n_target=n_warm, telemetry_mode=telemetry_mode
+                )
+                print(f"  [warm] {[round(r['value_s'], 3) for r in warm_runs]} passed={all_passed}", flush=True)
 
-            # Render-only (lossless FFV1) runs (skip for ffmpeg-floor)
+            # Render-only (lossless FFV1) runs (skip for ffmpeg-floor or crashed engine)
             ro_stats = None
             rss_ro = 0.0
             ro_runs: list[dict[str, Any]] = []
-            if eng != "ffmpeg-floor":
+            if eng != "ffmpeg-floor" and not any_engine_error:
                 def _ro_trial(idx: int) -> dict[str, Any]:
-                    nonlocal all_passed
+                    nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
                     out_mkv = eng_dir / f"ro_{idx}.mkv"
-                    res = _run_engine_once(eng, base_spec_path, out_mkv, long_frames, "ffv1", None, ref_long)
-                    if res["returncode"] == 0:
+                    res = _run_engine_once(
+                        eng, base_spec_path, out_mkv, long_frames, "ffv1", None, ref_long,
+                        vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                        hyperframes_bin=hyperframes_bin,
+                    )
+                    total_timed_count += 1
+                    if res.get("timed_out"):
+                        any_timeout = True
+                        any_engine_error = True
+                        all_passed = False
+                        fail_reasons.append(f"ro_{idx}:timeout")
+                    elif res["returncode"] != 0:
+                        any_engine_error = True
+                        all_passed = False
+                        fail_reasons.append(f"ro_{idx}:rc={res['returncode']}")
+                    else:
                         ev = compute_track1_metrics(
                             out_mkv, ref_long, ro_spec, harness_nonce=nonce, check_container_tags=False
                         )
+                        gated_count += 1
                         if not ev["passed"]:
                             all_passed = False
                             fail_reasons.append(f"ro_{idx}:{[m for m in ev['metrics'] if not m['passed']]}")
@@ -348,28 +669,63 @@ def run_suite(
 
             # Short slope runs (150f)
             def _short_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed
+                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
                 out_mp4 = eng_dir / f"short_{idx}.mp4"
-                res = _run_engine_once(eng, base_spec_path, out_mp4, short_frames, "x264", audio_short, ref_short)
-                if res["returncode"] == 0:
+                res = _run_engine_once(
+                    eng, base_spec_path, out_mp4, short_frames, "x264", audio_short, ref_short,
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin,
+                )
+                total_timed_count += 1
+                if res.get("timed_out"):
+                    any_timeout = True
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"short_{idx}:timeout")
+                elif res["returncode"] != 0:
+                    any_engine_error = True
+                    all_passed = False
+                    fail_reasons.append(f"short_{idx}:rc={res['returncode']}")
+                else:
                     ev = compute_track1_metrics(out_mp4, ref_short, spec, harness_nonce=nonce)
+                    gated_count += 1
                     if not ev["passed"]:
                         all_passed = False
                         fail_reasons.append(f"short_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                 return res
 
-            short_runs, rss_short = execute_trials_with_noise_gate(
-                _short_trial, n_target=3, telemetry_mode=telemetry_mode
-            )
+            short_runs: list[dict[str, Any]] = []
+            rss_short = 0.0
+            if not any_engine_error:
+                short_runs, rss_short = execute_trials_with_noise_gate(
+                    _short_trial, n_target=3, telemetry_mode=telemetry_mode
+                )
 
             # Determinism check (2 runs on identical warm_0 mutation)
-            det_a, det_b = eng_dir / "det_a.mp4", eng_dir / "det_b.mp4"
-            _run_engine_once(eng, warm_spec_paths[0], det_a, long_frames, "x264", audio_long, warm_refs[0])
-            _run_engine_once(eng, warm_spec_paths[0], det_b, long_frames, "x264", audio_long, warm_refs[0])
-            det = compute_video_determinism(det_a, det_b)
-            if not det["passed"]:
-                all_passed = False
-                fail_reasons.append(f"determinism:{det['value']}")
+            if not any_engine_error:
+                det_a, det_b = eng_dir / "det_a.mp4", eng_dir / "det_b.mp4"
+                da = _run_engine_once(
+                    eng, warm_spec_paths[0], det_a, long_frames, "x264", audio_long, warm_refs[0],
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin,
+                )
+                db = _run_engine_once(
+                    eng, warm_spec_paths[0], det_b, long_frames, "x264", audio_long, warm_refs[0],
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
+                    hyperframes_bin=hyperframes_bin,
+                )
+                if da["returncode"] == 0 and db["returncode"] == 0:
+                    det = compute_video_determinism(det_a, det_b)
+                    if not det["passed"]:
+                        all_passed = False
+                        fail_reasons.append(f"determinism:{det['value']}")
+                else:
+                    any_engine_error = True
+                    all_passed = False
+                    det = {"metric": "two_run_frame_hash_or_max_abs_diff", "value": 999.0, "threshold": 0.0, "passed": False}
+                    fail_reasons.append("determinism:engine_error")
+            else:
+                det = {"metric": "two_run_frame_hash_or_max_abs_diff", "value": 999.0, "threshold": 0.0, "passed": False}
 
             cold_stats = aggregate_timing_stats(cold_runs, min_valid=n_cold)
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=n_warm)
@@ -382,19 +738,28 @@ def run_suite(
                 status="ok" if (short_stats["status"] == "ok" and warm_stats["status"] == "ok") else "noisy_invalid",
             )
 
-            assert last_parity is not None and last_mp4 is not None
-            rel_strip = Path(round_id) / tier_id / f"t1a_{eng}.png"
+            rel_strip = Path(round_id) / tier_id / f"t1a_{eng}_v2.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_audit_strip(last_mp4, strip_path)
-            strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+            if last_mp4 is not None and last_mp4.exists():
+                strip_sha = generate_audit_strip(last_mp4, strip_path)
+                strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
+                out_sha = sha256_file(last_mp4)
+            else:
+                strip_sha = None
+                strip_url = None
+                out_sha = None
 
             all_runs = cold_runs + warm_runs + short_runs + ro_runs
-            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
+            max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
             steals = [r["steal_pct"] for r in all_runs if r["steal_pct"] is not None]
             max_steal = max(steals) if steals else None
 
             status = "ok"
-            if not all_passed:
+            if any_timeout:
+                status = "timeout"
+            elif any_engine_error:
+                status = "dnf"
+            elif not all_passed:
                 status = "parity_fail"
             elif any(s is not None and s["status"] != "ok" for s in (cold_stats, warm_stats, ro_stats, slope)):
                 status = "noisy_invalid"
@@ -407,7 +772,7 @@ def run_suite(
                 "spec_subtrack": spec["spec_subtrack"],
                 "spec_version": spec["spec_version"],
                 "harness_version": HARNESS_VERSION,
-                "harness_commit": git_head_sha(REPO_ROOT, allow_dirty=allow_dirty),
+                "harness_commit": commit_sha,
                 "engine": info["meta"],
                 "run": {
                     "timestamp_utc": utc_now_iso(),
@@ -434,18 +799,22 @@ def run_suite(
                     "peak_rss_mb": max(rss_cold, rss_warm, rss_short, rss_ro),
                     "peak_vram_mb": None,
                     "install_size_mb": info["install_size_mb"],
-                    "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(
-                        tier_id, warm_stats["median"], long_frames / float(spec["fps"])
+                    "cloud_usd_per_1k_min": (
+                        compute_cloud_usd_per_1k_min(
+                            tier_id, warm_stats["median"], long_frames / float(spec["fps"])
+                        )
+                        if warm_stats.get("median") is not None
+                        else None
                     ),
                 },
                 "parity": {
                     "passed": all_passed,
-                    "all_timed_runs_gated": True,
-                    "frame_coverage": last_parity["frame_coverage"],
+                    "all_timed_runs_gated": (gated_count == total_timed_count and total_timed_count > 0),
+                    "frame_coverage": last_parity["frame_coverage"] if last_parity else {"checked": 0, "total": long_frames},
                     "determinism": det,
-                    "max_dup_run": last_parity["max_dup_run"],
-                    "metrics": last_parity["metrics"],
-                    "output_sha256": sha256_file(last_mp4),
+                    "max_dup_run": last_parity["max_dup_run"] if last_parity else 0,
+                    "metrics": last_parity["metrics"] if last_parity else [],
+                    "output_sha256": out_sha,
                     "strip_sha256": strip_sha,
                     "strip_url": strip_url,
                 },
@@ -488,6 +857,9 @@ def main() -> int:
     ap.add_argument("--strip-base-url", default="https://assets.framebench.ai")
     ap.add_argument("--tenancy", default="local")
     ap.add_argument("--gpu-model", default=None)
+    ap.add_argument("--vork-bin", default=None)
+    ap.add_argument("--remotion-bin", default=None)
+    ap.add_argument("--hyperframes-bin", default=None)
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     run_suite(
@@ -505,6 +877,9 @@ def main() -> int:
         tenancy=args.tenancy,
         gpu_model=args.gpu_model,
         allow_dirty=args.allow_dirty,
+        vork_bin=args.vork_bin,
+        remotion_bin=args.remotion_bin,
+        hyperframes_bin=args.hyperframes_bin,
     )
     return 0
 

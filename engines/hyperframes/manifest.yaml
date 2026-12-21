@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+name: hyperframes
+version: "0.10.58"
+latest_upstream_version: "0.10.58"
+spdx: Apache-2.0
+adapter_author: maintainer
+upstream_ref: "https://github.com/heygen-com/hyperframes/releases/tag/v0.10.58"
+release_date_utc: "2026-12-18T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+variants:
+  - id: chromium-png-canonical-x264
+    flags: ["--format", "png-sequence", "--frames-cache-dir", "off"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths:
+  - .hyperframes/

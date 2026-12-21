@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// FrameBench Track 1 (T1-A) Remotion React composition reading mounted spec.json at runtime.
+// FrameBench Track 1 (T1-A v1.1.0) Remotion React composition reading mounted spec.json at runtime.
+// Uses pinned SIL OFL IBMPlexSans.ttf (inlined via base64 prop, zero CDN) and identical v1.1.0 geometry + Gaussian blur.
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 
@@ -37,7 +38,7 @@ function cubicBezier(u: number, x1: number, y1: number, x2: number, y2: number):
   return 3 * inv * inv * t * y1 + 3 * inv * t * t * y2 + t * t * t;
 }
 
-export const ExplainerCore: React.FC<{ spec: T1ASpec }> = ({ spec }) => {
+export const ExplainerCore: React.FC<{ spec: T1ASpec; fontBase64: string }> = ({ spec, fontBase64 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
@@ -47,6 +48,14 @@ export const ExplainerCore: React.FC<{ spec: T1ASpec }> = ({ spec }) => {
   const groupW = (cR - cL) / s.bars.length;
   const barW = 68, barGap = 14;
   const cols = [s.accent_hex, s.ink_hex, s.secondary_bar_hex];
+
+  const gridLines: React.ReactNode[] = [];
+  for (let gx = 120; gx < spec.width; gx += 120) {
+    gridLines.push(<rect key={`gx-${gx}`} x={gx} y={0} width={1} height={spec.height} fill={s.grid_hex} />);
+  }
+  for (let gy = 120; gy < spec.height; gy += 120) {
+    gridLines.push(<rect key={`gy-${gy}`} x={0} y={gy} width={spec.width} height={1} fill={s.grid_hex} />);
+  }
 
   const centers: [number, number][] = [];
   const barEls: React.ReactNode[] = [];
@@ -63,6 +72,13 @@ export const ExplainerCore: React.FC<{ spec: T1ASpec }> = ({ spec }) => {
     });
   });
 
+  const stripes: React.ReactNode[] = [];
+  for (let bi = 0; bi < 6; bi++) {
+    stripes.push(
+      <rect key={`st-${bi}`} x={136 + bi * 88} y={74} width={44} height={98} fill={bi % 2 === 0 ? s.accent_hex : s.ink_hex} />
+    );
+  }
+
   const words = s.word_timeline;
   let active = 0;
   for (let i = 0; i < words.length; i++) {
@@ -73,9 +89,26 @@ export const ExplainerCore: React.FC<{ spec: T1ASpec }> = ({ spec }) => {
   const win = words.slice(winStart, winStart + 6);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: s.background_hex, fontFamily: "Inter, sans-serif" }}>
-      <svg width={spec.width} height={spec.height} style={{ position: "absolute", inset: 0 }}>
-        <line x1={cL} y1={cB} x2={cR} y2={cB} stroke="#94a3b8" strokeWidth={2} />
+    <AbsoluteFill style={{ backgroundColor: s.background_hex, fontFamily: "'FBInter', sans-serif" }}>
+      <style>{`
+        @font-face {
+          font-family: 'FBInter';
+          src: url(data:font/ttf;base64,${fontBase64}) format('truetype');
+          font-weight: 100 900;
+        }
+      `}</style>
+      <svg width={spec.width} height={spec.height} viewBox={`0 0 ${spec.width} ${spec.height}`} style={{ position: "absolute", inset: 0 }}>
+        <defs>
+          <filter id="pillBlur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation={s.frosted_pill_blur_sigma_px} />
+          </filter>
+          <clipPath id="pillClip">
+            <rect x={104} y={84} width={586} height={78} rx={36} />
+          </clipPath>
+        </defs>
+        <rect width="100%" height="100%" fill={s.background_hex} />
+        {gridLines}
+        <rect x={cL} y={cB} width={cR - cL} height={2} fill="#94a3b8" />
         {barEls}
         <polyline
           fill="none"
@@ -86,26 +119,27 @@ export const ExplainerCore: React.FC<{ spec: T1ASpec }> = ({ spec }) => {
         {centers.map(([x, y], i) => (
           <circle key={i} cx={x} cy={y} r={9} fill={s.accent_hex} stroke={s.background_hex} strokeWidth={2} />
         ))}
+        {stripes}
+        <g clipPath="url(#pillClip)">
+          <rect x={104} y={84} width={586} height={78} fill={s.background_hex} />
+          <g filter="url(#pillBlur)">{stripes}</g>
+          <rect x={104} y={84} width={586} height={78} fill={s.background_hex} fillOpacity={0.72} />
+        </g>
+        <rect x={104} y={84} width={586} height={78} rx={36} fill="none" stroke="#cbd5e1" strokeWidth={1} />
+        <text x={132} y={135} fontFamily="FBInter" fontSize={34} fontWeight={400} fill={s.accent_hex}>
+          {s.pill_stat}
+        </text>
+        <text x={296} y={135} fontFamily="FBInter" fontSize={34} fontWeight={400} fill={s.ink_hex}>
+          {s.pill_label}
+        </text>
+        <text x={spec.width / 2} y={1002} textAnchor="middle" fontFamily="FBInter" fontSize={42} fontWeight={400}>
+          {win.map((w, i) => (
+            <tspan key={i} fill={winStart + i === active ? s.accent_hex : s.ink_hex}>
+              {i > 0 ? " " : ""}{w.word}
+            </tspan>
+          ))}
+        </text>
       </svg>
-      <div
-        style={{
-          position: "absolute", left: 104, top: 84, width: 586, height: 78, borderRadius: 36,
-          backgroundColor: "rgba(248, 250, 252, 0.86)",
-          backdropFilter: `blur(${s.frosted_pill_blur_sigma_px}px)`,
-          border: "1px solid #cbd5e1", display: "flex", alignItems: "center", paddingLeft: 28,
-          fontSize: 34, fontWeight: 600,
-        }}
-      >
-        <span style={{ color: s.accent_hex }}>{s.pill_stat}</span>
-        <span style={{ color: s.ink_hex, marginLeft: 18 }}>{s.pill_label}</span>
-      </div>
-      <div style={{ position: "absolute", bottom: 68, width: "100%", textAlign: "center", fontSize: 42, fontWeight: 500 }}>
-        {win.map((w, i) => (
-          <span key={i} style={{ color: winStart + i === active ? s.accent_hex : s.ink_hex, marginRight: 10 }}>
-            {w.word}
-          </span>
-        ))}
-      </div>
     </AbsoluteFill>
   );
 };

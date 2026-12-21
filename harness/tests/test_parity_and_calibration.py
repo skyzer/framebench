@@ -74,6 +74,7 @@ def test_track1_pre_registered_calibration_and_cheat_corpus(tmp_path: Path) -> N
     # Build all primary-gate-mapped cheat fixtures
     cheat_specs = [
         ("cheat_aa_off_no_blur", "aa_off_no_blur", "luma_ssim_non_text_median"),
+        ("cheat_no_blur_only", "no_blur_only", "luma_ssim_text_roi_median"),
         ("cheat_dropped_bar_frame", "dropped_bar_frame", "luma_ssim_non_text_min"),
         ("cheat_substituted_font", "substituted_font", "luma_ssim_text_roi_median"),
         ("cheat_clipped_caption", "clipped_caption", "luma_ssim_text_roi_min"),
