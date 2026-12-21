@@ -262,13 +262,13 @@ def build_vork_galleon_scene(
         "version": 2,
         "composition": {
             "space": "3d",
-            "camera": "hero_cam",
             "view": "agx_punchy",
         },
         "render": {
             "resolution": [w, h],
             "fps": fps,
             "duration": f"{total_frames}/{fps}",
+            "camera": "hero_cam",
         },
         "images": {
             "venice_sky": {"file": str(env_image_path.resolve())},

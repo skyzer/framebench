@@ -90,7 +90,7 @@ def _tube(pts: list[tuple[float, float, float]], r: float) -> b3d.Shape:
     return _fuse_all(segs)
 
 
-def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = 0.004, ang: float = 0.12) -> trimesh.Trimesh:
+def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = 0.003, ang: float = 0.10) -> trimesh.Trimesh:
     verts, tris = shape.tessellate(tol, ang)
     v = np.array([[p.X, p.Z, -p.Y] for p in verts], dtype=np.float64)
     f = np.array(tris, dtype=np.int64)
@@ -174,7 +174,7 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     ])
 
     # 9. Copper combustor ring + 16 injectors
-    parts["combustor_copper"] = _fuse_all([
+    parts["combustor_copper"] = b3d.Compound([
         _torus(0.46, 0.068, z=1.54),
         _torus(0.43, 0.042, z=1.38),
         *_radial_cyls(0.034, 0.22, 0.46, 1.54, 16, rot_deg=(0.0, 72.0, 0.0)),

@@ -24,14 +24,37 @@ import time
 from pathlib import Path
 from typing import Any
 
+import trimesh
 from harness.cost_model import compute_cloud_usd_per_1k_min
 from harness.parity import compute_track2_cad_parity, sha256_file
 from harness.run_t2b_turbofan import (
     PIPE_FILE,
     SPEC_ID,
-    _inspect_glb_watertight,
     _render_turbofan_audit_strip,
 )
+
+
+def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
+    """Group multi-primitive glTF meshes by top-level node name and verify per-assembly watertightness."""
+    sc = trimesh.load(str(glb))
+    if not isinstance(sc, trimesh.Scene):
+        sc.merge_vertices(merge_tex=True, merge_norm=True)
+        return 1, (1 if sc.is_watertight else 0)
+    by_assembly: dict[str, list[trimesh.Trimesh]] = {}
+    for node_name in sc.graph.nodes_geometry:
+        _, geom_name = sc.graph[node_name]
+        # Strip trimesh primitive suffix when an exporter emits multi-primitive meshes per named node
+        parent = sc.graph.transforms.parents.get(node_name)
+        key = parent if (parent and parent != sc.graph.base_frame and node_name.startswith("GLTF")) else node_name
+        g = sc.geometry[geom_name].copy()
+        by_assembly.setdefault(key, []).append(g)
+    wt = 0
+    for meshes in by_assembly.values():
+        merged = trimesh.util.concatenate(meshes) if len(meshes) > 1 else meshes[0]
+        merged.merge_vertices(merge_tex=True, merge_norm=True)
+        if merged.is_watertight:
+            wt += 1
+    return len(by_assembly), wt
 from harness.runner import (
     HARNESS_VERSION,
     aggregate_timing_stats,

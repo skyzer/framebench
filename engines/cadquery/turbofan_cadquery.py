@@ -185,8 +185,8 @@ def build_turbofan_assembly(out_glb: Path) -> None:
         _cyl(0.24, 0.16, z0=1.85),
     ])
 
-    # 9. Copper combustor ring + 16 injectors
-    parts["combustor_copper"] = _fuse_all([
+    # 9. Copper combustor ring + 16 injectors (fuse tori cleanly; keep injectors compound if OCCT torus-cyl seam is tangent)
+    parts["combustor_copper"] = cq.Compound.makeCompound([
         _torus(0.46, 0.068, z=1.54),
         _torus(0.43, 0.042, z=1.38),
         *_radial_cyls(0.034, 0.22, 0.46, 1.54, 16, rot_deg=(0.0, 72.0, 0.0)),
