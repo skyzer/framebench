@@ -1,6 +1,6 @@
 [project]
 name = "framebench"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open, vendor-neutral benchmark harness for deterministic video, motion, CAD, and 3D rendering engines."
 readme = "README.md"
 license = { text = "MIT" }

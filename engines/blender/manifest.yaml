@@ -8,9 +8,10 @@ upstream_ref: "https://www.blender.org/download/"
 release_date_utc: "2026-12-01T00:00:00Z"
 tracks:
   - t2-a1-cad-corpus-32-cold
+  - t2-b-turbofan-cad-assembly
   - t3-a-pbr-studio-still
   - t3-b-pbr-orbit-anim
-  - t3-c-volumetric-stress
+  - t3-c-galleon-ocean-world
 variants:
   - id: cycles-optix-pt-undenoised
     flags: ["-b", "--factory-startup", "--python-exit-code", "1"]

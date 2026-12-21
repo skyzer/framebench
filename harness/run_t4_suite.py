@@ -134,10 +134,15 @@ def generate_t4_stress_y4m(out_y4m: Path, width: int = 1920, height: int = 1080,
     return out_y4m
 
 
-def _find_vmaf_model_sha256() -> tuple[str, str | None]:
-    """Locate on-disk vmaf_v0.6.1neg.json model file and hash it, falling back to ffmpeg binary hash."""
+def _find_vmaf_model_sha256() -> tuple[str, str]:
+    """Locate the pinned on-disk vmaf_v0.6.1neg.json model file and return (sha256, path).
+
+    Refuses to fabricate a fallback hash from the ffmpeg binary or a string constant.
+    """
     candidates = [
+        REPO_ROOT / "specs" / "t4-b-cinema-encode-pareto" / "vmaf_v0.6.1neg.json",
         Path("/opt/homebrew/share/model/vmaf_v0.6.1neg.json"),
+        Path("/opt/homebrew/Cellar/libvmaf/3.2.1/share/libvmaf/model/vmaf_v0.6.1neg.json"),
         Path("/usr/local/share/model/vmaf_v0.6.1neg.json"),
         Path("/usr/share/model/vmaf_v0.6.1neg.json"),
         Path("/usr/share/vmaf/model/vmaf_v0.6.1neg.json"),
@@ -145,15 +150,17 @@ def _find_vmaf_model_sha256() -> tuple[str, str | None]:
     for p in candidates:
         if p.exists():
             return sha256_file(p), str(p)
-    import shutil
-    ff = shutil.which("ffmpeg")
-    if ff and Path(ff).exists():
-        # Built-in libvmaf model compiled into ffmpeg/libvmaf
-        h = hashlib.sha256()
-        h.update(b"libvmaf:builtin:vmaf_v0.6.1neg:")
-        h.update(sha256_file(Path(ff)).encode("ascii"))
-        return h.hexdigest(), None
-    return hashlib.sha256(b"libvmaf:builtin:vmaf_v0.6.1neg").hexdigest(), None
+    raise RuntimeError(
+        "Pinned VMAF model file vmaf_v0.6.1neg.json not found in specs/t4-b-cinema-encode-pareto/ or system model dirs."
+    )
+
+
+def _codec_receipt_flags(codec: str, preset: str, param: int) -> list[str]:
+    if codec == "h264_videotoolbox":
+        return ["-c:v", codec, "-q:v", str(param), "-g", "60", "bt709"]
+    if codec in ("h264_nvenc", "av1_nvenc"):
+        return ["-c:v", codec, "-preset", preset, "-rc", "vbr", "-cq", str(param), "-b:v", "0", "-g", "60", "bt709"]
+    return ["-c:v", codec, "-preset", preset, "-crf", str(param), "-g", "60", "bt709"]
 
 
 def measure_vmaf_neg(encoded: Path, ref_src: Path, model_path: str | None = None) -> tuple[float, float]:
@@ -220,32 +227,56 @@ def search_pareto_point(
     target_vmaf: float = 95.0,
     tol: float = 0.5,
     model_path: str | None = None,
+    short_src: Path | None = None,
 ) -> dict[str, Any]:
-    """Binary-search CRF (lower=higher quality) or VT q:v (higher=higher quality) to VMAF-NEG 95.0 +/- 0.5."""
+    """Binary-search CRF (lower=higher quality) or VT q:v (higher=higher quality) to VMAF-NEG 95.0 +/- 0.5.
+
+    When short_src is provided, probes immediate integer neighbors around the long operating point
+    so the chosen parameter lands inside target_vmaf +/- tol on BOTH long and short clips when possible.
+    """
     higher_is_better = codec == "h264_videotoolbox"
     lo, hi = (35, 92) if higher_is_better else (10, 46)
-    best: dict[str, Any] | None = None
-    for _ in range(7):
-        mid = (lo + hi) // 2
-        out_mp4 = work_dir / f"{codec}_{preset}_p{mid}.mp4"
+    seen: dict[int, dict[str, Any]] = {}
+
+    def _eval_param(param_val: int) -> dict[str, Any]:
+        if param_val in seen:
+            return seen[param_val]
+        out_mp4 = work_dir / f"{codec}_{preset}_p{param_val}.mp4"
         t0 = time.perf_counter_ns()
-        subprocess.run(_build_encode_cmd(ref_src, out_mp4, codec, preset, mid), check=True)
+        subprocess.run(_build_encode_cmd(ref_src, out_mp4, codec, preset, param_val), check=True)
         dt = (time.perf_counter_ns() - t0) / 1e9
         vmaf, _ = measure_vmaf_neg(out_mp4, ref_src, model_path=model_path)
         meta = probe_media(out_mp4)
+        short_vmaf: float | None = None
+        if short_src is not None:
+            s_mp4 = work_dir / f"{codec}_{preset}_p{param_val}_short.mp4"
+            subprocess.run(_build_encode_cmd(short_src, s_mp4, codec, preset, param_val), check=True)
+            sv, _ = measure_vmaf_neg(s_mp4, short_src, model_path=model_path)
+            short_vmaf = round(sv, 3)
         cand = {
             "preset": preset,
-            "crf_or_qp": mid,
+            "crf_or_qp": param_val,
             "fps": round(meta["nb_frames"] / max(dt, 1e-6), 2),
             "bitrate_kbps": round(meta["bit_rate"] / 1000.0, 1),
             "vmaf_neg": round(vmaf, 3),
+            "short_vmaf_neg": short_vmaf,
             "elapsed_s": round(dt, 4),
             "mp4": out_mp4,
         }
+        seen[param_val] = cand
+        return cand
+
+    best: dict[str, Any] | None = None
+    hit_mid: int | None = None
+    for _ in range(7):
+        mid = (lo + hi) // 2
+        cand = _eval_param(mid)
+        vmaf = cand["vmaf_neg"]
         if best is None or abs(vmaf - target_vmaf) < abs(best["vmaf_neg"] - target_vmaf):
             best = cand
         if abs(vmaf - target_vmaf) <= tol:
-            return cand
+            hit_mid = mid
+            break
         if higher_is_better:
             if vmaf < target_vmaf:
                 lo = mid + 1
@@ -256,6 +287,28 @@ def search_pareto_point(
                 lo = mid + 1
             else:
                 hi = mid - 1
+
+    if short_src is not None:
+        center = hit_mid if hit_mid is not None else (best["crf_or_qp"] if best is not None else (lo + hi) // 2)
+        for delta in (-2, -1, 0, 1, 2):
+            pv = center + delta
+            if (35 <= pv <= 92) if higher_is_better else (10 <= pv <= 46):
+                _eval_param(pv)
+        both_ok = [
+            c for c in seen.values()
+            if abs(c["vmaf_neg"] - target_vmaf) <= tol
+            and c["short_vmaf_neg"] is not None
+            and abs(c["short_vmaf_neg"] - target_vmaf) <= tol
+        ]
+        if both_ok:
+            return min(both_ok, key=lambda c: max(abs(c["vmaf_neg"] - target_vmaf), abs(c["short_vmaf_neg"] - target_vmaf)))
+        return min(
+            seen.values(),
+            key=lambda c: max(
+                abs(c["vmaf_neg"] - target_vmaf),
+                abs((c["short_vmaf_neg"] if c["short_vmaf_neg"] is not None else c["vmaf_neg"]) - target_vmaf),
+            ),
+        )
     assert best is not None
     return best
 
@@ -290,9 +343,24 @@ def run_t4_suite(
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
+        source_sha: str | None = None
+        if spec_id == "t4-b-cinema-encode-pareto":
+            spec_file = REPO_ROOT / "specs" / "t4-b-cinema-encode-pareto" / "spec.json"
+            spec_cfg = json.loads(spec_file.read_text(encoding="utf-8"))
+            if source_y4m is None:
+                raise ValueError("t4-b-cinema-encode-pareto requires --source-y4m matching pinned source_y4m_sha256.")
+            if not source_y4m.exists():
+                raise FileNotFoundError(f"Pinned T4-B source Y4M not found: {source_y4m}")
+            actual_y4m_sha = sha256_file(source_y4m)
+            expected_y4m_sha = spec_cfg["source_y4m_sha256"]
+            if actual_y4m_sha != expected_y4m_sha:
+                raise ValueError(f"T4-B source Y4M SHA-256 mismatch: {actual_y4m_sha} != {expected_y4m_sha}")
+            source_sha = actual_y4m_sha
         if source_y4m is not None:
             print(f"[{spec_id}] Using external Y4M source {source_y4m} ({short_frames}f & {long_frames}f)...", flush=True)
             src_long = source_y4m
+            if source_sha is None:
+                source_sha = sha256_file(source_y4m)
             src_short = tmp / "t4_short.y4m"
             subprocess.run(
                 ["ffmpeg", "-y", "-v", "error", "-i", str(source_y4m), "-frames:v", str(short_frames), "-f", "yuv4mpegpipe", str(src_short)],
@@ -301,6 +369,7 @@ def run_t4_suite(
         else:
             print(f"[T4-A] Synthesizing CC0-1.0 high-frequency Y4M stress source ({short_frames}f & {long_frames}f)...", flush=True)
             src_long = generate_t4_stress_y4m(tmp / "t4_long.y4m", frames=long_frames)
+            source_sha = sha256_file(src_long)
             src_short = generate_t4_stress_y4m(tmp / "t4_short.y4m", frames=short_frames)
 
         for codec in codecs:
@@ -308,24 +377,34 @@ def run_t4_suite(
             print(f"\n=== Track 4 Pareto: {codec} ({presets}) ===", flush=True)
             cdir = tmp / codec
             cdir.mkdir(parents=True, exist_ok=True)
-            pareto_raw = [search_pareto_point(src_long, cdir, codec, p, model_path=vmaf_model_path) for p in presets]
+            pareto_raw = [
+                search_pareto_point(
+                    src_long,
+                    cdir,
+                    codec,
+                    p,
+                    model_path=vmaf_model_path,
+                    short_src=src_short if p == primary_preset else None,
+                )
+                for p in presets
+            ]
             primary = next(pt for pt in pareto_raw if pt["preset"] == primary_preset)
             param = int(primary["crf_or_qp"])
             print(
-                f"  Pareto operating point: preset={primary_preset} param={param} vmaf_neg={primary['vmaf_neg']} bitrate={primary['bitrate_kbps']}kbps",
+                f"  Pareto operating point: preset={primary_preset} param={param} vmaf_neg={primary['vmaf_neg']} short_vmaf={primary.get('short_vmaf_neg')} bitrate={primary['bitrate_kbps']}kbps",
                 flush=True,
             )
 
             # Cold (N=3), Warm (N=5), Short slope (N=3) at the calibrated VMAF-NEG 95.0 operating point
-            cold_mp4s: list[Path] = []
-            warm_mp4s: list[Path] = []
-            short_mp4s: list[Path] = []
+            cold_mp4s_by_idx: dict[int, Path] = {}
+            warm_mp4s_by_idx: dict[int, Path] = {}
+            short_mp4s_by_idx: dict[int, Path] = {}
 
             def _cold(idx: int) -> dict[str, Any]:
                 out = cdir / f"cold_{idx}.mp4"
                 r = run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
                 if r["returncode"] == 0 and not r["timed_out"] and out.exists():
-                    cold_mp4s.append(out)
+                    cold_mp4s_by_idx[idx] = out
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
@@ -342,7 +421,7 @@ def run_t4_suite(
                     out = cdir / f"warm_{idx}.mp4"
                     r = run_timed_subprocess(_build_encode_cmd(src_long, out, codec, primary_preset, param))
                     if r["returncode"] == 0 and not r["timed_out"] and out.exists():
-                        warm_mp4s.append(out)
+                        warm_mp4s_by_idx[idx] = out
                     return r
 
                 warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
@@ -353,11 +432,16 @@ def run_t4_suite(
                     out = cdir / f"short_{idx}.mp4"
                     r = run_timed_subprocess(_build_encode_cmd(src_short, out, codec, primary_preset, param))
                     if r["returncode"] == 0 and not r["timed_out"] and out.exists():
-                        short_mp4s.append(out)
+                        short_mp4s_by_idx[idx] = out
                     return r
 
                 short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
                 fatal_fault = has_fatal_trial_fault(short_runs)
+
+            # Retain ONLY valid-trial outputs so environmental replacement retries never inflate gated counts
+            cold_mp4s = [cold_mp4s_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_mp4s_by_idx]
+            warm_mp4s = [warm_mp4s_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_mp4s_by_idx]
+            short_mp4s = [short_mp4s_by_idx[r["run_idx"]] for r in short_runs if r["valid"] and r["run_idx"] in short_mp4s_by_idx]
 
             cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
@@ -389,19 +473,28 @@ def run_t4_suite(
                     short_vmafs.append(v)
 
                 det_a, det_b = cdir / "det_a.mp4", cdir / "det_b.mp4"
-                subprocess.run(_build_encode_cmd(src_long, det_a, codec, primary_preset, param), check=True)
-                subprocess.run(_build_encode_cmd(src_long, det_b, codec, primary_preset, param), check=True)
-                det = compute_video_determinism(det_a, det_b)
+                da_res = run_timed_subprocess(_build_encode_cmd(src_long, det_a, codec, primary_preset, param))
+                db_res = run_timed_subprocess(_build_encode_cmd(src_long, det_b, codec, primary_preset, param))
+                if da_res.get("timed_out") or db_res.get("timed_out"):
+                    fatal_fault = "timeout"
+                    det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
+                elif da_res["returncode"] != 0 or db_res["returncode"] != 0 or not det_a.exists() or not det_b.exists():
+                    fatal_fault = "dnf"
+                    det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
+                else:
+                    det = compute_video_determinism(det_a, det_b)
             else:
                 det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
 
             all_timed_gated = (len(long_vmafs) == 8 and len(short_vmafs) == 3)
+            all_vmafs = long_vmafs + short_vmafs
             vmaf_final = long_vmafs[-1] if long_vmafs else 0.0
-            max_abs_err = max((abs(v - 95.0) for v in long_vmafs), default=99.0)
-            vmaf_ok = bool(long_vmafs) and all(abs(v - 95.0) <= 0.5 for v in long_vmafs)
-            # Short slice is checked for valid video stream + reasonable quality (short window VMAF can drift slightly vs full sequence)
-            short_ok = bool(short_vmafs) and all(v >= 93.0 for v in short_vmafs)
-            passed = bool(vmaf_ok and short_ok and container_ok and det["passed"] and all_timed_gated)
+            vmaf_short_med = float(np.median(short_vmafs)) if short_vmafs else 0.0
+            max_abs_err = max((abs(v - 95.0) for v in all_vmafs), default=99.0)
+            long_ok = bool(long_vmafs) and all(abs(v - 95.0) <= 0.5 for v in long_vmafs)
+            short_ok = bool(short_vmafs) and all(abs(v - 95.0) <= 0.5 for v in short_vmafs)
+            vmaf_ok = bool(long_ok and short_ok)
+            passed = bool(vmaf_ok and container_ok and det["passed"] and all_timed_gated)
 
             rep_mp4 = warm_mp4s[-1] if warm_mp4s else (cold_mp4s[-1] if cold_mp4s else None)
             strip_prefix = "t4b" if spec_id == "t4-b-cinema-encode-pareto" else "t4a"
@@ -459,7 +552,7 @@ def run_t4_suite(
                     "spdx": spdx,
                     "codec_license_flags": lic_flags,
                     "adapter_author": "maintainer",
-                    "flags": ["-c:v", codec, "-preset", primary_preset, f"param={param}", "bt709"],
+                    "flags": _codec_receipt_flags(codec, primary_preset, param),
                     "daemon_used": False,
                     "lockfile_sha256": None,
                     "image_digest": None,
@@ -470,7 +563,7 @@ def run_t4_suite(
                     "provenance": "maintainer-run",
                     "telemetry_mode": telemetry_mode,
                     "encode_profile_id": f"{codec}-{primary_preset}-vmaf95",
-                    "mutation_seed_sha256": None,
+                    "mutation_seed_sha256": source_sha,
                     "network_isolated": False,
                     "instance_count": 1,
                     "env": collect_allowlisted_env(tenancy=tenancy, gpu_model=gpu_model),
@@ -498,8 +591,9 @@ def run_t4_suite(
                     "determinism": det,
                     "max_dup_run": 1,
                     "metrics": [
-                        {"name": "vmaf_neg", "value": round(vmaf_final, 3), "threshold": 94.5, "passed": vmaf_ok},
-                        {"name": "vmaf_neg_abs_err", "value": round(max_abs_err, 3), "threshold": 0.5, "passed": max_abs_err <= 0.5},
+                        {"name": "vmaf_neg", "value": round(vmaf_final, 3), "threshold": 94.5, "passed": long_ok},
+                        {"name": "vmaf_neg_short_median", "value": round(vmaf_short_med, 3), "threshold": 94.5, "passed": short_ok},
+                        {"name": "vmaf_neg_abs_err", "value": round(max_abs_err, 3), "threshold": 0.5, "passed": bool(all_vmafs) and max_abs_err <= 0.5},
                     ],
                     "output_sha256": out_sha,
                     "strip_sha256": strip_sha,

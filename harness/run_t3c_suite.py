@@ -176,6 +176,9 @@ def run_t3c_suite(
             },
         }
 
+        # Phase 1: Execute ALL candidate backends' timed trials BEFORE generating Cycles references
+        # so NO backend's cold trials are ever pre-warmed by reference rendering.
+        backend_states: list[dict[str, Any]] = []
         for backend in backends:
             subtrack = "raster-realtime" if backend == "EEVEE" else "pt-undenoised"
             variant = f"{backend.lower()}-{subtrack}-{samples}spp"
@@ -186,69 +189,80 @@ def run_t3c_suite(
             )
             print(f"\n=== Track 3C Galleon Ocean World: {engine_name} {bver} {variant} ===", flush=True)
 
-            def _run_render(frames: int, tag: str, isolate_cache: bool = False) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
-                odir = tmp / f"{backend}_{tag}"
+            def _run_render(frames: int, tag: str, isolate_cache: bool = False, _backend: str = backend) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
+                odir = tmp / f"{_backend}_{tag}"
                 cmd = [
                     blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
                     "--python", str(ADAPTER), "--",
                     "--spec", str(SPEC_PATH),
                     "--blend", str(blend),
                     "--out-dir", str(odir),
-                    "--backend", backend,
+                    "--backend", _backend,
                     "--samples", str(samples),
                     "--frames", str(frames),
                 ]
                 run_env = None
                 if isolate_cache:
-                    cdir = tmp / f"cache_{backend}_{tag}"
+                    cdir = tmp / f"cache_{_backend}_{tag}"
                     cdir.mkdir(parents=True, exist_ok=True)
                     run_env = dict(os.environ)
                     run_env["BLENDER_USER_CACHE"] = str(cdir)
                 res = run_timed_subprocess(cmd, env=run_env, timeout_s=900)
-                mkv = tmp / f"{backend}_{tag}.mkv"
-                mp4 = tmp / f"{backend}_{tag}.mp4"
+                mkv = tmp / f"{_backend}_{tag}.mkv"
+                mp4 = tmp / f"{_backend}_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
                 if res["returncode"] == 0 and not res["timed_out"]:
-                    _png_seq_to_ffv1(odir, mkv, fps=fps)
-                    enc_res = encode_canonical_x264(mkv, mp4)
-                    if enc_res["returncode"] != 0 or enc_res["timed_out"]:
-                        res["returncode"] = enc_res["returncode"] or 1
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps)
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
                 return res, mkv, mp4, enc_res
 
-            cold_mp4s: list[Path] = []
-            warm_mp4s: list[Path] = []
-            short_mp4s: list[Path] = []
-            cold_enc_s: list[float] = []
-            warm_enc_s: list[float] = []
-            enc_records: list[dict[str, Any]] = []
-            gated_evals_long: list[dict[str, Any]] = []
-            gated_evals_short: list[dict[str, Any]] = []
+            cold_mp4s_by_idx: dict[int, Path] = {}
+            warm_mp4s_by_idx: dict[int, Path] = {}
+            short_mp4s_by_idx: dict[int, Path] = {}
+            cold_enc_by_idx: dict[int, float] = {}
+            warm_enc_by_idx: dict[int, float] = {}
+            cold_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
+            warm_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
 
-            def _record_enc(enc_res: dict[str, Any] | None) -> float:
+            def _make_enc_rec(enc_res: dict[str, Any] | None, run_idx: int) -> tuple[float, dict[str, Any]]:
                 if enc_res is None:
-                    enc_records.append({
-                        "instance_idx": 0, "run_idx": len(enc_records), "value_s": 0.0,
-                        "valid": False, "invalid_reason": "render_failed",
+                    return 0.0, {
+                        "instance_idx": 0, "run_idx": run_idx, "value_s": 0.0,
+                        "valid": False, "invalid_reason": "render_or_encode_failed",
                         "canary_drift_pct": None, "steal_pct": None,
-                    })
-                    return 0.0
-                ok_enc = (enc_res["returncode"] == 0 and not enc_res["timed_out"])
-                enc_records.append({
-                    "instance_idx": 0, "run_idx": len(enc_records),
+                    }
+                ok_enc = (enc_res["returncode"] == 0 and not enc_res.get("timed_out"))
+                reason = None if ok_enc else ("timeout" if enc_res.get("timed_out") else f"rc={enc_res['returncode']}")
+                return float(enc_res["elapsed_s"]), {
+                    "instance_idx": 0, "run_idx": run_idx,
                     "value_s": round(float(enc_res["elapsed_s"]), 5),
                     "valid": ok_enc,
-                    "invalid_reason": None if ok_enc else f"rc={enc_res['returncode']}",
+                    "invalid_reason": reason,
                     "canary_drift_pct": round(float(enc_res["canary_drift_pct"]), 4),
                     "steal_pct": enc_res["steal_pct"],
-                })
-                return float(enc_res["elapsed_s"])
+                }
 
             def _cold(idx: int) -> dict[str, Any]:
                 r, _, mp4, enc_res = _run_render(long_frames, f"cold_{idx}", isolate_cache=True)
-                es = _record_enc(enc_res)
-                cold_enc_s.append(es)
+                es, erec = _make_enc_rec(enc_res, idx)
+                cold_enc_by_idx[idx] = es
+                cold_enc_rec_by_idx[idx] = erec
                 if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
-                    cold_mp4s.append(mp4)
+                    cold_mp4s_by_idx[idx] = mp4
                 return r
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
@@ -263,10 +277,11 @@ def run_t3c_suite(
 
                 def _warm(idx: int) -> dict[str, Any]:
                     r, _, mp4, enc_res = _run_render(long_frames, f"warm_{idx}")
-                    es = _record_enc(enc_res)
-                    warm_enc_s.append(es)
+                    es, erec = _make_enc_rec(enc_res, idx)
+                    warm_enc_by_idx[idx] = es
+                    warm_enc_rec_by_idx[idx] = erec
                     if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
-                        warm_mp4s.append(mp4)
+                        warm_mp4s_by_idx[idx] = mp4
                     return r
 
                 warm_runs, rss_warm = execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
@@ -278,29 +293,85 @@ def run_t3c_suite(
                 def _short(idx: int) -> dict[str, Any]:
                     r, _, mp4, _ = _run_render(short_frames, f"short_{idx}")
                     if r["returncode"] == 0 and not r["timed_out"] and mp4.exists():
-                        short_mp4s.append(mp4)
+                        short_mp4s_by_idx[idx] = mp4
                     return r
 
                 short_runs, rss_short = execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
                 fatal_fault = has_fatal_trial_fault(short_runs)
 
-            # Render references AFTER candidate timed trials so cold runs are never pre-warmed by reference rendering
             if not fatal_fault:
-                r_long, r_short = _ensure_refs()
-                for mp4 in cold_mp4s + warm_mp4s:
-                    gated_evals_long.append(compute_track1_metrics(mp4, r_long, parity_spec, check_container_tags=True))
-                for mp4 in short_mp4s:
-                    gated_evals_short.append(compute_track1_metrics(mp4, r_short, parity_spec, check_container_tags=True))
-
                 r_da, _, mp4_a, _ = _run_render(short_frames, "det_a")
                 r_db, _, mp4_b, _ = _run_render(short_frames, "det_b")
-                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and mp4_a.exists() and mp4_b.exists():
+                if r_da["returncode"] == 0 and r_db["returncode"] == 0 and not r_da.get("timed_out") and not r_db.get("timed_out") and mp4_a.exists() and mp4_b.exists():
                     det = compute_video_determinism(mp4_a, mp4_b, threshold=det_thresh)
                 else:
                     fatal_fault = "timeout" if (r_da.get("timed_out") or r_db.get("timed_out")) else "dnf"
                     det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
             else:
                 det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+
+            # Retain ONLY valid-trial outputs & encode offsets so environmental replacement retries never corrupt counts
+            cold_mp4s = [cold_mp4s_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_mp4s_by_idx]
+            warm_mp4s = [warm_mp4s_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_mp4s_by_idx]
+            short_mp4s = [short_mp4s_by_idx[r["run_idx"]] for r in short_runs if r["valid"] and r["run_idx"] in short_mp4s_by_idx]
+            cold_enc_s = [cold_enc_by_idx.get(r["run_idx"], 0.0) for r in cold_runs]
+            warm_enc_s = [warm_enc_by_idx.get(r["run_idx"], 0.0) for r in warm_runs]
+            enc_records = [
+                cold_enc_rec_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_enc_rec_by_idx
+            ] + [
+                warm_enc_rec_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_enc_rec_by_idx
+            ]
+            for i_e, er in enumerate(enc_records):
+                er["run_idx"] = i_e
+
+            backend_states.append({
+                "backend": backend,
+                "subtrack": subtrack,
+                "variant": variant,
+                "cold_runs": cold_runs,
+                "warm_runs": warm_runs,
+                "short_runs": short_runs,
+                "rss_cold": rss_cold,
+                "rss_warm": rss_warm,
+                "rss_short": rss_short,
+                "cold_enc_s": cold_enc_s,
+                "warm_enc_s": warm_enc_s,
+                "enc_records": enc_records,
+                "cold_mp4s": cold_mp4s,
+                "warm_mp4s": warm_mp4s,
+                "short_mp4s": short_mp4s,
+                "det": det,
+                "fatal_fault": fatal_fault,
+            })
+
+        # Phase 2: Generate converged Cycles references AFTER all backends finish timed trials, then score parity & write receipts
+        for st in backend_states:
+            backend = st["backend"]
+            subtrack = st["subtrack"]
+            variant = st["variant"]
+            cold_runs = st["cold_runs"]
+            warm_runs = st["warm_runs"]
+            short_runs = st["short_runs"]
+            rss_cold = st["rss_cold"]
+            rss_warm = st["rss_warm"]
+            rss_short = st["rss_short"]
+            cold_enc_s = st["cold_enc_s"]
+            warm_enc_s = st["warm_enc_s"]
+            enc_records = st["enc_records"]
+            cold_mp4s = st["cold_mp4s"]
+            warm_mp4s = st["warm_mp4s"]
+            short_mp4s = st["short_mp4s"]
+            det = st["det"]
+            fatal_fault = st["fatal_fault"]
+
+            gated_evals_long: list[dict[str, Any]] = []
+            gated_evals_short: list[dict[str, Any]] = []
+            if not fatal_fault:
+                r_long, r_short = _ensure_refs()
+                for mp4 in cold_mp4s + warm_mp4s:
+                    gated_evals_long.append(compute_track1_metrics(mp4, r_long, parity_spec, check_container_tags=True))
+                for mp4 in short_mp4s:
+                    gated_evals_short.append(compute_track1_metrics(mp4, r_short, parity_spec, check_container_tags=True))
 
             expected_long = 8
             expected_short = 3

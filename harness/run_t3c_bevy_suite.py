@@ -127,17 +127,26 @@ def run_bevy_t3c_suite(
             ]
             return run_timed_subprocess(cmd, cwd=REPO_ROOT, timeout_s=300)
 
-        def _eval_and_encode(png_dir: Path, tag: str, ref_mkv: Path) -> tuple[dict[str, Any], Path]:
+        def _eval_and_encode(png_dir: Path, tag: str, ref_mkv: Path) -> tuple[dict[str, Any] | None, Path, bool, bool]:
             mkv = tmp / f"{tag}.mkv"
             mp4 = tmp / f"{tag}.mp4"
-            _png_seq_to_ffv1(png_dir, mkv, fps=fps)
-            enc = encode_canonical_x264(mkv, mp4)
+            try:
+                _png_seq_to_ffv1(png_dir, mkv, fps=fps)
+                enc = encode_canonical_x264(mkv, mp4)
+            except subprocess.TimeoutExpired:
+                return None, mp4, False, True
+            except Exception:
+                return None, mp4, False, False
+            if enc.get("timed_out"):
+                return {"encode": enc, "eval": None}, mp4, False, True
+            if enc["returncode"] != 0 or not mp4.exists():
+                return {"encode": enc, "eval": None}, mp4, False, False
             ev = compute_track1_metrics(mp4, ref_mkv, parity_spec, harness_nonce=b"0" * 32)
-            return {"encode": enc, "eval": ev}, mp4
+            return {"encode": enc, "eval": ev}, mp4, True, False
 
-        cold_enc: list[dict[str, Any]] = []
+        cold_packs_by_idx: dict[int, tuple[dict[str, Any], Path]] = {}
         def _cold(idx: int) -> dict[str, Any]:
-            nonlocal last_mp4, any_err, any_timeout
+            nonlocal any_err, any_timeout
             pdir = tmp / f"cold_{idx}"
             res = _exec_bevy(pdir, long_frames)
             if res.get("timed_out"):
@@ -147,19 +156,28 @@ def run_bevy_t3c_suite(
                 any_err = True
                 fail_notes.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
             else:
-                pack, mp4 = _eval_and_encode(pdir, f"cold_{idx}", ref_long)
-                gated_long.append(pack["eval"])
-                cold_enc.append(pack["encode"])
-                last_mp4 = mp4
+                pack, mp4, enc_ok, enc_to = _eval_and_encode(pdir, f"cold_{idx}", ref_long)
+                if not enc_ok or pack is None:
+                    any_err = True
+                    if enc_to:
+                        any_timeout = True
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        fail_notes.append(f"cold_{idx}:encode_timeout")
+                    else:
+                        res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                        fail_notes.append(f"cold_{idx}:encode_rc={res['returncode']}")
+                else:
+                    cold_packs_by_idx[idx] = (pack, mp4)
             return res
 
         cold_runs, rss_cold = execute_trials_with_noise_gate(_cold, n_target=3, telemetry_mode=telemetry_mode)
         if not any_err:
             _exec_bevy(tmp / "warmup", long_frames)
 
-        warm_enc: list[dict[str, Any]] = []
+        warm_packs_by_idx: dict[int, tuple[dict[str, Any], Path]] = {}
         def _warm(idx: int) -> dict[str, Any]:
-            nonlocal last_mp4, any_err, any_timeout
+            nonlocal any_err, any_timeout
             pdir = tmp / f"warm_{idx}"
             res = _exec_bevy(pdir, long_frames)
             if res.get("timed_out"):
@@ -169,15 +187,24 @@ def run_bevy_t3c_suite(
                 any_err = True
                 fail_notes.append(f"warm_{idx}:rc={res['returncode']}")
             else:
-                pack, mp4 = _eval_and_encode(pdir, f"warm_{idx}", ref_long)
-                gated_long.append(pack["eval"])
-                warm_enc.append(pack["encode"])
-                last_mp4 = mp4
+                pack, mp4, enc_ok, enc_to = _eval_and_encode(pdir, f"warm_{idx}", ref_long)
+                if not enc_ok or pack is None:
+                    any_err = True
+                    if enc_to:
+                        any_timeout = True
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        fail_notes.append(f"warm_{idx}:encode_timeout")
+                    else:
+                        res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                        fail_notes.append(f"warm_{idx}:encode_rc={res['returncode']}")
+                else:
+                    warm_packs_by_idx[idx] = (pack, mp4)
             return res
 
         warm_runs, rss_warm = ([], 0.0) if any_err else execute_trials_with_noise_gate(_warm, n_target=5, telemetry_mode=telemetry_mode)
 
-        short_enc: list[dict[str, Any]] = []
+        short_packs_by_idx: dict[int, dict[str, Any]] = {}
         def _short(idx: int) -> dict[str, Any]:
             nonlocal any_err, any_timeout
             pdir = tmp / f"short_{idx}"
@@ -189,9 +216,19 @@ def run_bevy_t3c_suite(
                 any_err = True
                 fail_notes.append(f"short_{idx}:rc={res['returncode']}")
             else:
-                pack, _ = _eval_and_encode(pdir, f"short_{idx}", ref_short)
-                gated_short.append(pack["eval"])
-                short_enc.append(pack["encode"])
+                pack, _, enc_ok, enc_to = _eval_and_encode(pdir, f"short_{idx}", ref_short)
+                if not enc_ok or pack is None:
+                    any_err = True
+                    if enc_to:
+                        any_timeout = True
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        fail_notes.append(f"short_{idx}:encode_timeout")
+                    else:
+                        res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                        fail_notes.append(f"short_{idx}:encode_rc={res['returncode']}")
+                else:
+                    short_packs_by_idx[idx] = pack
             return res
 
         short_runs, rss_short = ([], 0.0) if any_err else execute_trials_with_noise_gate(_short, n_target=3, telemetry_mode=telemetry_mode)
@@ -201,9 +238,15 @@ def run_bevy_t3c_suite(
             da_res = _exec_bevy(tmp / "det_a", short_frames)
             db_res = _exec_bevy(tmp / "det_b", short_frames)
             if da_res["returncode"] == 0 and db_res["returncode"] == 0 and not da_res.get("timed_out") and not db_res.get("timed_out"):
-                _, det_a_mp4 = _eval_and_encode(tmp / "det_a", "det_a", ref_short)
-                _, det_b_mp4 = _eval_and_encode(tmp / "det_b", "det_b", ref_short)
-                det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+                _, det_a_mp4, ok_a, to_a = _eval_and_encode(tmp / "det_a", "det_a", ref_short)
+                _, det_b_mp4, ok_b, to_b = _eval_and_encode(tmp / "det_b", "det_b", ref_short)
+                if ok_a and ok_b:
+                    det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+                else:
+                    any_err = True
+                    if to_a or to_b:
+                        any_timeout = True
+                    det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
             else:
                 any_err = True
                 if da_res.get("timed_out") or db_res.get("timed_out"):
@@ -211,6 +254,17 @@ def run_bevy_t3c_suite(
                 det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
         else:
             det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
+
+        cold_enc = [cold_packs_by_idx[r["run_idx"]][0]["encode"] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+        warm_enc = [warm_packs_by_idx[r["run_idx"]][0]["encode"] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+        gated_long = (
+            [cold_packs_by_idx[r["run_idx"]][0]["eval"] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+            + [warm_packs_by_idx[r["run_idx"]][0]["eval"] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+        )
+        gated_short = [short_packs_by_idx[r["run_idx"]]["eval"] for r in short_runs if r["valid"] and r["run_idx"] in short_packs_by_idx]
+        valid_warm_media = [warm_packs_by_idx[r["run_idx"]][1] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+        valid_cold_media = [cold_packs_by_idx[r["run_idx"]][1] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+        last_mp4 = valid_warm_media[-1] if valid_warm_media else (valid_cold_media[-1] if valid_cold_media else None)
 
         def _combine(rr: list[dict[str, Any]], er: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out = []
@@ -224,7 +278,7 @@ def run_bevy_t3c_suite(
             return out
 
         enc_stat_runs = [
-            {"instance_idx": 0, "run_idx": i, "value_s": round(float(e["elapsed_s"]), 5), "valid": e["returncode"] == 0, "invalid_reason": None, "canary_drift_pct": e.get("canary_drift_pct"), "steal_pct": e.get("steal_pct")}
+            {"instance_idx": 0, "run_idx": i, "value_s": round(float(e["elapsed_s"]), 5), "valid": e["returncode"] == 0 and not e.get("timed_out"), "invalid_reason": None, "canary_drift_pct": e.get("canary_drift_pct"), "steal_pct": e.get("steal_pct")}
             for i, e in enumerate(warm_enc)
         ]
         render_only_stats = aggregate_timing_stats(warm_runs, min_valid=5)
@@ -232,14 +286,15 @@ def run_bevy_t3c_suite(
         cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
         cold_total_stats = aggregate_timing_stats(_combine(cold_runs, cold_enc), min_valid=3)
         warm_iter_stats = aggregate_timing_stats(_combine(warm_runs, warm_enc), min_valid=5)
-        short_total_stats = aggregate_timing_stats(_combine(short_runs, short_enc), min_valid=3)
+        short_render_stats = aggregate_timing_stats(short_runs, min_valid=3)
 
+        # Render-phase slope uses render-only timings (consistent with Blender & Baku Track 3C runners)
         slope = compute_steady_slope(
             short_frames,
-            short_total_stats["median"],
+            short_render_stats["median"],
             long_frames,
-            warm_iter_stats["median"],
-            status="ok" if (short_total_stats["status"] == "ok" and warm_iter_stats["status"] == "ok") else "noisy_invalid",
+            render_only_stats["median"],
+            status="ok" if (short_render_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
         )
 
         all_long_ok = bool(gated_long) and all(ev["passed"] for ev in gated_long)
@@ -254,7 +309,7 @@ def run_bevy_t3c_suite(
             status = "dnf"
         elif not passed:
             status = "parity_fail"
-        elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_total_stats, slope):
+        elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_render_stats, slope):
             status = "noisy_invalid"
         else:
             status = "ok"

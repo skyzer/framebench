@@ -31,26 +31,37 @@ import trimesh
 from harness.cost_model import compute_cloud_usd_per_1k_min
 from harness.parity import compute_track2_cad_parity, sha256_file
 from harness.run_t2b_turbofan import (
+    CANONICAL_REPEAT,
     PIPE_FILE,
     SPEC_ID,
+    _cross_engine_topology_ok,
+    _geomean_ms,
     _render_turbofan_audit_strip,
 )
 
 
-def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
-    """Verify per-assembly watertightness across both single-primitive and multi-primitive glTF 2.0 .glb exports."""
+def _inspect_glb_watertight(glb: Path) -> tuple[int, int, int, dict[str, int]]:
+    """Verify per-assembly watertightness and connected components across single- and multi-primitive glTF .glb exports."""
     sc = trimesh.load(str(glb))
     if not isinstance(sc, trimesh.Scene):
-        sc.merge_vertices(merge_tex=True, merge_norm=True)
-        return 1, (1 if sc.is_watertight else 0)
+        m = sc.copy()
+        m.merge_vertices(merge_tex=True, merge_norm=True)
+        cc = len(m.split(only_watertight=False))
+        return 1, (1 if m.is_watertight else 0), cc, {"mesh": cc}
     # Fast path: standard 1-primitive-per-assembly glTF (Bob, Sculta, Blender, CadQuery, build123d)
     if len(sc.geometry) <= 64:
         wt = 0
-        for m in sc.geometry.values():
+        total_cc = 0
+        per_part_cc: dict[str, int] = {}
+        for name, g in sc.geometry.items():
+            m = g.copy()
             m.merge_vertices(merge_tex=True, merge_norm=True)
             if m.is_watertight:
                 wt += 1
-        return len(sc.geometry), wt
+            cc = len(m.split(only_watertight=False))
+            per_part_cc[str(name)] = cc
+            total_cc += cc
+        return len(sc.geometry), wt, total_cc, per_part_cc
 
     # Multi-primitive glTF path (e.g., Vork exports each mesh node as N primitives sharing one mesh index)
     raw = glb.read_bytes()
@@ -78,6 +89,8 @@ def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
 
     mesh_nodes = [n for n in gltf.get("nodes", []) if "mesh" in n]
     wt = 0
+    total_cc = 0
+    per_part_cc = {}
     for node in mesh_nodes:
         mesh_def = gltf["meshes"][node["mesh"]]
         v_list, f_list = [], []
@@ -97,7 +110,10 @@ def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
         m.merge_vertices(merge_tex=True, merge_norm=True)
         if m.is_watertight:
             wt += 1
-    return len(mesh_nodes), wt
+        cc = len(m.split(only_watertight=False))
+        per_part_cc[str(node.get("name", f"node_{node['mesh']}"))] = cc
+        total_cc += cc
+    return len(mesh_nodes), wt, total_cc, per_part_cc
 from harness.runner import (
     HARNESS_VERSION,
     aggregate_timing_stats,
@@ -136,21 +152,25 @@ def _detect_pkg_version(py_bin: str, pkg: str) -> str:
     return out
 
 
-def _detect_occt_version(py_bin: str) -> str:
+def _detect_occt_version(py_bin: str) -> tuple[str, str]:
+    """Return (version, source) distinguishing live OCP Standard_Version from Python package metadata."""
     code = (
         "import importlib.metadata as m\n"
         "try:\n"
         "    from OCP.Standard import Standard_Version\n"
-        "    print(Standard_Version.String_s())\n"
+        "    print('Standard_Version|' + Standard_Version.String_s())\n"
         "except Exception:\n"
         "    for p in ('cadquery-ocp', 'ocp'):\n"
         "        try:\n"
-        "            print(m.version(p)); break\n"
+        "            print(f'pkg:{p}|' + m.version(p)); break\n"
         "        except Exception:\n"
         "            pass\n"
     )
     out = subprocess.check_output([py_bin, "-c", code], text=True).strip()
-    return out or "unknown"
+    if "|" in out:
+        src, ver = out.split("|", 1)
+        return ver.strip() or "unknown", src.strip()
+    return out or "unknown", "unknown"
 
 
 def _read_adapter_tessellation(script: Path) -> tuple[float, float]:
@@ -190,13 +210,17 @@ def run_cad_engine(
     env: dict[str, Any],
     network_isolated: bool = False,
 ) -> Path:
+    if repeat != CANONICAL_REPEAT:
+        raise ValueError(
+            f"T2-B canonical subtracks ({exec_mode}) require repeat={CANONICAL_REPEAT}, got repeat={repeat}."
+        )
     arch = env["arch"]
     subtrack = "cold-cli-10-builds" if exec_mode == "cold_cli" else "warm-batch-10-builds"
 
     if engine_name == "cadquery":
         assert occt_python is not None
         ver = _detect_pkg_version(occt_python, "cadquery")
-        occt_ver = _detect_occt_version(occt_python)
+        occt_ver, occt_src = _detect_occt_version(occt_python)
         script = REPO_ROOT / "engines" / "cadquery" / "turbofan_cadquery.py"
         tol, ang = _read_adapter_tessellation(script)
         variant = f"{arch}-occt-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
@@ -205,6 +229,7 @@ def run_cad_engine(
         commit_ref = None
         flags = [
             f"kernel=OCCT-{occt_ver}-shared-with-build123d",
+            f"occt_source={occt_src}",
             f"mode={exec_mode}",
             f"repeat={repeat}",
             f"tol={tol}",
@@ -213,7 +238,7 @@ def run_cad_engine(
     elif engine_name == "build123d":
         assert occt_python is not None
         ver = _detect_pkg_version(occt_python, "build123d")
-        occt_ver = _detect_occt_version(occt_python)
+        occt_ver, occt_src = _detect_occt_version(occt_python)
         script = REPO_ROOT / "engines" / "build123d" / "turbofan_build123d.py"
         tol, ang = _read_adapter_tessellation(script)
         variant = f"{arch}-occt-{'cold-cli-10' if exec_mode == 'cold_cli' else 'warm-batch-10'}"
@@ -222,6 +247,7 @@ def run_cad_engine(
         commit_ref = None
         flags = [
             f"kernel=OCCT-{occt_ver}-shared-with-cadquery",
+            f"occt_source={occt_src}",
             f"mode={exec_mode}",
             f"repeat={repeat}",
             f"tol={tol}",
@@ -246,60 +272,63 @@ def run_cad_engine(
 
     workdir = Path(tempfile.mkdtemp(prefix=f"fb_t2b_{engine_name}_"))
 
-    if engine_name in ("cadquery", "build123d"):
-        assert occt_python is not None
-        rss_cmd = [occt_python, str(script), "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
-    else:
-        assert vork_bin is not None
-        rss_cmd = [os.sys.executable, str(script), "--vork-bin", vork_bin, "--out", str(workdir / "_rss.glb"), "--repeat", "1"]
-    rep_rss_mb = _measure_rss_mb(rss_cmd)
-
-    def run_sweep(sweep_dir: Path) -> tuple[dict[str, Any], list[Path]]:
+    def run_sweep(sweep_dir: Path, n_builds: int = repeat) -> tuple[dict[str, Any], list[Path], list[float]]:
         sweep_dir.mkdir(parents=True, exist_ok=True)
         pre_canary = run_micro_canary()
         t0 = time.perf_counter_ns()
         rc_any = 0
         timed_out = False
         produced: list[Path] = []
+        per_build_s: list[float] = []
         try:
             if engine_name == "vork":
                 assert vork_bin is not None
-                for i in range(repeat):
+                for i in range(n_builds):
                     dst = sweep_dir / f"turbofan_{i:02d}.glb"
+                    bt0 = time.perf_counter_ns()
                     p = subprocess.run(
                         [os.sys.executable, str(script), "--vork-bin", vork_bin, "--out", str(dst), "--repeat", "1"],
                         cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
                     )
+                    per_build_s.append((time.perf_counter_ns() - bt0) / 1e9)
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
                     produced.append(dst)
             elif exec_mode == "cold_cli":
                 assert occt_python is not None
-                for i in range(repeat):
+                for i in range(n_builds):
                     dst = sweep_dir / f"turbofan_{i:02d}.glb"
+                    bt0 = time.perf_counter_ns()
                     p = subprocess.run(
                         [occt_python, str(script), "--out", str(dst), "--repeat", "1"],
                         cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180,
                     )
+                    per_build_s.append((time.perf_counter_ns() - bt0) / 1e9)
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
                     produced.append(dst)
             else:
                 assert occt_python is not None
-                base_out = sweep_dir / "turbofan.glb"
+                base_out = sweep_dir / ("turbofan_00.glb" if n_builds == 1 else "turbofan.glb")
                 p = subprocess.run(
-                    [occt_python, str(script), "--out", str(base_out), "--repeat", str(repeat)],
+                    [occt_python, str(script), "--out", str(base_out), "--repeat", str(n_builds)],
                     cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300,
                 )
                 rc_any = p.returncode
                 if rc_any == 0:
-                    produced = [sweep_dir / f"turbofan_{i:02d}.glb" for i in range(repeat)]
+                    if n_builds == 1:
+                        if base_out.exists():
+                            produced = [base_out]
+                    else:
+                        produced = [sweep_dir / f"turbofan_{i:02d}.glb" for i in range(n_builds) if (sweep_dir / f"turbofan_{i:02d}.glb").exists()]
         except subprocess.TimeoutExpired:
             rc_any = 124
             timed_out = True
         elapsed_s = (time.perf_counter_ns() - t0) / 1e9
+        if exec_mode == "warm_batch" and rc_any == 0 and n_builds > 0:
+            per_build_s = [elapsed_s / float(n_builds)]
         post_canary = run_micro_canary()
         drift = abs(post_canary - pre_canary) / max(pre_canary, 1e-6) * 100.0
         return (
@@ -307,67 +336,108 @@ def run_cad_engine(
                 "returncode": rc_any,
                 "timed_out": timed_out,
                 "elapsed_s": elapsed_s,
-                "peak_rss_mb": rep_rss_mb,
+                "peak_rss_mb": 0.0,
                 "canary_drift_pct": drift,
                 "steal_pct": None,
             },
             produced,
+            per_build_s,
         )
 
-    cold_outputs: list[Path] = []
-    warm_outputs: list[Path] = []
+    cold_by_idx: dict[int, list[Path]] = {}
+    warm_by_idx: dict[int, list[Path]] = {}
+    short_by_idx: dict[int, list[Path]] = {}
+    warm_durs_by_idx: dict[int, list[float]] = {}
 
     def _cold_fn(idx: int) -> dict[str, Any]:
-        res, glbs = run_sweep(workdir / f"cold_{idx}")
-        if res["returncode"] == 0:
-            cold_outputs.extend(glbs)
+        res, glbs, _ = run_sweep(workdir / f"cold_{idx}", n_builds=repeat)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == repeat:
+            cold_by_idx[idx] = glbs
         return res
 
     def _warm_fn(idx: int) -> dict[str, Any]:
-        res, glbs = run_sweep(workdir / f"warm_{idx}")
-        if res["returncode"] == 0:
-            warm_outputs.extend(glbs)
+        res, glbs, bdurs = run_sweep(workdir / f"warm_{idx}", n_builds=repeat)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == repeat:
+            warm_by_idx[idx] = glbs
+            warm_durs_by_idx[idx] = bdurs
         return res
 
+    def _short_fn(idx: int) -> dict[str, Any]:
+        res, glbs, _ = run_sweep(workdir / f"short_{idx}", n_builds=1)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == 1:
+            short_by_idx[idx] = glbs
+        return res
+
+    # Execute cold trials FIRST before any RSS sample or warmup
     cold_runs, rss_cold = execute_trials_with_noise_gate(_cold_fn, n_target=3, telemetry_mode="bare_metal_sensors")
     fatal_fault = has_fatal_trial_fault(cold_runs)
     warm_runs: list[dict[str, Any]] = []
+    short_runs: list[dict[str, Any]] = []
     rss_warm = 0.0
+    rss_short = 0.0
+    rep_rss_mb = 0.0
     if not fatal_fault:
-        run_sweep(workdir / "warmup")
+        run_sweep(workdir / "warmup", n_builds=repeat)
         warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_fn, n_target=5, telemetry_mode="bare_metal_sensors")
         fatal_fault = has_fatal_trial_fault(warm_runs)
+    if not fatal_fault:
+        short_runs, rss_short = execute_trials_with_noise_gate(_short_fn, n_target=3, telemetry_mode="bare_metal_sensors")
+        fatal_fault = has_fatal_trial_fault(short_runs)
+    if not fatal_fault:
+        if engine_name in ("cadquery", "build123d"):
+            assert occt_python is not None
+            rss_cmd = [occt_python, str(script), "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
+        else:
+            assert vork_bin is not None
+            rss_cmd = [os.sys.executable, str(script), "--vork-bin", vork_bin, "--out", str(workdir / "_rss.glb"), "--repeat", "1"]
+        rep_rss_mb = _measure_rss_mb(rss_cmd)
+
+    cold_outputs = [g for r in cold_runs if r["valid"] for g in cold_by_idx.get(r["run_idx"], [])]
+    warm_outputs = [g for r in warm_runs if r["valid"] for g in warm_by_idx.get(r["run_idx"], [])]
+    short_outputs = [g for r in short_runs if r["valid"] for g in short_by_idx.get(r["run_idx"], [])]
+    warm_build_durs = [d for r in warm_runs if r["valid"] for d in warm_durs_by_idx.get(r["run_idx"], [])]
+    all_outputs = cold_outputs + warm_outputs + short_outputs
+    expected_total = (3 + 5) * repeat + 3
 
     cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
     warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
-    all_outputs = cold_outputs + warm_outputs
-    expected_total = (3 + 5) * repeat
+    short_stats = aggregate_timing_stats(short_runs, min_valid=3)
+    from harness.runner import compute_steady_slope
+    slope = compute_steady_slope(
+        1,
+        short_stats["median"],
+        repeat,
+        warm_stats["median"],
+        status="ok" if (short_stats["status"] == "ok" and warm_stats["status"] == "ok") else "noisy_invalid",
+    )
 
-    def _mval(pdict: dict[str, Any], name: str) -> float:
-        for m in pdict.get("metrics", []):
-            if m["name"] == name:
-                return float(m["value"])
-        return 0.0
-
-    # Gate EVERY produced GLB across all 8 timed sweeps (80/80) using UNROUNDED geometry metrics
+    # Gate EVERY produced GLB across all timed sweeps (83/83 = 30 cold + 50 warm + 3 short) using UNROUNDED geometry metrics
     if all_outputs and not fatal_fault:
         rep_glb = warm_outputs[0] if warm_outputs else cold_outputs[0]
         rep_sha: str | None = sha256_file(rep_glb)
-        n_geoms_ref, wt_min = _inspect_glb_watertight(rep_glb)
+        n_geoms_ref, wt_min, rep_cc, rep_part_cc = _inspect_glb_watertight(rep_glb)
         all_hashes_equal = True
         self_h99_max = 0.0
         self_ch_max = 0.0
         self_vol_max = 0.0
+        self_topo_ok = True
         for p in all_outputs:
             if sha256_file(p) == rep_sha:
                 continue
             all_hashes_equal = False
-            n_g, n_wt = _inspect_glb_watertight(p)
+            n_g, n_wt, p_cc, _ = _inspect_glb_watertight(p)
             wt_min = min(wt_min, n_wt)
             sp = compute_track2_cad_parity(p, rep_glb)
             self_h99_max = max(self_h99_max, float(sp["raw_hausdorff99_diag_pct"]))
             self_ch_max = max(self_ch_max, float(sp["raw_chamfer_diag_pct"]))
             self_vol_max = max(self_vol_max, float(sp["raw_volume_err_pct"]))
+            if (
+                sp["connected_components"] != sp["ref_connected_components"]
+                or sp["euler_number"] != sp["ref_euler_number"]
+                or p_cc != rep_cc
+                or n_g != 19
+            ):
+                self_topo_ok = False
 
         if all_hashes_equal:
             det = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
@@ -376,7 +446,12 @@ def run_cad_engine(
                 "metric": "chamfer_diag_pct",
                 "value": round(self_ch_max, 8),
                 "threshold": 1e-6,
-                "passed": (self_ch_max <= 1e-6 and self_h99_max <= 1e-4 and self_vol_max <= 1e-4),
+                "passed": bool(
+                    self_topo_ok
+                    and self_ch_max <= 1e-6
+                    and self_h99_max <= 1e-6
+                    and self_vol_max <= 1e-6
+                ),
             }
 
         cross = compute_track2_cad_parity(rep_glb, ref_glb)
@@ -386,12 +461,21 @@ def run_cad_engine(
         h99_val = round(h99_raw, 4)
         ch_ok = ch_raw <= 1.0
         h99_ok = h99_raw <= 3.5
+        cc_ok = _cross_engine_topology_ok(
+            engine_name,
+            int(cross["connected_components"]),
+            int(cross["ref_connected_components"]),
+            rep_part_cc,
+        )
         all_wt = (wt_min == n_geoms_ref and n_geoms_ref == 19)
         all_gated = (len(all_outputs) == expected_total and expected_total > 0)
-        passed = all_wt and det["passed"] and ch_ok and h99_ok and all_gated
+        passed = bool(all_wt and det["passed"] and ch_ok and h99_ok and cc_ok and all_gated)
 
         parity_metrics = [
             {"name": "parts_watertight", "value": float(wt_min), "threshold": 19.0, "passed": all_wt},
+            {"name": "self_hausdorff99_diag_pct", "value": round(self_h99_max, 8), "threshold": 1e-6, "passed": self_h99_max <= 1e-6},
+            {"name": "self_volume_err_pct", "value": round(self_vol_max, 8), "threshold": 1e-6, "passed": self_vol_max <= 1e-6},
+            {"name": "connected_components", "value": float(cross["connected_components"]), "threshold": float(cross["ref_connected_components"]), "passed": cc_ok},
             {"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok},
             {"name": "hausdorff99_diag_pct", "value": h99_val, "threshold": 3.5, "passed": h99_ok},
         ]
@@ -411,7 +495,7 @@ def run_cad_engine(
         strip_sha = None
         strip_url = None
 
-    all_runs = cold_runs + warm_runs
+    all_runs = cold_runs + warm_runs + short_runs
     max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs) if all_runs else 0.0
     warm_med = float(warm_stats["median"])
 
@@ -420,7 +504,7 @@ def run_cad_engine(
         status = fatal_fault
     elif not passed:
         status = "parity_fail"
-    elif not all_timing_stats_ok(cold_stats, warm_stats):
+    elif not all_timing_stats_ok(cold_stats, warm_stats, short_stats, slope):
         status = "noisy_invalid"
 
     result = {
@@ -467,18 +551,10 @@ def run_cad_engine(
             "cold_total_s": cold_stats,
             "warm_iter_s": warm_stats,
             "render_only_s": warm_stats,
-            "steady_slope": {
-                "status": warm_stats["status"],
-                "short_frames": 1,
-                "short_median_s": round(warm_med / repeat, 5),
-                "long_frames": repeat,
-                "long_median_s": warm_med,
-                "steady_spf": round(warm_med / repeat, 5),
-                "steady_fps": round(repeat / max(warm_med, 1e-6), 2),
-            },
+            "steady_slope": slope,
         },
         "resources": {
-            "peak_rss_mb": max(rss_cold, rss_warm),
+            "peak_rss_mb": max(rss_cold, rss_warm, rss_short, rep_rss_mb),
             "peak_vram_mb": None,
             "install_size_mb": 0.0,
             "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(tier_id, warm_med, float(repeat)),
@@ -486,7 +562,7 @@ def run_cad_engine(
         "parity": {
             "passed": passed,
             "all_timed_runs_gated": all_gated,
-            "frame_coverage": f"{n_geoms_ref} sub-assemblies x {repeat} builds (gated {len(all_outputs)}/{expected_total} timed builds)",
+            "frame_coverage": f"{n_geoms_ref} sub-assemblies x {repeat} builds + 3x1 short (gated {len(all_outputs)}/{expected_total} timed builds)",
             "determinism": det,
             "max_dup_run": None,
             "metrics": parity_metrics,
@@ -499,7 +575,7 @@ def run_cad_engine(
                 "execution_mode": exec_mode,
                 "parts_total": n_geoms_ref,
                 "parts_watertight": wt_min,
-                "geomean_ms": round((warm_med / repeat) * 1000.0, 2),
+                "geomean_ms": _geomean_ms(warm_build_durs) if warm_build_durs else round((warm_med / repeat) * 1000.0, 2),
                 "max_hausdorff_diag_pct": h99_val,
             },
             "track3_3d": None,

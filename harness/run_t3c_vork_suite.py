@@ -256,18 +256,27 @@ def run_vork_t3c_suite(
                 ]
                 return run_timed_subprocess(cmd, cwd=REPO_ROOT, timeout_s=600)
 
-            def _eval_and_encode(png_dir: Path, tag: str, n_frames: int, ref_mkv: Path) -> tuple[dict[str, Any], Path, Path]:
+            def _eval_and_encode(png_dir: Path, tag: str, n_frames: int, ref_mkv: Path) -> tuple[dict[str, Any] | None, Path, Path, bool, bool]:
                 mkv = mdir / f"{tag}.mkv"
                 mp4 = mdir / f"{tag}.mp4"
-                _png_seq_to_ffv1(png_dir, mkv, fps=fps)
-                enc = encode_canonical_x264(mkv, mp4)
+                try:
+                    _png_seq_to_ffv1(png_dir, mkv, fps=fps)
+                    enc = encode_canonical_x264(mkv, mp4)
+                except subprocess.TimeoutExpired:
+                    return None, mkv, mp4, False, True
+                except Exception:
+                    return None, mkv, mp4, False, False
+                if enc.get("timed_out"):
+                    return {"encode": enc, "eval": None}, mkv, mp4, False, True
+                if enc["returncode"] != 0 or not mp4.exists():
+                    return {"encode": enc, "eval": None}, mkv, mp4, False, False
                 ev = compute_track1_metrics(mp4, ref_mkv, parity_spec, harness_nonce=b"0" * 32)
-                return {"encode": enc, "eval": ev}, mkv, mp4
+                return {"encode": enc, "eval": ev}, mkv, mp4, True, False
 
             # 3 cold runs (purging Vork caches every cold run)
-            cold_enc_runs: list[dict[str, Any]] = []
+            cold_packs_by_idx: dict[int, tuple[dict[str, Any], Path, Path]] = {}
             def _cold_trial(idx: int) -> dict[str, Any]:
-                nonlocal last_mp4, last_mkv, any_engine_error, any_timeout
+                nonlocal any_engine_error, any_timeout
                 pdir = mdir / f"cold_{idx}"
                 res = _exec_vork(pdir, long_frames, purge_cache=True)
                 if res.get("timed_out"):
@@ -278,10 +287,19 @@ def run_vork_t3c_suite(
                     any_engine_error = True
                     fail_notes.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
                 else:
-                    pack, mkv, mp4 = _eval_and_encode(pdir, f"cold_{idx}", long_frames, ref_long)
-                    gated_long.append(pack["eval"])
-                    cold_enc_runs.append(pack["encode"])
-                    last_mkv, last_mp4 = mkv, mp4
+                    pack, mkv, mp4, enc_ok, enc_to = _eval_and_encode(pdir, f"cold_{idx}", long_frames, ref_long)
+                    if not enc_ok or pack is None:
+                        any_engine_error = True
+                        if enc_to:
+                            any_timeout = True
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                            fail_notes.append(f"cold_{idx}:encode_timeout")
+                        else:
+                            res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                            fail_notes.append(f"cold_{idx}:encode_rc={res['returncode']}")
+                    else:
+                        cold_packs_by_idx[idx] = (pack, mkv, mp4)
                 return res
 
             cold_runs, rss_cold = execute_trials_with_noise_gate(_cold_trial, n_target=3, telemetry_mode=telemetry_mode)
@@ -292,9 +310,9 @@ def run_vork_t3c_suite(
                 _exec_vork(mdir / "warmup", long_frames, purge_cache=False)
 
             # 5 warm runs
-            warm_enc_runs: list[dict[str, Any]] = []
+            warm_packs_by_idx: dict[int, tuple[dict[str, Any], Path, Path]] = {}
             def _warm_trial(idx: int) -> dict[str, Any]:
-                nonlocal last_mp4, last_mkv, any_engine_error, any_timeout
+                nonlocal any_engine_error, any_timeout
                 pdir = mdir / f"warm_{idx}"
                 res = _exec_vork(pdir, long_frames, purge_cache=False)
                 if res.get("timed_out"):
@@ -305,10 +323,19 @@ def run_vork_t3c_suite(
                     any_engine_error = True
                     fail_notes.append(f"warm_{idx}:rc={res['returncode']}")
                 else:
-                    pack, mkv, mp4 = _eval_and_encode(pdir, f"warm_{idx}", long_frames, ref_long)
-                    gated_long.append(pack["eval"])
-                    warm_enc_runs.append(pack["encode"])
-                    last_mkv, last_mp4 = mkv, mp4
+                    pack, mkv, mp4, enc_ok, enc_to = _eval_and_encode(pdir, f"warm_{idx}", long_frames, ref_long)
+                    if not enc_ok or pack is None:
+                        any_engine_error = True
+                        if enc_to:
+                            any_timeout = True
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                            fail_notes.append(f"warm_{idx}:encode_timeout")
+                        else:
+                            res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                            fail_notes.append(f"warm_{idx}:encode_rc={res['returncode']}")
+                    else:
+                        warm_packs_by_idx[idx] = (pack, mkv, mp4)
                 return res
 
             warm_runs: list[dict[str, Any]] = []
@@ -318,7 +345,7 @@ def run_vork_t3c_suite(
                 print(f"  [warm render] {[round(r['value_s'], 2) for r in warm_runs]}", flush=True)
 
             # 3 short slope runs (6f)
-            short_enc_runs: list[dict[str, Any]] = []
+            short_packs_by_idx: dict[int, dict[str, Any]] = {}
             def _short_trial(idx: int) -> dict[str, Any]:
                 nonlocal any_engine_error, any_timeout
                 pdir = mdir / f"short_{idx}"
@@ -331,9 +358,19 @@ def run_vork_t3c_suite(
                     any_engine_error = True
                     fail_notes.append(f"short_{idx}:rc={res['returncode']}")
                 else:
-                    pack, _, _ = _eval_and_encode(pdir, f"short_{idx}", short_frames, ref_short)
-                    gated_short.append(pack["eval"])
-                    short_enc_runs.append(pack["encode"])
+                    pack, _, _, enc_ok, enc_to = _eval_and_encode(pdir, f"short_{idx}", short_frames, ref_short)
+                    if not enc_ok or pack is None:
+                        any_engine_error = True
+                        if enc_to:
+                            any_timeout = True
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                            fail_notes.append(f"short_{idx}:encode_timeout")
+                        else:
+                            res["returncode"] = (pack["encode"]["returncode"] if pack and pack.get("encode") else 1) or 1
+                            fail_notes.append(f"short_{idx}:encode_rc={res['returncode']}")
+                    else:
+                        short_packs_by_idx[idx] = pack
                 return res
 
             short_runs: list[dict[str, Any]] = []
@@ -347,9 +384,15 @@ def run_vork_t3c_suite(
                 da_res = _exec_vork(mdir / "det_a", short_frames, purge_cache=False)
                 db_res = _exec_vork(mdir / "det_b", short_frames, purge_cache=False)
                 if da_res["returncode"] == 0 and db_res["returncode"] == 0 and not da_res.get("timed_out") and not db_res.get("timed_out"):
-                    _, _, det_a_mp4 = _eval_and_encode(mdir / "det_a", "det_a", short_frames, ref_short)
-                    _, _, det_b_mp4 = _eval_and_encode(mdir / "det_b", "det_b", short_frames, ref_short)
-                    det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+                    _, _, det_a_mp4, ok_a, to_a = _eval_and_encode(mdir / "det_a", "det_a", short_frames, ref_short)
+                    _, _, det_b_mp4, ok_b, to_b = _eval_and_encode(mdir / "det_b", "det_b", short_frames, ref_short)
+                    if ok_a and ok_b:
+                        det = compute_video_determinism(det_a_mp4, det_b_mp4, threshold=det_thr)
+                    else:
+                        any_engine_error = True
+                        if to_a or to_b:
+                            any_timeout = True
+                        det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
                 else:
                     any_engine_error = True
                     if da_res.get("timed_out") or db_res.get("timed_out"):
@@ -358,7 +401,22 @@ def run_vork_t3c_suite(
             else:
                 det = {"metric": "ssim", "value": 0.0, "threshold": det_thr, "passed": False}
 
-            # Compose canonical encode + total wall clocks (matching run_t3c_suite.py & run_t3c_threert_suite.py!)
+            # Retain ONLY valid-trial artifacts & encode records
+            cold_enc_runs = [cold_packs_by_idx[r["run_idx"]][0]["encode"] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+            warm_enc_runs = [warm_packs_by_idx[r["run_idx"]][0]["encode"] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+            gated_long = (
+                [cold_packs_by_idx[r["run_idx"]][0]["eval"] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+                + [warm_packs_by_idx[r["run_idx"]][0]["eval"] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+            )
+            gated_short = [short_packs_by_idx[r["run_idx"]]["eval"] for r in short_runs if r["valid"] and r["run_idx"] in short_packs_by_idx]
+            valid_warm_media = [warm_packs_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_packs_by_idx]
+            valid_cold_media = [cold_packs_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_packs_by_idx]
+            if valid_warm_media:
+                _, last_mkv, last_mp4 = valid_warm_media[-1]
+            elif valid_cold_media:
+                _, last_mkv, last_mp4 = valid_cold_media[-1]
+
+            # Compose canonical encode + total wall clocks (matching run_t3c_suite.py & run_t3c_baku_suite.py!)
             def _combine_runs(r_runs: list[dict[str, Any]], e_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 out = []
                 ei = 0
@@ -371,7 +429,7 @@ def run_vork_t3c_suite(
                 return out
 
             enc_stat_runs = [
-                {"instance_idx": 0, "run_idx": i, "value_s": round(float(e["elapsed_s"]), 5), "valid": e["returncode"] == 0, "invalid_reason": None, "canary_drift_pct": e.get("canary_drift_pct"), "steal_pct": e.get("steal_pct")}
+                {"instance_idx": 0, "run_idx": i, "value_s": round(float(e["elapsed_s"]), 5), "valid": e["returncode"] == 0 and not e.get("timed_out"), "invalid_reason": None, "canary_drift_pct": e.get("canary_drift_pct"), "steal_pct": e.get("steal_pct")}
                 for i, e in enumerate(warm_enc_runs)
             ]
             render_only_stats = aggregate_timing_stats(warm_runs, min_valid=5)
@@ -379,14 +437,15 @@ def run_vork_t3c_suite(
             cold_render_stats = aggregate_timing_stats(cold_runs, min_valid=3)
             cold_total_stats = aggregate_timing_stats(_combine_runs(cold_runs, cold_enc_runs), min_valid=3)
             warm_iter_stats = aggregate_timing_stats(_combine_runs(warm_runs, warm_enc_runs), min_valid=5)
-            short_total_stats = aggregate_timing_stats(_combine_runs(short_runs, short_enc_runs), min_valid=3)
+            short_render_stats = aggregate_timing_stats(short_runs, min_valid=3)
 
+            # Render-phase slope uses render-only timings (consistent with Blender & Baku Track 3C runners)
             slope = compute_steady_slope(
                 short_frames,
-                short_total_stats["median"],
+                short_render_stats["median"],
                 long_frames,
-                warm_iter_stats["median"],
-                status="ok" if (short_total_stats["status"] == "ok" and warm_iter_stats["status"] == "ok") else "noisy_invalid",
+                render_only_stats["median"],
+                status="ok" if (short_render_stats["status"] == "ok" and render_only_stats["status"] == "ok") else "noisy_invalid",
             )
 
             all_long_ok = bool(gated_long) and all(ev["passed"] for ev in gated_long)
@@ -402,7 +461,7 @@ def run_vork_t3c_suite(
                 status = "dnf"
             elif not passed:
                 status = "parity_fail"
-            elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_total_stats, slope):
+            elif not all_timing_stats_ok(cold_render_stats, cold_total_stats, canonical_enc_stats, render_only_stats, warm_iter_stats, short_render_stats, slope):
                 status = "noisy_invalid"
             else:
                 status = "ok"

@@ -68,6 +68,7 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | `specs/t2-b-turbofan-cad-assembly/turbofan_jet_engine.pipe` | Track 2B 19-assembly CNC Turbofan Jet Engine Cutaway (.pipe CSG spec) | `CC0-1.0` | `208efa5335bf26ff2e874d211325573d85198284584ef6011abed2bd97aa2c77` |
 | `specs/t2-b-turbofan-cad-assembly/turbofan_bpy.py` | Track 2B matching Blender bpy 19-assembly CNC Turbofan generator | `CC0-1.0` | `18ab94e62baae7d04c024a3b139ba531267fe35c8c64de31e7223b4d37c58807` |
 | `specs/t3-b-pbr-orbit-anim/scene.glb` | Track 3B portable glTF 2.0 PBR studio scene | `CC0-1.0` | `39750695e8fcf86fab5b171ebdc5b61a691394a2fc038641d1ef571698da6a02` |
+| `specs/t4-b-cinema-encode-pareto/vmaf_v0.6.1neg.json` | Pinned Netflix `libvmaf` `v0.6.1neg` perceptual quality model | `BSD-2-Clause-Patent` | `1fcda193aaa2a3136471b7516b3c5dc344546c05fcde2d58609f8c60a2387392` |
 
 ### External Object-Storage Hero Worlds & Lossless Sources (`https://assets.framebench.ai/specs/`)
 
@@ -82,4 +83,4 @@ Every benchmark track commits a reproducible `assets.sha256` manifest pinning lo
 - `specs/t2-b-turbofan-cad-assembly/assets.sha256` (19-assembly CNC Turbofan `.pipe` + `turbofan_bpy.py`)
 - `specs/t3-b-pbr-orbit-anim/assets.sha256` (legacy T3-B spec + `scene.glb`)
 - `specs/t3-c-galleon-ocean-world/assets.sha256` (`spec.json` + external `galleon_ocean_world.blend`)
-- `specs/t4-b-cinema-encode-pareto/assets.sha256` (`spec.json` + external `t4_galleon_120f.y4m`)
+- `specs/t4-b-cinema-encode-pareto/assets.sha256` (`spec.json` + pinned `vmaf_v0.6.1neg.json` + external `t4_galleon_120f.y4m`)

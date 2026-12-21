@@ -29,6 +29,7 @@ from harness.runner import (
     aggregate_timing_stats,
     all_timing_stats_ok,
     collect_allowlisted_env,
+    compute_steady_slope,
     execute_trials_with_noise_gate,
     git_head_sha,
     has_fatal_trial_fault,
@@ -42,17 +43,56 @@ SPEC_ID = "t2-b-turbofan-cad-assembly"
 SPEC_DIR = REPO_ROOT / "specs" / SPEC_ID
 PIPE_FILE = SPEC_DIR / "turbofan_jet_engine.pipe"
 BPY_FILE = SPEC_DIR / "turbofan_bpy.py"
+CANONICAL_REPEAT = 10
+SINGLE_SOLID_PARTS = frozenset({
+    "nacelle_outer", "core_casing", "intake_lip", "mid_bulkhead", "rear_bulkhead",
+    "rotor_spinner", "rotor_spinner_ring", "rotor_fan_hub", "exhaust_plug",
+})
 
 
-def _inspect_glb_watertight(glb: Path) -> tuple[int, int]:
+def _inspect_glb_watertight(glb: Path) -> tuple[int, int, int, dict[str, int]]:
+    """Return (parts_total, parts_watertight, total_connected_components, per_part_cc)."""
     sc = trimesh.load(str(glb))
-    geoms = list(sc.geometry.values()) if isinstance(sc, trimesh.Scene) else [sc]
+    if isinstance(sc, trimesh.Scene):
+        geoms_items = list(sc.geometry.items())
+    else:
+        geoms_items = [("mesh", sc)]
     wt = 0
-    for m in geoms:
+    total_cc = 0
+    per_part_cc: dict[str, int] = {}
+    for name, g in geoms_items:
+        m = g.copy()
         m.merge_vertices(merge_tex=True, merge_norm=True)
         if m.is_watertight:
             wt += 1
-    return len(geoms), wt
+        cc = len(m.split(only_watertight=False))
+        per_part_cc[str(name)] = cc
+        total_cc += cc
+    return len(geoms_items), wt, total_cc, per_part_cc
+
+
+def _cross_engine_topology_ok(engine_name: str, cand_cc: int, ref_cc: int, per_part_cc: dict[str, int]) -> bool:
+    """Enforce exact connected-component parity against ref_glb.
+
+    Exact CSG engines (Bob, Sculta, Vork) and any non-Turbofan reference fixture must match
+    cand_cc == ref_cc strictly. On the canonical 100-CC Turbofan reference, documented
+    non-fusable compound/join engines (OCCT=116, Blender=266) must match their exact expected
+    component count AND keep every single-solid assembly at cc == 1.
+    """
+    if cand_cc == ref_cc:
+        return True
+    if ref_cc == 100:
+        expected_by_engine = {"blender": 266, "build123d": 116, "cadquery": 116}
+        if engine_name in expected_by_engine and cand_cc == expected_by_engine[engine_name]:
+            return all(per_part_cc.get(part, 1) == 1 for part in SINGLE_SOLID_PARTS if part in per_part_cc)
+    return False
+
+
+def _geomean_ms(durations_s: list[float]) -> float:
+    pos = [max(float(d) * 1000.0, 1e-6) for d in durations_s if d > 0]
+    if not pos:
+        return 0.0
+    return round(math.exp(sum(math.log(x) for x in pos) / len(pos)), 2)
 
 
 def _render_turbofan_audit_strip(glb: Path, blender_bin: str, out_png: Path) -> str:
@@ -205,6 +245,10 @@ def run_engine_bench(
     provenance: str = "community-submitted",
     network_isolated: bool = False,
 ) -> tuple[Path, Path | None]:
+    if repeat != CANONICAL_REPEAT:
+        raise ValueError(
+            f"T2-B canonical subtracks ({exec_mode}) require repeat={CANONICAL_REPEAT}, got repeat={repeat}."
+        )
     ver = _detect_version(bin_path, engine_name)
     arch = env["arch"]
     subtrack = "cold-cli-10-builds" if exec_mode == "cold_cli" else "warm-batch-10-builds"
@@ -230,25 +274,20 @@ def run_engine_bench(
             pass
         return 0.0
 
-    # Measure representative peak RSS once on a single build (matching run_t2_suite.py)
-    if engine_name in ("bob", "sculta"):
-        rss_cmd = [bin_path, "eval", "--scene", "--out", str(workdir / "_rss.glb"), str(PIPE_FILE)]
-    else:
-        rss_cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
-    rep_rss_mb = _measure_rss_mb(rss_cmd)
-
-    def run_sweep(sweep_dir: Path) -> tuple[dict[str, Any], list[Path]]:
-        """Execute all `repeat` builds into distinct paths inside `sweep_dir` so ZERO outputs are overwritten."""
+    def run_sweep(sweep_dir: Path, n_builds: int = repeat) -> tuple[dict[str, Any], list[Path], list[float]]:
+        """Execute `n_builds` builds into distinct paths inside `sweep_dir` so ZERO outputs are overwritten."""
         sweep_dir.mkdir(parents=True, exist_ok=True)
         pre_canary = run_micro_canary()
         t0 = time.perf_counter_ns()
         rc_any = 0
         timed_out = False
         produced: list[Path] = []
+        per_build_s: list[float] = []
         try:
             if engine_name in ("bob", "sculta"):
-                for i in range(repeat):
+                for i in range(n_builds):
                     dst = sweep_dir / f"turbofan_{i:02d}.glb"
+                    bt0 = time.perf_counter_ns()
                     p = subprocess.run(
                         [bin_path, "eval", "--scene", "--out", str(dst), str(PIPE_FILE)],
                         cwd=REPO_ROOT,
@@ -256,13 +295,15 @@ def run_engine_bench(
                         stderr=subprocess.PIPE,
                         timeout=60,
                     )
+                    per_build_s.append((time.perf_counter_ns() - bt0) / 1e9)
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
                     produced.append(dst)
             elif exec_mode == "cold_cli":
-                for i in range(repeat):
+                for i in range(n_builds):
                     dst = sweep_dir / f"turbofan_{i:02d}.glb"
+                    bt0 = time.perf_counter_ns()
                     p = subprocess.run(
                         [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(dst), "--repeat", "1"],
                         cwd=REPO_ROOT,
@@ -270,14 +311,15 @@ def run_engine_bench(
                         stderr=subprocess.PIPE,
                         timeout=120,
                     )
+                    per_build_s.append((time.perf_counter_ns() - bt0) / 1e9)
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
                     produced.append(dst)
             else:
-                base_out = sweep_dir / "turbofan.glb"
+                base_out = sweep_dir / ("turbofan_00.glb" if n_builds == 1 else "turbofan.glb")
                 p = subprocess.run(
-                    [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(base_out), "--repeat", str(repeat)],
+                    [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(base_out), "--repeat", str(n_builds)],
                     cwd=REPO_ROOT,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.PIPE,
@@ -285,14 +327,20 @@ def run_engine_bench(
                 )
                 rc_any = p.returncode
                 if rc_any == 0:
-                    for i in range(repeat):
-                        cand = sweep_dir / f"turbofan_{i:02d}.glb"
-                        if cand.exists():
-                            produced.append(cand)
+                    if n_builds == 1:
+                        if base_out.exists():
+                            produced.append(base_out)
+                    else:
+                        for i in range(n_builds):
+                            cand = sweep_dir / f"turbofan_{i:02d}.glb"
+                            if cand.exists():
+                                produced.append(cand)
         except subprocess.TimeoutExpired:
             timed_out = True
             rc_any = -1
         elapsed_s = (time.perf_counter_ns() - t0) / 1e9
+        if exec_mode == "warm_batch" and rc_any == 0 and n_builds > 0:
+            per_build_s = [elapsed_s / float(n_builds)]
         post_canary = run_micro_canary()
         drift = abs(post_canary - pre_canary) / max(pre_canary, 1e-6) * 100.0
         return (
@@ -300,34 +348,37 @@ def run_engine_bench(
                 "returncode": rc_any,
                 "timed_out": timed_out,
                 "elapsed_s": round(elapsed_s, 6),
-                "peak_rss_mb": rep_rss_mb,
+                "peak_rss_mb": 0.0,
                 "canary_drift_pct": round(drift, 4),
                 "steal_pct": None,
             },
             produced,
+            per_build_s,
         )
 
-    def _metric_val(parity_dict: dict[str, Any], name: str) -> float:
-        for m in parity_dict.get("metrics", []):
-            if m["name"] == name:
-                return float(m["value"])
-        return 0.0
-
-    # Timed cold trials (3 sweeps x repeat builds) + untimed warmup + timed warm trials (5 sweeps x repeat builds)
-    timed_glbs: list[Path] = []
-    warm_glbs: list[Path] = []
+    # Timed cold trials FIRST (zero pre-warming before cold trials!)
+    cold_glbs_by_idx: dict[int, list[Path]] = {}
+    warm_glbs_by_idx: dict[int, list[Path]] = {}
+    short_glbs_by_idx: dict[int, list[Path]] = {}
+    warm_build_durs_by_idx: dict[int, list[float]] = {}
 
     def _cold_cb(idx: int) -> dict[str, Any]:
-        res, glbs = run_sweep(workdir / f"cold_{idx}")
-        if res["returncode"] == 0 and len(glbs) == repeat:
-            timed_glbs.extend(glbs)
+        res, glbs, _ = run_sweep(workdir / f"cold_{idx}", n_builds=repeat)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == repeat:
+            cold_glbs_by_idx[idx] = glbs
         return res
 
     def _warm_cb(idx: int) -> dict[str, Any]:
-        res, glbs = run_sweep(workdir / f"warm_{idx}")
-        if res["returncode"] == 0 and len(glbs) == repeat:
-            timed_glbs.extend(glbs)
-            warm_glbs.extend(glbs)
+        res, glbs, bdurs = run_sweep(workdir / f"warm_{idx}", n_builds=repeat)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == repeat:
+            warm_glbs_by_idx[idx] = glbs
+            warm_build_durs_by_idx[idx] = bdurs
+        return res
+
+    def _short_cb(idx: int) -> dict[str, Any]:
+        res, glbs, _ = run_sweep(workdir / f"short_{idx}", n_builds=1)
+        if res["returncode"] == 0 and not res["timed_out"] and len(glbs) == 1:
+            short_glbs_by_idx[idx] = glbs
         return res
 
     cold_runs, rss_cold = execute_trials_with_noise_gate(
@@ -337,38 +388,74 @@ def run_engine_bench(
     )
     fatal_fault = has_fatal_trial_fault(cold_runs)
     warm_runs: list[dict[str, Any]] = []
+    short_runs: list[dict[str, Any]] = []
     rss_warm = 0.0
+    rss_short = 0.0
     dup_glbs: list[Path] = []
+    rep_rss_mb = 0.0
+
     if not fatal_fault:
-        run_sweep(workdir / "warmup")
+        run_sweep(workdir / "warmup", n_builds=repeat)
         warm_runs, rss_warm = execute_trials_with_noise_gate(
             _warm_cb,
             n_target=5,
             telemetry_mode="bare_metal_sensors",
         )
         fatal_fault = has_fatal_trial_fault(warm_runs)
-        if not fatal_fault:
-            _, dup_glbs = run_sweep(workdir / "dup")
 
-    expected_builds = (3 + 5) * repeat
-    out_glb: Path | None = warm_glbs[-1] if (warm_glbs and not fatal_fault) else None
+    if not fatal_fault:
+        short_runs, rss_short = execute_trials_with_noise_gate(
+            _short_cb,
+            n_target=3,
+            telemetry_mode="bare_metal_sensors",
+        )
+        fatal_fault = has_fatal_trial_fault(short_runs)
+
+    if not fatal_fault:
+        # Measure representative peak RSS AFTER all cold & timed trials so cold runs are never pre-warmed
+        if engine_name in ("bob", "sculta"):
+            rss_cmd = [bin_path, "eval", "--scene", "--out", str(workdir / "_rss.glb"), str(PIPE_FILE)]
+        else:
+            rss_cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
+        rep_rss_mb = _measure_rss_mb(rss_cmd)
+        dup_res, dup_glbs, _ = run_sweep(workdir / "dup", n_builds=1)
+        if dup_res.get("timed_out"):
+            fatal_fault = "timeout"
+        elif dup_res["returncode"] != 0 or len(dup_glbs) != 1:
+            fatal_fault = "dnf"
+
+    # Retain ONLY valid-trial outputs so environmental replacement retries never inflate build counts
+    valid_cold_glbs = [g for r in cold_runs if r["valid"] for g in cold_glbs_by_idx.get(r["run_idx"], [])]
+    valid_warm_glbs = [g for r in warm_runs if r["valid"] for g in warm_glbs_by_idx.get(r["run_idx"], [])]
+    valid_short_glbs = [g for r in short_runs if r["valid"] for g in short_glbs_by_idx.get(r["run_idx"], [])]
+    valid_warm_build_durs = [d for r in warm_runs if r["valid"] for d in warm_build_durs_by_idx.get(r["run_idx"], [])]
+    timed_glbs = valid_cold_glbs + valid_warm_glbs + valid_short_glbs
+
+    expected_builds = (3 + 5) * repeat + 3
+    out_glb: Path | None = valid_warm_glbs[-1] if (valid_warm_glbs and not fatal_fault) else None
     dup_glb: Path | None = dup_glbs[-1] if (dup_glbs and not fatal_fault) else None
 
     if out_glb is not None and dup_glb is not None:
-        parts_total, parts_wt = _inspect_glb_watertight(out_glb)
+        parts_total, parts_wt, out_cc, out_part_cc = _inspect_glb_watertight(out_glb)
         out_sha: str | None = sha256_file(out_glb)
         dup_sha = sha256_file(dup_glb)
         all_hashes_equal = (out_sha == dup_sha)
         max_self_ch = 0.0
         max_self_h99 = 0.0
         max_self_vol = 0.0
+        self_topo_ok = True
         if not all_hashes_equal:
             dup_p = compute_track2_cad_parity(out_glb, dup_glb)
             max_self_ch = max(max_self_ch, float(dup_p["raw_chamfer_diag_pct"]))
             max_self_h99 = max(max_self_h99, float(dup_p["raw_hausdorff99_diag_pct"]))
             max_self_vol = max(max_self_vol, float(dup_p["raw_volume_err_pct"]))
+            if (
+                dup_p["connected_components"] != dup_p["ref_connected_components"]
+                or dup_p["euler_number"] != dup_p["ref_euler_number"]
+            ):
+                self_topo_ok = False
 
-        # Gate 100% of ALL timed builds (80/80 across 3 cold + 5 warm sweeps x 10 builds each)
+        # Gate 100% of ALL timed builds (83/83 = 30 cold + 50 warm + 3 short)
         gated_builds = 0
         all_timed_gated = (len(timed_glbs) == expected_builds and expected_builds > 0)
         for tg in timed_glbs:
@@ -379,7 +466,7 @@ def run_engine_bench(
                 gated_builds += 1
             else:
                 all_hashes_equal = False
-                pt, pw = _inspect_glb_watertight(tg)
+                pt, pw, tg_cc, tg_part_cc = _inspect_glb_watertight(tg)
                 gp = compute_track2_cad_parity(tg, out_glb)
                 ch_raw = float(gp["raw_chamfer_diag_pct"])
                 h99_raw = float(gp["raw_hausdorff99_diag_pct"])
@@ -387,13 +474,32 @@ def run_engine_bench(
                 max_self_ch = max(max_self_ch, ch_raw)
                 max_self_h99 = max(max_self_h99, h99_raw)
                 max_self_vol = max(max_self_vol, vol_raw)
-                self_ok = (pt == pw == 19 and ch_raw <= 1e-6 and h99_raw <= 1e-4 and vol_raw <= 1e-4)
+                topo_match = (
+                    gp["connected_components"] == gp["ref_connected_components"]
+                    and gp["euler_number"] == gp["ref_euler_number"]
+                    and tg_cc == out_cc
+                )
+                if not topo_match:
+                    self_topo_ok = False
+                self_ok = (
+                    pt == pw == 19
+                    and topo_match
+                    and ch_raw <= 1e-6
+                    and h99_raw <= 1e-6
+                    and vol_raw <= 1e-6
+                )
                 ref_ok = True
                 if self_ok and ref_glb is not None and ref_glb.exists():
                     rp = compute_track2_cad_parity(tg, ref_glb)
                     ref_ok = (
                         float(rp["raw_chamfer_diag_pct"]) <= 1.0
                         and float(rp["raw_hausdorff99_diag_pct"]) <= 3.5
+                        and _cross_engine_topology_ok(
+                            engine_name,
+                            int(rp["connected_components"]),
+                            int(rp["ref_connected_components"]),
+                            tg_part_cc,
+                        )
                     )
                 if self_ok and ref_ok:
                     gated_builds += 1
@@ -405,16 +511,24 @@ def run_engine_bench(
         if all_hashes_equal:
             det_obj = {"metric": "sha256_exact", "value": 1.0, "threshold": 1.0, "passed": True}
         else:
+            det_ok = bool(
+                self_topo_ok
+                and max_self_ch <= 1e-6
+                and max_self_h99 <= 1e-6
+                and max_self_vol <= 1e-6
+            )
             det_obj = {
                 "metric": "chamfer_diag_pct",
                 "value": round(max_self_ch, 8),
                 "threshold": 1e-6,
-                "passed": (max_self_ch <= 1e-6 and max_self_h99 <= 1e-4 and max_self_vol <= 1e-4),
+                "passed": det_ok,
             }
 
         max_hausdorff = 0.0
         parity_metrics = [
             {"name": "parts_watertight", "value": float(parts_wt), "threshold": float(parts_total), "passed": parts_wt == parts_total and parts_total == 19},
+            {"name": "self_hausdorff99_diag_pct", "value": round(max_self_h99, 8), "threshold": 1e-6, "passed": max_self_h99 <= 1e-6},
+            {"name": "self_volume_err_pct", "value": round(max_self_vol, 8), "threshold": 1e-6, "passed": max_self_vol <= 1e-6},
         ]
         parity_passed = (parts_wt == parts_total == 19) and det_obj["passed"] and all_timed_gated
         if ref_glb is not None and ref_glb.exists():
@@ -425,9 +539,18 @@ def run_engine_bench(
             max_hausdorff = round(h99_raw, 4)
             ch_ok = ch_raw <= 1.0
             h_ok = h99_raw <= 3.5
+            cc_ok = _cross_engine_topology_ok(
+                engine_name,
+                int(p["connected_components"]),
+                int(p["ref_connected_components"]),
+                out_part_cc,
+            )
+            parity_metrics.append({"name": "connected_components", "value": float(p["connected_components"]), "threshold": float(p["ref_connected_components"]), "passed": cc_ok})
             parity_metrics.append({"name": "chamfer_diag_pct", "value": ch_val, "threshold": 1.0, "passed": ch_ok})
             parity_metrics.append({"name": "hausdorff99_diag_pct", "value": max_hausdorff, "threshold": 3.5, "passed": h_ok})
-            parity_passed = parity_passed and ch_ok and h_ok
+            parity_passed = parity_passed and ch_ok and h_ok and cc_ok
+        else:
+            parity_metrics.append({"name": "connected_components", "value": float(out_cc), "threshold": float(out_cc), "passed": True})
 
         strip_name = f"t2b_{engine_name}_{exec_mode}_v2.png"
         strip_path = strip_dir / "2026-R1" / tier_id / strip_name
@@ -447,8 +570,16 @@ def run_engine_bench(
 
     cold_stats = aggregate_timing_stats(cold_runs, min_valid=3)
     warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
-    peak_rss = max(rss_cold, rss_warm, rep_rss_mb)
-    all_runs = cold_runs + warm_runs
+    short_stats = aggregate_timing_stats(short_runs, min_valid=3)
+    slope = compute_steady_slope(
+        1,
+        short_stats["median"],
+        repeat,
+        warm_stats["median"],
+        status="ok" if (short_stats["status"] == "ok" and warm_stats["status"] == "ok") else "noisy_invalid",
+    )
+    peak_rss = max(rss_cold, rss_warm, rss_short, rep_rss_mb)
+    all_runs = cold_runs + warm_runs + short_runs
     max_drift = round(max((r.get("canary_drift_pct") or 0.0) for r in all_runs), 4) if all_runs else 0.0
 
     overall_status = "ok"
@@ -458,10 +589,10 @@ def run_engine_bench(
         failure_reason = f"fatal_fault={fatal_fault}"
     elif not parity_passed:
         overall_status = "parity_fail"
-        failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff}"
-    elif not all_timing_stats_ok(cold_stats, warm_stats):
+        failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff} gated={gated_builds}/{expected_builds}"
+    elif not all_timing_stats_ok(cold_stats, warm_stats, short_stats, slope):
         overall_status = "noisy_invalid"
-        failure_reason = f"warm={warm_stats['status']} cold={cold_stats['status']}"
+        failure_reason = f"warm={warm_stats['status']} cold={cold_stats['status']} short={short_stats['status']} slope={slope['status']}"
 
     import shutil
     resolved_bin = Path(bin_path) if Path(bin_path).exists() else (Path(shutil.which(bin_path)) if shutil.which(bin_path) else None)
@@ -518,15 +649,7 @@ def run_engine_bench(
             "cold_total_s": cold_stats,
             "warm_iter_s": warm_stats,
             "render_only_s": warm_stats,
-            "steady_slope": {
-                "status": warm_stats["status"],
-                "short_frames": 1,
-                "short_median_s": round(warm_med / repeat, 5),
-                "long_frames": repeat,
-                "long_median_s": warm_med,
-                "steady_spf": round(warm_med / repeat, 5),
-                "steady_fps": round(repeat / max(warm_med, 1e-6), 2),
-            },
+            "steady_slope": slope,
         },
         "resources": {
             "peak_rss_mb": round(peak_rss, 2),
@@ -537,7 +660,7 @@ def run_engine_bench(
         "parity": {
             "passed": parity_passed,
             "all_timed_runs_gated": all_timed_gated,
-            "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds (gated {gated_builds}/{expected_builds} timed builds)",
+            "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds + 3x1 short (gated {gated_builds}/{expected_builds} timed builds)",
             "determinism": det_obj,
             "max_dup_run": None,
             "metrics": parity_metrics,
@@ -550,7 +673,7 @@ def run_engine_bench(
                 "execution_mode": exec_mode,
                 "parts_total": parts_total,
                 "parts_watertight": parts_wt,
-                "geomean_ms": round((warm_med / repeat) * 1000.0, 2),
+                "geomean_ms": _geomean_ms(valid_warm_build_durs) if valid_warm_build_durs else round((warm_med / repeat) * 1000.0, 2),
                 "max_hausdorff_diag_pct": max_hausdorff,
             },
             "track3_3d": None,

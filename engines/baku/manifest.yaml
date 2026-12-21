@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: baku
+version: "0.7.5"
+latest_upstream_version: "0.7.5"
+spdx: GPL-3.0-or-later
+adapter_author: maintainer
+upstream_ref: "https://github.com/anomalyco/baku"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t3-c-galleon-ocean-world
+variants:
+  - id: optix-pt-undenoised-warm-daemon-64spp
+    flags: ["in-process-blender-5.3-daemon", "--cycles_device=OPTIX", "--samples=64", "AgX-Punchy", "denoise=off", "chunk_size=18"]
+    daemon_used: true
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: cuda-pt-undenoised-warm-daemon-64spp
+    flags: ["in-process-blender-5.3-daemon", "--cycles_device=CUDA", "--samples=64", "AgX-Punchy", "denoise=off", "chunk_size=18"]
+    daemon_used: true
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: metal-pt-undenoised-warm-daemon-64spp
+    flags: ["in-process-blender-5.3-daemon", "--cycles_device=METAL", "--samples=64", "AgX-Punchy", "denoise=off", "chunk_size=18"]
+    daemon_used: true
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths: []

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: ffmpeg
+version: "9.1"
+latest_upstream_version: "9.1"
+spdx: GPL-2.0-or-later
+adapter_author: maintainer
+upstream_ref: "https://ffmpeg.org/download.html"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+  - t4-a-encode-pareto
+  - t4-b-cinema-encode-pareto
+variants:
+  - id: encode-floor-canonical-x264
+    flags: ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-encode-floor"]
+  - id: libx264-medium-vmaf95
+    flags: ["-c:v", "libx264", "-preset", "medium", "-g", "60", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl"]
+  - id: libsvtav1-6-vmaf95
+    flags: ["-c:v", "libsvtav1", "-preset", "6", "-g", "60", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["svt-av1-bsd"]
+  - id: h264_videotoolbox-hw-qv-vmaf95
+    flags: ["-c:v", "h264_videotoolbox", "-q:v", "<calibrated>", "-g", "60", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["apple-videotoolbox-hw"]
+  - id: h264_nvenc-p5-vmaf95
+    flags: ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "<calibrated>", "-b:v", "0", "-g", "60", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["nvidia-nvenc-hw"]
+  - id: av1_nvenc-p5-vmaf95
+    flags: ["-c:v", "av1_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "<calibrated>", "-b:v", "0", "-g", "60", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["nvidia-nvenc-hw"]
+cache_paths: []

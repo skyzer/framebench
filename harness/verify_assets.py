@@ -27,11 +27,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify_spec_manifests() -> list[str]:
+def verify_spec_manifests(verify_external_content: bool = True) -> list[str]:
     errors: list[str] = []
     manifests = sorted((REPO_ROOT / "specs").glob("*/assets.sha256"))
-    if len(manifests) < 5:
-        errors.append(f"Expected >=5 specs/*/assets.sha256 manifests, found {len(manifests)}")
+    if len(manifests) < 6:
+        errors.append(f"Expected >=6 specs/*/assets.sha256 manifests, found {len(manifests)}")
     for mf in manifests:
         pending_ext_url: str | None = None
         for raw_line in mf.read_text(encoding="utf-8").splitlines():
@@ -47,11 +47,22 @@ def verify_spec_manifests() -> list[str]:
             if pending_ext_url is not None:
                 url = pending_ext_url
                 pending_ext_url = None
-                req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "FrameBench-Verify/0.2"})
+                method = "GET" if verify_external_content else "HEAD"
+                req = urllib.request.Request(url, method=method, headers={"User-Agent": "FrameBench-Verify/0.3"})
                 try:
-                    with urllib.request.urlopen(req, timeout=30) as resp:
+                    with urllib.request.urlopen(req, timeout=180) as resp:
                         if resp.status != 200:
                             errors.append(f"{mf.relative_to(REPO_ROOT)}: {url} HTTP {resp.status}")
+                        elif verify_external_content:
+                            h = hashlib.sha256()
+                            while True:
+                                chunk = resp.read(1 << 20)
+                                if not chunk:
+                                    break
+                                h.update(chunk)
+                            actual = h.hexdigest()
+                            if actual != expected_sha:
+                                errors.append(f"{mf.relative_to(REPO_ROOT)}: remote SHA mismatch on {url}: {actual} != {expected_sha}")
                 except Exception as exc:
                     errors.append(f"{mf.relative_to(REPO_ROOT)}: {url} error: {exc}")
             else:
@@ -111,7 +122,8 @@ def verify_remote_strips() -> tuple[int, list[str]]:
 
 
 def main() -> int:
-    m_errs = verify_spec_manifests()
+    head_only = "--head-only" in sys.argv[1:]
+    m_errs = verify_spec_manifests(verify_external_content=not head_only)
     n_strips, s_errs = verify_remote_strips()
     print(f"Manifests checked: {len(list((REPO_ROOT / 'specs').glob('*/assets.sha256')))} (errors={len(m_errs)})")
     print(f"Remote R2 strips verified: {n_strips} (errors={len(s_errs)})")

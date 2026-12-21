@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -166,7 +167,7 @@ return {{ ok: true, frames: N, baseZ }};
 
 
 def _sample_baku_daemon_rss_mb(rt_dir: Path) -> float:
-    """Measure live RSS (MB) of Baku's persistent ba-daemon + Blender worker processes."""
+    """Measure live RSS (MB) strictly attributed to Baku daemon/worker PIDs under this isolated rt_dir."""
     rss_by_pid = 0.0
     seen_pids: set[int] = set()
     for p in rt_dir.rglob("*"):
@@ -188,12 +189,40 @@ def _sample_baku_daemon_rss_mb(rt_dir: Path) -> float:
                         rss_by_pid += _sample_tree_rss_mb(pid)
             except Exception:
                 pass
-    rss_by_cmd = max(
-        sample_matching_processes_rss_mb(str(rt_dir)),
-        sample_matching_processes_rss_mb("ba-daemon"),
-        sample_matching_processes_rss_mb("baku-daemon"),
-    )
-    return round(max(rss_by_pid, rss_by_cmd), 2)
+    # Match strictly on the unique temporary BAKU_RUNTIME_DIR path (never global process names!)
+    rss_by_rt = sample_matching_processes_rss_mb(str(rt_dir))
+    return round(max(rss_by_pid, rss_by_rt), 2)
+
+
+class _BakuRssMonitor:
+    """Continuous background sampler tracking peak RSS strictly inside rt_dir during active daemon work."""
+
+    def __init__(self, rt_dir: Path, interval_s: float = 0.15) -> None:
+        self.rt_dir = rt_dir
+        self.interval_s = interval_s
+        self.peak_mb = 0.0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def __enter__(self) -> "_BakuRssMonitor":
+        def _loop() -> None:
+            while not self._stop.is_set():
+                cur = _sample_baku_daemon_rss_mb(self.rt_dir)
+                if cur > self.peak_mb:
+                    self.peak_mb = cur
+                self._stop.wait(self.interval_s)
+
+        self._thread = threading.Thread(target=_loop, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+        cur = _sample_baku_daemon_rss_mb(self.rt_dir)
+        if cur > self.peak_mb:
+            self.peak_mb = cur
 
 
 def _run_ba(ba_bin: str, session: str, cmd_args: list[str], env: dict[str, str], timeout_s: int = 600) -> subprocess.CompletedProcess[str]:
@@ -288,33 +317,41 @@ def run_baku_t3c_suite(
 
             active_sessions: list[str] = []
             try:
-                enc_records: list[dict[str, Any]] = []
-                cold_enc_s: list[float] = []
-                warm_enc_s: list[float] = []
-                cold_mp4s: list[Path] = []
-                warm_mp4s: list[Path] = []
-                short_mp4s: list[Path] = []
+                cold_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
+                warm_enc_rec_by_idx: dict[int, dict[str, Any]] = {}
+                cold_enc_by_idx: dict[int, float] = {}
+                warm_enc_by_idx: dict[int, float] = {}
+                cold_mp4s_by_idx: dict[int, Path] = {}
+                warm_mp4s_by_idx: dict[int, Path] = {}
+                short_mp4s_by_idx: dict[int, Path] = {}
                 gated_long: list[dict[str, Any]] = []
                 gated_short: list[dict[str, Any]] = []
                 fail_notes: list[str] = []
 
-                def _encode_pngs(png_dir: Path, tag: str, *, record_in_stats: bool = True) -> tuple[float, Path, Path]:
+                def _encode_pngs(png_dir: Path, tag: str) -> tuple[bool, bool, int, float, dict[str, Any] | None, Path, Path]:
+                    """Encode rendered PNGs to canonical MP4. Returns (ok, timed_out, rc, elapsed_s, enc_rec, mkv, mp4)."""
                     mkv = bdir / f"{tag}.mkv"
                     mp4 = bdir / f"{tag}.mp4"
-                    _png_seq_1based_to_ffv1(png_dir, mkv, fps=fps)
-                    enc = encode_canonical_x264(mkv, mp4)
-                    ok_enc = (enc["returncode"] == 0 and not enc["timed_out"])
-                    if record_in_stats:
-                        enc_records.append({
-                            "instance_idx": 0,
-                            "run_idx": len(enc_records),
-                            "value_s": round(float(enc["elapsed_s"]), 5),
-                            "valid": ok_enc,
-                            "invalid_reason": None if ok_enc else f"rc={enc['returncode']}",
-                            "canary_drift_pct": round(float(enc["canary_drift_pct"]), 4),
-                            "steal_pct": enc["steal_pct"],
-                        })
-                    return float(enc["elapsed_s"]), mkv, mp4
+                    try:
+                        _png_seq_1based_to_ffv1(png_dir, mkv, fps=fps)
+                        enc = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        return False, True, 124, 0.0, None, mkv, mp4
+                    except Exception:
+                        return False, False, 1, 0.0, None, mkv, mp4
+                    enc_to = bool(enc.get("timed_out"))
+                    enc_rc = int(enc.get("returncode", 0))
+                    ok_enc = (enc_rc == 0 and not enc_to and mp4.exists())
+                    erec = {
+                        "instance_idx": 0,
+                        "run_idx": 0,
+                        "value_s": round(float(enc["elapsed_s"]), 5),
+                        "valid": ok_enc,
+                        "invalid_reason": None if ok_enc else ("timeout" if enc_to else f"rc={enc_rc}"),
+                        "canary_drift_pct": round(float(enc["canary_drift_pct"]), 4),
+                        "steal_pct": enc["steal_pct"],
+                    }
+                    return ok_enc, enc_to, (124 if enc_to else (enc_rc or (0 if ok_enc else 1))), float(enc["elapsed_s"]), erec, mkv, mp4
 
                 daemon_peak_rss = 0.0
 
@@ -330,34 +367,34 @@ def run_baku_t3c_suite(
                     rc = 0
                     timed_out = False
                     trial_rss = 0.0
-                    try:
-                        for step_name, args_list in [
-                            ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
-                            ("open", ["session.open", "--path", str(blend_path.resolve())]),
-                            ("setup", ["script.run", "--path", str(setup_long_js)]),
-                            ("render", [
-                                "render.sequence",
-                                "--out_dir", str(out_dir),
-                                "--frame_start", "1",
-                                "--frame_end", str(long_frames),
-                                "--chunk_size", str(long_frames),
-                                "--samples", str(samples),
-                                "--width", str(spec["width"]),
-                                "--height", str(spec["height"]),
-                                "--device", "GPU",
-                            ]),
-                        ]:
-                            p = _run_ba(ba_bin, sess, args_list, ba_env, timeout_s=600)
-                            if step_name in ("open", "render"):
-                                trial_rss = max(trial_rss, _sample_baku_daemon_rss_mb(rt_dir))
-                            if p.returncode != 0:
-                                rc = p.returncode
-                                fail_notes.append(f"cold_{idx}:{step_name}:{(p.stderr or p.stdout)[:160]}")
-                                break
-                    except subprocess.TimeoutExpired:
-                        rc = 124
-                        timed_out = True
-                        fail_notes.append(f"cold_{idx}:timeout")
+                    with _BakuRssMonitor(rt_dir) as mon:
+                        try:
+                            for step_name, args_list in [
+                                ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                                ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                                ("setup", ["script.run", "--path", str(setup_long_js)]),
+                                ("render", [
+                                    "render.sequence",
+                                    "--out_dir", str(out_dir),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(long_frames),
+                                    "--chunk_size", str(long_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ]),
+                            ]:
+                                p = _run_ba(ba_bin, sess, args_list, ba_env, timeout_s=600)
+                                if p.returncode != 0:
+                                    rc = p.returncode
+                                    fail_notes.append(f"cold_{idx}:{step_name}:{(p.stderr or p.stdout)[:160]}")
+                                    break
+                        except subprocess.TimeoutExpired:
+                            rc = 124
+                            timed_out = True
+                            fail_notes.append(f"cold_{idx}:timeout")
+                    trial_rss = mon.peak_mb
                     elapsed_s = (time.perf_counter_ns() - t0) / 1e9
                     post_c = run_micro_canary()
                     drift = abs(post_c - pre_c) / max(pre_c, 1e-6) * 100.0
@@ -366,12 +403,20 @@ def run_baku_t3c_suite(
                         _run_ba(ba_bin, sess, ["session.shutdown"], ba_env, timeout_s=30)
                     except Exception:
                         pass
-                    if rc == 0:
-                        es, _, mp4 = _encode_pngs(out_dir, f"cold_{idx}", record_in_stats=True)
-                        cold_enc_s.append(es)
-                        cold_mp4s.append(mp4)
+                    if rc == 0 and not timed_out:
+                        ok_enc, enc_to, enc_rc, es, erec, _, mp4 = _encode_pngs(out_dir, f"cold_{idx}")
+                        if erec is not None:
+                            cold_enc_rec_by_idx[idx] = erec
+                        if ok_enc:
+                            cold_enc_by_idx[idx] = es
+                            cold_mp4s_by_idx[idx] = mp4
+                        else:
+                            cold_enc_by_idx[idx] = 0.0
+                            timed_out = enc_to
+                            rc = 124 if enc_to else (enc_rc or 1)
+                            fail_notes.append(f"cold_{idx}:encode_{'timeout' if enc_to else f'rc={rc}'}")
                     else:
-                        cold_enc_s.append(0.0)
+                        cold_enc_by_idx[idx] = 0.0
                     return {
                         "returncode": rc,
                         "timed_out": timed_out,
@@ -392,28 +437,33 @@ def run_baku_t3c_suite(
                     # Boot ONE persistent warm daemon session for warm 18f
                     warm_sess = f"fb-warm-{backend.lower()}"
                     active_sessions.append(warm_sess)
-                    for step_name, args_list in [
-                        ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
-                        ("open", ["session.open", "--path", str(blend_path.resolve())]),
-                        ("setup_long", ["script.run", "--path", str(setup_long_js)]),
-                        ("warmup", [
-                            "render.sequence",
-                            "--out_dir", str(bdir / "warmup_pngs"),
-                            "--frame_start", "1",
-                            "--frame_end", str(long_frames),
-                            "--chunk_size", str(long_frames),
-                            "--samples", str(samples),
-                            "--width", str(spec["width"]),
-                            "--height", str(spec["height"]),
-                            "--device", "GPU",
-                        ]),
-                    ]:
-                        p = _run_ba(ba_bin, warm_sess, args_list, ba_env, timeout_s=600)
-                        if p.returncode != 0:
-                            fatal_fault = "dnf"
-                            fail_notes.append(f"warm_{step_name}:{(p.stderr or p.stdout)[:160]}")
-                            break
-                    daemon_peak_rss = max(daemon_peak_rss, _sample_baku_daemon_rss_mb(rt_dir))
+                    with _BakuRssMonitor(rt_dir) as mon:
+                        try:
+                            for step_name, args_list in [
+                                ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                                ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                                ("setup_long", ["script.run", "--path", str(setup_long_js)]),
+                                ("warmup", [
+                                    "render.sequence",
+                                    "--out_dir", str(bdir / "warmup_pngs"),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(long_frames),
+                                    "--chunk_size", str(long_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ]),
+                            ]:
+                                p = _run_ba(ba_bin, warm_sess, args_list, ba_env, timeout_s=600)
+                                if p.returncode != 0:
+                                    fatal_fault = "dnf"
+                                    fail_notes.append(f"warm_{step_name}:{(p.stderr or p.stdout)[:160]}")
+                                    break
+                        except subprocess.TimeoutExpired:
+                            fatal_fault = "timeout"
+                            fail_notes.append("warm_boot:timeout")
+                    daemon_peak_rss = max(daemon_peak_rss, mon.peak_mb)
 
                 if not fatal_fault:
                     def _warm_trial(idx: int) -> dict[str, Any]:
@@ -421,31 +471,40 @@ def run_baku_t3c_suite(
                         out_dir = bdir / f"warm_{idx}_pngs"
                         if out_dir.exists():
                             shutil.rmtree(out_dir, ignore_errors=True)
-                        r = run_timed_subprocess(
-                            [
-                                ba_bin, "--session", warm_sess,
-                                "render.sequence",
-                                "--out_dir", str(out_dir),
-                                "--frame_start", "1",
-                                "--frame_end", str(long_frames),
-                                "--chunk_size", str(long_frames),
-                                "--samples", str(samples),
-                                "--width", str(spec["width"]),
-                                "--height", str(spec["height"]),
-                                "--device", "GPU",
-                            ],
-                            env=ba_env,
-                            timeout_s=600,
-                        )
-                        d_rss = _sample_baku_daemon_rss_mb(rt_dir)
-                        daemon_peak_rss = max(daemon_peak_rss, d_rss)
-                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), d_rss)
+                        with _BakuRssMonitor(rt_dir) as mon:
+                            r = run_timed_subprocess(
+                                [
+                                    ba_bin, "--session", warm_sess,
+                                    "render.sequence",
+                                    "--out_dir", str(out_dir),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(long_frames),
+                                    "--chunk_size", str(long_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ],
+                                env=ba_env,
+                                timeout_s=600,
+                            )
+                        daemon_peak_rss = max(daemon_peak_rss, mon.peak_mb)
+                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), mon.peak_mb)
                         if r["returncode"] == 0 and not r["timed_out"]:
-                            es, _, mp4 = _encode_pngs(out_dir, f"warm_{idx}", record_in_stats=True)
-                            warm_enc_s.append(es)
-                            warm_mp4s.append(mp4)
+                            ok_enc, enc_to, enc_rc, es, erec, _, mp4 = _encode_pngs(out_dir, f"warm_{idx}")
+                            if erec is not None:
+                                warm_enc_rec_by_idx[idx] = erec
+                            if ok_enc:
+                                warm_enc_by_idx[idx] = es
+                                warm_mp4s_by_idx[idx] = mp4
+                            else:
+                                warm_enc_by_idx[idx] = 0.0
+                                r["timed_out"] = enc_to
+                                r["returncode"] = 124 if enc_to else (enc_rc or 1)
+                                err_code = r["returncode"]
+                                fail_notes.append(f"warm_{idx}:encode_{'timeout' if enc_to else f'rc={err_code}'}")
                         else:
-                            warm_enc_s.append(0.0)
+                            warm_enc_by_idx[idx] = 0.0
                             fail_notes.append(f"warm_{idx}:rc={r['returncode']}")
                         return r
 
@@ -456,27 +515,33 @@ def run_baku_t3c_suite(
                     # Boot a clean persistent warm session for exact 6f slope + determinism (zero 18f action bleed)
                     short_sess = f"fb-short-{backend.lower()}"
                     active_sessions.append(short_sess)
-                    for step_name, args_list in [
-                        ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
-                        ("open", ["session.open", "--path", str(blend_path.resolve())]),
-                        ("setup_short", ["script.run", "--path", str(setup_short_js)]),
-                        ("short_warmup", [
-                            "render.sequence",
-                            "--out_dir", str(bdir / "short_warmup_pngs"),
-                            "--frame_start", "1",
-                            "--frame_end", str(short_frames),
-                            "--chunk_size", str(short_frames),
-                            "--samples", str(samples),
-                            "--width", str(spec["width"]),
-                            "--height", str(spec["height"]),
-                            "--device", "GPU",
-                        ]),
-                    ]:
-                        p = _run_ba(ba_bin, short_sess, args_list, ba_env, timeout_s=600)
-                        if p.returncode != 0:
-                            fatal_fault = "dnf"
-                            fail_notes.append(f"short_{step_name}:{(p.stderr or p.stdout)[:160]}")
-                            break
+                    with _BakuRssMonitor(rt_dir) as mon:
+                        try:
+                            for step_name, args_list in [
+                                ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                                ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                                ("setup_short", ["script.run", "--path", str(setup_short_js)]),
+                                ("short_warmup", [
+                                    "render.sequence",
+                                    "--out_dir", str(bdir / "short_warmup_pngs"),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(short_frames),
+                                    "--chunk_size", str(short_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ]),
+                            ]:
+                                p = _run_ba(ba_bin, short_sess, args_list, ba_env, timeout_s=600)
+                                if p.returncode != 0:
+                                    fatal_fault = "dnf"
+                                    fail_notes.append(f"short_{step_name}:{(p.stderr or p.stdout)[:160]}")
+                                    break
+                        except subprocess.TimeoutExpired:
+                            fatal_fault = "timeout"
+                            fail_notes.append("short_boot:timeout")
+                    daemon_peak_rss = max(daemon_peak_rss, mon.peak_mb)
 
                 if not fatal_fault:
                     def _short_trial(idx: int) -> dict[str, Any]:
@@ -484,28 +549,34 @@ def run_baku_t3c_suite(
                         out_dir = bdir / f"short_{idx}_pngs"
                         if out_dir.exists():
                             shutil.rmtree(out_dir, ignore_errors=True)
-                        r = run_timed_subprocess(
-                            [
-                                ba_bin, "--session", short_sess,
-                                "render.sequence",
-                                "--out_dir", str(out_dir),
-                                "--frame_start", "1",
-                                "--frame_end", str(short_frames),
-                                "--chunk_size", str(short_frames),
-                                "--samples", str(samples),
-                                "--width", str(spec["width"]),
-                                "--height", str(spec["height"]),
-                                "--device", "GPU",
-                            ],
-                            env=ba_env,
-                            timeout_s=600,
-                        )
-                        d_rss = _sample_baku_daemon_rss_mb(rt_dir)
-                        daemon_peak_rss = max(daemon_peak_rss, d_rss)
-                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), d_rss)
+                        with _BakuRssMonitor(rt_dir) as mon:
+                            r = run_timed_subprocess(
+                                [
+                                    ba_bin, "--session", short_sess,
+                                    "render.sequence",
+                                    "--out_dir", str(out_dir),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(short_frames),
+                                    "--chunk_size", str(short_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ],
+                                env=ba_env,
+                                timeout_s=600,
+                            )
+                        daemon_peak_rss = max(daemon_peak_rss, mon.peak_mb)
+                        r["peak_rss_mb"] = max(float(r.get("peak_rss_mb", 0.0)), mon.peak_mb)
                         if r["returncode"] == 0 and not r["timed_out"]:
-                            _, _, mp4 = _encode_pngs(out_dir, f"short_{idx}", record_in_stats=False)
-                            short_mp4s.append(mp4)
+                            ok_enc, enc_to, enc_rc, _, _, _, mp4 = _encode_pngs(out_dir, f"short_{idx}")
+                            if ok_enc:
+                                short_mp4s_by_idx[idx] = mp4
+                            else:
+                                r["timed_out"] = enc_to
+                                r["returncode"] = 124 if enc_to else (enc_rc or 1)
+                                err_code = r["returncode"]
+                                fail_notes.append(f"short_{idx}:encode_{'timeout' if enc_to else f'rc={err_code}'}")
                         return r
 
                     short_runs, rss_short = execute_trials_with_noise_gate(_short_trial, n_target=3, telemetry_mode=telemetry_mode)
@@ -518,27 +589,36 @@ def run_baku_t3c_suite(
                         od = bdir / f"{tag}_pngs"
                         if od.exists():
                             shutil.rmtree(od, ignore_errors=True)
-                        p_det = _run_ba(
-                            ba_bin, short_sess,
-                            [
-                                "render.sequence",
-                                "--out_dir", str(od),
-                                "--frame_start", "1",
-                                "--frame_end", str(short_frames),
-                                "--chunk_size", str(short_frames),
-                                "--samples", str(samples),
-                                "--width", str(spec["width"]),
-                                "--height", str(spec["height"]),
-                                "--device", "GPU",
-                            ],
-                            ba_env,
-                            timeout_s=600,
-                        )
+                        try:
+                            p_det = _run_ba(
+                                ba_bin, short_sess,
+                                [
+                                    "render.sequence",
+                                    "--out_dir", str(od),
+                                    "--frame_start", "1",
+                                    "--frame_end", str(short_frames),
+                                    "--chunk_size", str(short_frames),
+                                    "--samples", str(samples),
+                                    "--width", str(spec["width"]),
+                                    "--height", str(spec["height"]),
+                                    "--device", "GPU",
+                                ],
+                                ba_env,
+                                timeout_s=600,
+                            )
+                        except subprocess.TimeoutExpired:
+                            fatal_fault = "timeout"
+                            fail_notes.append(f"{tag}:timeout")
+                            break
                         if p_det.returncode != 0:
                             fatal_fault = "dnf"
                             fail_notes.append(f"{tag}:{(p_det.stderr or p_det.stdout)[:160]}")
                             break
-                        _, _, mp4_d = _encode_pngs(od, tag, record_in_stats=False)
+                        ok_enc, enc_to, enc_rc, _, _, _, mp4_d = _encode_pngs(od, tag)
+                        if not ok_enc:
+                            fatal_fault = "timeout" if enc_to else "dnf"
+                            fail_notes.append(f"{tag}:encode_{'timeout' if enc_to else f'rc={enc_rc}'}")
+                            break
                         det_mp4s.append(mp4_d)
 
                     if not fatal_fault and len(det_mp4s) == 2:
@@ -547,6 +627,20 @@ def run_baku_t3c_suite(
                         det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
                 else:
                     det = {"metric": "ssim", "value": 0.0, "threshold": det_thresh, "passed": False}
+
+                # Retain ONLY valid-trial artifacts & homogeneous 18f encode records
+                cold_mp4s = [cold_mp4s_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_mp4s_by_idx]
+                warm_mp4s = [warm_mp4s_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_mp4s_by_idx]
+                short_mp4s = [short_mp4s_by_idx[r["run_idx"]] for r in short_runs if r["valid"] and r["run_idx"] in short_mp4s_by_idx]
+                cold_enc_s = [cold_enc_by_idx.get(r["run_idx"], 0.0) for r in cold_runs]
+                warm_enc_s = [warm_enc_by_idx.get(r["run_idx"], 0.0) for r in warm_runs]
+                enc_records = [
+                    cold_enc_rec_by_idx[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_enc_rec_by_idx
+                ] + [
+                    warm_enc_rec_by_idx[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_enc_rec_by_idx
+                ]
+                for i_e, er in enumerate(enc_records):
+                    er["run_idx"] = i_e
 
                 if not fatal_fault:
                     for mp4 in cold_mp4s + warm_mp4s:

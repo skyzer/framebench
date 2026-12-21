@@ -515,26 +515,80 @@ def run_suite(
             eng_dir = tmp / eng
             eng_dir.mkdir(parents=True, exist_ok=True)
             remotion_bundle: Path | None = None
+            remotion_bin_resolved: str | None = None
+            rem_cwd = REPO_ROOT
             build_s = 0.0
             if eng == "remotion":
-                rb = _find_binary(
+                remotion_bin_resolved = _find_binary(
                     remotion_bin,
                     [Path.home() / "AI" / "tools" / "remotion-bench" / "node_modules" / ".bin" / "remotion"],
                     "remotion",
                 )
-                rem_cwd = Path(rb).resolve().parents[2] if "node_modules" in rb else REPO_ROOT
-                remotion_bundle = eng_dir / "bundle"
-                b_res = run_timed_subprocess(
-                    [rb, "bundle", str(REPO_ROOT / "engines" / "remotion" / "src" / "index.ts"), "--out-dir", str(remotion_bundle), "--log=error"],
-                    cwd=rem_cwd,
-                )
-                if b_res["returncode"] == 0:
-                    build_s = float(b_res["elapsed_s"])
-                    print(f"  [remotion bundle] {build_s:.3f}s", flush=True)
-                else:
-                    print(f"  [remotion bundle failed] {b_res['stderr'][:240]}", flush=True)
-                    remotion_bundle = None
+                rem_cwd = Path(remotion_bin_resolved).resolve().parents[2] if "node_modules" in remotion_bin_resolved else REPO_ROOT
 
+            any_engine_error = False
+            any_timeout = False
+            fail_reasons: list[str] = []
+            cold_evals: dict[int, tuple[dict[str, Any], Path]] = {}
+            warm_evals: dict[int, dict[str, Any]] = {}
+            ro_evals: dict[int, dict[str, Any]] = {}
+            short_evals: dict[int, dict[str, Any]] = {}
+            cold_build_durs: list[float] = []
+
+            def _cold_trial(idx: int) -> dict[str, Any]:
+                nonlocal any_engine_error, any_timeout, remotion_bundle
+                out_mp4 = eng_dir / f"cold_{idx}.mp4"
+                trial_bundle = remotion_bundle
+                bundle_s = 0.0
+                bundle_rss = 0.0
+                if eng == "remotion" and remotion_bin_resolved is not None:
+                    # Include fresh cold bundle build inside cold_total_s (methodology §2.2)
+                    trial_bundle = eng_dir / f"cold_bundle_{idx}"
+                    b_res = run_timed_subprocess(
+                        [remotion_bin_resolved, "bundle", str(REPO_ROOT / "engines" / "remotion" / "src" / "index.ts"), "--out-dir", str(trial_bundle), "--log=error"],
+                        cwd=rem_cwd,
+                    )
+                    bundle_s = float(b_res["elapsed_s"])
+                    bundle_rss = float(b_res.get("peak_rss_mb", 0.0))
+                    if b_res.get("timed_out"):
+                        any_timeout = True
+                        any_engine_error = True
+                        fail_reasons.append(f"cold_{idx}:bundle_timeout")
+                        return b_res
+                    if b_res["returncode"] != 0:
+                        any_engine_error = True
+                        fail_reasons.append(f"cold_{idx}:bundle_rc={b_res['returncode']}")
+                        return b_res
+                    cold_build_durs.append(bundle_s)
+                    remotion_bundle = trial_bundle
+
+                res = _run_engine_once(
+                    eng, base_spec_path, out_mp4, long_frames, "x264", audio_long, ref_long,
+                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=trial_bundle,
+                    hyperframes_bin=hyperframes_bin, purge_cold_cache=True,
+                )
+                if bundle_s > 0.0:
+                    res["elapsed_s"] = round(float(res["elapsed_s"]) + bundle_s, 6)
+                    res["peak_rss_mb"] = max(float(res.get("peak_rss_mb", 0.0)), bundle_rss)
+                if res.get("timed_out"):
+                    any_timeout = True
+                    any_engine_error = True
+                    fail_reasons.append(f"cold_{idx}:timeout")
+                elif res["returncode"] != 0:
+                    any_engine_error = True
+                    fail_reasons.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
+                else:
+                    ev = compute_track1_metrics(out_mp4, ref_long, spec, harness_nonce=nonce)
+                    cold_evals[idx] = (ev, out_mp4)
+                    if not ev["passed"]:
+                        fail_reasons.append(f"cold_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
+                return res
+
+            cold_runs, rss_cold = execute_trials_with_noise_gate(
+                _cold_trial, n_target=n_cold, telemetry_mode=telemetry_mode
+            )
+            if cold_build_durs:
+                build_s = round(sum(cold_build_durs) / len(cold_build_durs), 4)
             info = _engine_metadata(
                 eng,
                 vork_bin=vork_bin,
@@ -542,47 +596,7 @@ def run_suite(
                 hyperframes_bin=hyperframes_bin,
                 build_s=build_s,
             )
-            all_passed = True
-            any_engine_error = False
-            any_timeout = False
-            gated_count = 0
-            total_timed_count = 0
-            fail_reasons: list[str] = []
-            last_parity: dict[str, Any] | None = None
-            last_mp4: Path | None = None
-
-            def _cold_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count, last_parity, last_mp4
-                out_mp4 = eng_dir / f"cold_{idx}.mp4"
-                res = _run_engine_once(
-                    eng, base_spec_path, out_mp4, long_frames, "x264", audio_long, ref_long,
-                    vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin, purge_cold_cache=True,
-                )
-                total_timed_count += 1
-                if res.get("timed_out"):
-                    any_timeout = True
-                    any_engine_error = True
-                    all_passed = False
-                    fail_reasons.append(f"cold_{idx}:timeout")
-                elif res["returncode"] != 0:
-                    any_engine_error = True
-                    all_passed = False
-                    fail_reasons.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
-                else:
-                    ev = compute_track1_metrics(out_mp4, ref_long, spec, harness_nonce=nonce)
-                    gated_count += 1
-                    if not ev["passed"]:
-                        all_passed = False
-                        fail_reasons.append(f"cold_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
-                    last_parity = ev
-                    last_mp4 = out_mp4
-                return res
-
-            cold_runs, rss_cold = execute_trials_with_noise_gate(
-                _cold_trial, n_target=n_cold, telemetry_mode=telemetry_mode
-            )
-            print(f"  [cold] {[round(r['value_s'], 3) for r in cold_runs]} passed={all_passed}", flush=True)
+            print(f"  [cold] {[round(r['value_s'], 3) for r in cold_runs]}", flush=True)
 
             # 1 untimed warmup on warm_0 (only if cold succeeded)
             if not any_engine_error:
@@ -593,7 +607,7 @@ def run_suite(
                 )
 
             def _warm_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
+                nonlocal any_engine_error, any_timeout
                 mi = min(idx + 1, len(warm_refs) - 1)
                 out_mp4 = eng_dir / f"warm_{idx}.mp4"
                 res = _run_engine_once(
@@ -601,21 +615,17 @@ def run_suite(
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
                     hyperframes_bin=hyperframes_bin,
                 )
-                total_timed_count += 1
                 if res.get("timed_out"):
                     any_timeout = True
                     any_engine_error = True
-                    all_passed = False
                     fail_reasons.append(f"warm_{idx}:timeout")
                 elif res["returncode"] != 0:
                     any_engine_error = True
-                    all_passed = False
                     fail_reasons.append(f"warm_{idx}:rc={res['returncode']}")
                 else:
                     ev = compute_track1_metrics(out_mp4, warm_refs[mi], warm_specs[mi], harness_nonce=nonce)
-                    gated_count += 1
+                    warm_evals[idx] = ev
                     if not ev["passed"]:
-                        all_passed = False
                         fail_reasons.append(f"warm_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                 return res
 
@@ -625,7 +635,7 @@ def run_suite(
                 warm_runs, rss_warm = execute_trials_with_noise_gate(
                     _warm_trial, n_target=n_warm, telemetry_mode=telemetry_mode
                 )
-                print(f"  [warm] {[round(r['value_s'], 3) for r in warm_runs]} passed={all_passed}", flush=True)
+                print(f"  [warm] {[round(r['value_s'], 3) for r in warm_runs]}", flush=True)
 
             # Render-only (lossless FFV1) runs (skip for ffmpeg-floor or crashed engine)
             ro_stats = None
@@ -633,30 +643,26 @@ def run_suite(
             ro_runs: list[dict[str, Any]] = []
             if eng != "ffmpeg-floor" and not any_engine_error:
                 def _ro_trial(idx: int) -> dict[str, Any]:
-                    nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
+                    nonlocal any_engine_error, any_timeout
                     out_mkv = eng_dir / f"ro_{idx}.mkv"
                     res = _run_engine_once(
                         eng, base_spec_path, out_mkv, long_frames, "ffv1", None, ref_long,
                         vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
                         hyperframes_bin=hyperframes_bin,
                     )
-                    total_timed_count += 1
                     if res.get("timed_out"):
                         any_timeout = True
                         any_engine_error = True
-                        all_passed = False
                         fail_reasons.append(f"ro_{idx}:timeout")
                     elif res["returncode"] != 0:
                         any_engine_error = True
-                        all_passed = False
                         fail_reasons.append(f"ro_{idx}:rc={res['returncode']}")
                     else:
                         ev = compute_track1_metrics(
                             out_mkv, ref_long, ro_spec, harness_nonce=nonce, check_container_tags=False
                         )
-                        gated_count += 1
+                        ro_evals[idx] = ev
                         if not ev["passed"]:
-                            all_passed = False
                             fail_reasons.append(f"ro_{idx}:{[m for m in ev['metrics'] if not m['passed']]}")
                     return res
 
@@ -664,32 +670,28 @@ def run_suite(
                     _ro_trial, n_target=n_ro, telemetry_mode=telemetry_mode
                 )
                 ro_stats = aggregate_timing_stats(ro_runs, min_valid=n_ro)
-                print(f"  [render-only] {[round(r['value_s'], 3) for r in ro_runs]} passed={all_passed}", flush=True)
+                print(f"  [render-only] {[round(r['value_s'], 3) for r in ro_runs]}", flush=True)
 
             # Short slope runs (150f)
             def _short_trial(idx: int) -> dict[str, Any]:
-                nonlocal all_passed, any_engine_error, any_timeout, gated_count, total_timed_count
+                nonlocal any_engine_error, any_timeout
                 out_mp4 = eng_dir / f"short_{idx}.mp4"
                 res = _run_engine_once(
                     eng, base_spec_path, out_mp4, short_frames, "x264", audio_short, ref_short,
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
                     hyperframes_bin=hyperframes_bin,
                 )
-                total_timed_count += 1
                 if res.get("timed_out"):
                     any_timeout = True
                     any_engine_error = True
-                    all_passed = False
                     fail_reasons.append(f"short_{idx}:timeout")
                 elif res["returncode"] != 0:
                     any_engine_error = True
-                    all_passed = False
                     fail_reasons.append(f"short_{idx}:rc={res['returncode']}")
                 else:
                     ev = compute_track1_metrics(out_mp4, ref_short, spec, harness_nonce=nonce)
-                    gated_count += 1
+                    short_evals[idx] = ev
                     if not ev["passed"]:
-                        all_passed = False
                         fail_reasons.append(f"short_{idx}:{ev['container_errors'] or [m for m in ev['metrics'] if not m['passed']]}")
                 return res
 
@@ -713,18 +715,39 @@ def run_suite(
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
                     hyperframes_bin=hyperframes_bin,
                 )
-                if da["returncode"] == 0 and db["returncode"] == 0:
+                if da.get("timed_out") or db.get("timed_out"):
+                    any_timeout = True
+                    any_engine_error = True
+                    det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
+                    fail_reasons.append("determinism:timeout")
+                elif da["returncode"] == 0 and db["returncode"] == 0:
                     det = compute_video_determinism(det_a, det_b)
                     if not det["passed"]:
-                        all_passed = False
                         fail_reasons.append(f"determinism:{det['value']}")
                 else:
                     any_engine_error = True
-                    all_passed = False
                     det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
                     fail_reasons.append("determinism:engine_error")
             else:
                 det = {"metric": "ssim", "value": 0.0, "threshold": 0.999, "passed": False}
+
+            # Evaluate parity strictly across valid timed runs (environmental replacement retries never pollute coverage)
+            valid_cold_pairs = [cold_evals[r["run_idx"]] for r in cold_runs if r["valid"] and r["run_idx"] in cold_evals]
+            valid_warm_evs = [warm_evals[r["run_idx"]] for r in warm_runs if r["valid"] and r["run_idx"] in warm_evals]
+            valid_ro_evs = [ro_evals[r["run_idx"]] for r in ro_runs if r["valid"] and r["run_idx"] in ro_evals]
+            valid_short_evs = [short_evals[r["run_idx"]] for r in short_runs if r["valid"] and r["run_idx"] in short_evals]
+            expected_valid = n_cold + n_warm + (0 if eng == "ffmpeg-floor" else n_ro) + 3
+            all_valid_evs = [p[0] for p in valid_cold_pairs] + valid_warm_evs + valid_ro_evs + valid_short_evs
+            gated_count = len(all_valid_evs)
+            total_timed_count = expected_valid
+            last_parity = valid_cold_pairs[-1][0] if valid_cold_pairs else None
+            last_mp4 = valid_cold_pairs[-1][1] if valid_cold_pairs else None
+            all_passed = (
+                not any_engine_error
+                and gated_count == expected_valid
+                and all(ev["passed"] for ev in all_valid_evs)
+                and bool(det["passed"])
+            )
 
             cold_stats = aggregate_timing_stats(cold_runs, min_valid=n_cold)
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=n_warm)

@@ -15,7 +15,7 @@
 ## Core Principles
 
 1. **Same-Scene Apples-to-Apples Only:** Engines are ranked strictly within the same `(spec_id, spec_subtrack, spec_version, harness_major, tier_id)`.
-2. **Independent Non-Ranked References:** No ranked engine generates its own ground truth (Track 1: Cairo/librsvg lossless FFV1; Track 2: CGAL exact kernel; Track 3: dual undenoised Mitsuba 3 + pbrt-v4).
+2. **Independent Non-Ranked References:** No ranked engine generates its own ground truth (Track 1: Pillow + NumPy + HarfBuzz `2×` SSAA lossless FFV1; Track 2: CGAL exact kernel; Track 3: dual undenoised Mitsuba 3 + pbrt-v4).
 3. **Every Timed Output Parity-Gated:** Cold fresh containers (`--network=none`), procedurally mutated warm agent edits, two-length steady-state slope runs, and raw render-only runs must all pass automated pixel/geometric parity before ranking.
 4. **Cloud-Default & Statistical Ties:** Default rankings execute across `>= 3` fresh cloud instances with pre/post micro-canary noise gates (`<= 2.5%` drift, `<= 0.5%` CPU steal, `CV <= 10%`). Overlapping interquartile ranges render explicitly as statistical ties.
 5. **Deterministic Scope:** Generative pixel-diffusion video models are excluded from core deterministic tracks.
@@ -25,7 +25,7 @@
 | Step / Track | Scope | Active 2026-R1 Draft Gate | Target Independent Reference (Milestone 3) |
 |---|---|---|---|
 | **Step 1 · CAD (`T2-B`)** | 19-assembly CNC Turbofan `.glb` (`Bob`, `Sculta`, `Vork`, `Blender bpy`, `build123d`, `CadQuery`) | 19/19 watertight · Hausdorff99 ≤ 3.5% vs. canonical `.pipe` mesh · `≤ 1e-6%` unrounded self-determinism | Non-ranked `CGAL` exact CSG kernel |
-| **Step 2 · 2D Motion (`T1-A v1.1.0`)** | 600f 1080p30 explainer + 6-stripe frosted glass blur (`fframes`, `Vork 2D`, `HyperFrames`, `Remotion`, `Playwright`, `FFmpeg` encode floor) | Non-ranked `Cairo` + `Pillow` + `uharfbuzz` 2× SSAA lossless FFV1 (frozen `v1.1.0` thresholds) | Frozen non-ranked `Cairo` + `Pillow` + `uharfbuzz` lossless FFV1 |
+| **Step 2 · 2D Motion (`T1-A v1.1.0`)** | 600f 1080p30 explainer + 6-stripe frosted glass blur (`fframes`, `Vork 2D`, `HyperFrames`, `Remotion`, `Playwright`, `FFmpeg` encode floor) | Non-ranked `Pillow` + `NumPy` + `uharfbuzz` 2× SSAA lossless FFV1 (frozen `v1.1.0` thresholds) | Frozen non-ranked `Pillow` + `NumPy` + `uharfbuzz` lossless FFV1 |
 | **Step 3 · 3D World (`T3-C`)** | 267K-tri Dutch Galleon Ocean World (`Blender Cycles`, `Angelo 3.0`, `Baku` warm daemon, `Vork 3D`, `Bob Metal`, `ThreeRT`, `Three.js`, `Bevy`, `EEVEE Next`) | Offline Cycles 192 spp compatibility gate (draft — Cycles is both reference and candidate) | Dual non-ranked `Mitsuba 3` + `pbrt-v4` converged undenoised |
 | **Step 4 · Encode (`T4-B`)** | 120f 1080p30 Galleon Cinema Y4M (`FFmpeg` `av1_nvenc`, `h264_nvenc`, `h264_videotoolbox`, `libx264`, `libsvtav1`) | Binary-searched `VMAF-NEG 95.0 ± 0.5` across 100% of timed runs | Lossless CC0 Y4M sources |
 
@@ -38,9 +38,22 @@ The `web/` directory is a zero-build static frontend (`web/index.html` + compile
 - **Build output directory:** `web`
 - **Custom domain:** `framebench.ai`
 
+## Submit a Result
+
+Clone the repository, sync dependencies, run any suite locally or in a container, verify schema and PII scrubbing, and open a pull request with your JSON receipt(s) and 4×3 audit strip(s):
+
+```bash
+git clone https://github.com/skyzer/framebench && cd framebench
+uv sync
+uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp/strips
+uv run python harness/scrubber.py .
+```
+
+See [GOVERNANCE.md](./GOVERNANCE.md) for maintainer-run vs. community-submitted isolation and the 14–30 day pre-publication vendor review window.
+
 ## Status
 
-Currently in **`2026-R1` Vendor-Review Draft (`harness v0.2.0`)**: all 16 benchmarked engines across our two local maintainer workstations (NVIDIA RTX PRO 6000 PC + Apple M5 Ultra) are published strictly under `publication_state: "draft"` while the 14–30 day upstream vendor review window is open. Official `published` round rankings remain separate (0 entries) until vendor review and multi-instance cloud runs complete.
+Currently in **`2026-R1` Vendor-Review Draft (`harness v0.3.0`)**: all 16 benchmarked engines across our two local maintainer workstations (NVIDIA RTX PRO 6000 PC + Apple M5 Ultra) are published strictly under `publication_state: "draft"` while the 14–30 day upstream vendor review window is open. Official `published` round rankings remain separate (0 entries) until vendor review and multi-instance cloud runs complete.
 
 ## Licensing
 

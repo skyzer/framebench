@@ -8,7 +8,7 @@ upstream_ref: "https://github.com/wrong-nebula/sculta/releases/tag/v0.4.7"
 release_date_utc: "2026-12-01T00:00:00Z"
 tracks:
   - t2-a1-cad-corpus-32-cold
-  - t2-b-hero-assembly
+  - t2-b-turbofan-cad-assembly
 variants:
   - id: x86_64-musl-cold-cli
     flags: ["eval"]

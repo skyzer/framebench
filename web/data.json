@@ -4,6 +4,7 @@
   "publication_mode": "vendor_review_draft",
   "official_count": 0,
   "draft_count": 58,
+  "community_count": 0,
   "disputed_count": 0,
   "total_results": 58,
   "official_results": [],
@@ -21003,6 +21004,7 @@
       }
     }
   ],
+  "community_results": [],
   "results": [
     {
       "path": "results/2026-R1/tier-workstation-apple-silicon/t1-a-explainer-core/1080p-landscape/ffmpeg__encode-floor-canonical-x264__9.1_unpinned_h7f82397c.json",

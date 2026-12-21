@@ -224,3 +224,253 @@ def test_bare_metal_thermal_throttle_and_fatal_fault_helpers() -> None:
     assert has_fatal_trial_fault([{"invalid_reason": "timeout"}]) == "timeout"
     assert all_timing_stats_ok({"status": "ok"}, None, {"status": "noisy_invalid"}) is False
     assert all_timing_stats_ok({"status": "ok"}, None, {"status": "ok"}) is True
+
+
+def test_t4_strict_short_vmaf_and_retry_and_det_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression test for Blocker 1 (short VMAF +-0.5), Blocker 3 (det timeout), and Major 4 (env retry coverage)."""
+    import harness.run_t4_suite as t4
+
+    fake_y4m = tmp_path / "src.y4m"
+    fake_y4m.write_bytes(b"YUV4MPEG2 W16 H16 F30:1 Ip C420jpeg\nFRAME\n" + b"\x80" * 384)
+    fake_model = tmp_path / "vmaf_v0.6.1neg.json"
+    fake_model.write_text('{"model": "test"}', encoding="utf-8")
+
+    def _run_case(short_vmaf: float, inject_warm_noise: bool = False, det_timeout: bool = False) -> dict:
+        out_root = tmp_path / f"res_{short_vmaf}_{inject_warm_noise}_{det_timeout}"
+        out_root.mkdir(parents=True, exist_ok=True)
+        warm_calls = {"n": 0}
+
+        monkeypatch.setattr(t4, "REPO_ROOT", out_root)
+        monkeypatch.setattr(t4, "git_head_sha", lambda *a, **k: "a" * 40)
+        monkeypatch.setattr(t4, "_find_vmaf_model_sha256", lambda: ("b" * 64, str(fake_model)))
+        monkeypatch.setattr(t4, "probe_media", lambda p: {"nb_frames": 30 if "short" in p.name else 120, "pix_fmt": "yuv420p", "color_space": "bt709", "bit_rate": 4_000_000})
+        monkeypatch.setattr(t4, "compute_video_determinism", lambda a, b: {"metric": "ssim", "value": 1.0, "threshold": 0.999, "passed": True})
+        monkeypatch.setattr(t4, "generate_audit_strip", lambda p, sp: "c" * 64)
+        monkeypatch.setattr(t4, "search_pareto_point", lambda *a, **k: {"preset": "p5", "crf_or_qp": 36, "fps": 250.0, "bitrate_kbps": 3600.0, "vmaf_neg": 95.0, "short_vmaf_neg": short_vmaf, "elapsed_s": 0.4, "mp4": fake_y4m})
+
+        def _fake_measure(encoded: Path, ref_src: Path, model_path: str | None = None) -> tuple[float, float]:
+            return (short_vmaf if "short" in encoded.name else 95.0), 0.99
+
+        monkeypatch.setattr(t4, "measure_vmaf_neg", _fake_measure)
+
+        def _fake_subproc_run(cmd: list[str], **kwargs):
+            if cmd and cmd[0] == "ffmpeg" and len(cmd) >= 2 and not cmd[-1].startswith("-"):
+                out = Path(cmd[-1])
+                if out.is_absolute():
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    out.write_bytes(b"fake")
+            class _R:
+                returncode = 0
+                stdout = "ffmpeg version 8.1" if (cmd and cmd[0] == "ffmpeg") else "17179869184"
+                stderr = ""
+            return _R()
+
+        monkeypatch.setattr(t4.subprocess, "run", _fake_subproc_run)
+
+        def _fake_timed(cmd: list[str], **kwargs):
+            if cmd[:2] == ["ffmpeg", "-version"]:
+                return {"returncode": 0, "timed_out": False, "elapsed_s": 0.01, "peak_rss_mb": 10.0, "canary_drift_pct": 0.0, "steal_pct": 0.0, "stdout": "ffmpeg version 8.1\n"}
+            out = Path(cmd[-1])
+            if det_timeout and out.name.startswith("det_"):
+                return {"returncode": -1, "timed_out": True, "elapsed_s": 60.0, "peak_rss_mb": 10.0, "canary_drift_pct": 0.0, "steal_pct": 0.0, "stdout": ""}
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(b"mp4bytes")
+            drift = 0.1
+            if inject_warm_noise and out.name.startswith("warm_"):
+                warm_calls["n"] += 1
+                if warm_calls["n"] == 1:
+                    drift = 9.0
+            elapsed = 0.2 if "short" in out.name else 0.5
+            return {"returncode": 0, "timed_out": False, "elapsed_s": elapsed, "peak_rss_mb": 100.0, "canary_drift_pct": drift, "steal_pct": 0.0, "stdout": ""}
+
+        monkeypatch.setattr(t4, "run_timed_subprocess", _fake_timed)
+        written = t4.run_t4_suite(
+            codecs=["av1_nvenc"],
+            tier_id="tier-workstation-nvidia",
+            telemetry_mode="cloud_canary" if inject_warm_noise else "bare_metal_sensors",
+            round_id="2026-R1",
+            short_frames=30,
+            long_frames=120,
+            strip_dir=out_root / "strips",
+            strip_base_url="https://assets.framebench.ai",
+            tenancy="local",
+            gpu_model="Test GPU",
+            allow_dirty=True,
+            source_y4m=fake_y4m,
+            spec_id="t4-a-encode-pareto",
+        )
+        assert len(written) == 1
+        return json.loads(written[0].read_text(encoding="utf-8"))
+
+    # Out-of-band short encodes MUST fail (Blocker 1)
+    assert _run_case(93.1)["outcome"]["status"] == "parity_fail"
+    assert _run_case(98.1)["outcome"]["status"] == "parity_fail"
+    # In-band short encodes MUST pass
+    ok_rec = _run_case(95.0)
+    assert ok_rec["outcome"]["status"] == "ok"
+    assert any(m["name"] == "vmaf_neg_short_median" and m["value"] == 95.0 for m in ok_rec["parity"]["metrics"])
+    # Environmental retry on warm MUST NOT inflate gated count to 9 (Major 4)
+    retry_rec = _run_case(95.0, inject_warm_noise=True)
+    assert retry_rec["outcome"]["status"] == "ok"
+    assert retry_rec["parity"]["all_timed_runs_gated"] is True
+    # Determinism timeout MUST write a schema-valid timeout receipt (Blocker 3)
+    to_rec = _run_case(95.0, det_timeout=True)
+    assert to_rec["outcome"]["status"] == "timeout"
+
+
+def test_t2b_rejects_volume_drift_extra_components_and_bad_repeat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression test for Blocker 2 (strict 1e-6% volume drift, connected components, repeat==10)."""
+    import trimesh
+    import harness.run_t2b_turbofan as t2b
+
+    def _make_19_box_glb(dst: Path, scale_first: float = 1.0, split_extra_cc: bool = False) -> None:
+        sc = trimesh.Scene()
+        for i in range(19):
+            b = trimesh.creation.box(extents=[1.0 * (scale_first if i == 0 else 1.0), 1.0, 1.0])
+            b.apply_translation([i * 3.0, 0.0, 0.0])
+            if split_extra_cc and i == 18:
+                b2 = trimesh.creation.box(extents=[0.5, 0.5, 0.5])
+                b2.apply_translation([i * 3.0 + 1.5, 0.0, 0.0])
+                b = trimesh.util.concatenate([b, b2])
+            sc.add_geometry(b, node_name=f"part_{i:02d}", geom_name=f"part_{i:02d}")
+        sc.export(str(dst))
+
+    ref_glb = tmp_path / "ref.glb"
+    _make_19_box_glb(ref_glb)
+    env = collect_allowlisted_env()
+
+    # 1. Non-canonical repeat count MUST raise ValueError
+    with pytest.raises(ValueError, match="repeat=10"):
+        t2b.run_engine_bench(
+            engine_name="bob", bin_path="bob", exec_mode="cold_cli", repeat=2,
+            tier_id="tier-workstation-nvidia", blender_bin="blender", strip_dir=tmp_path / "strips",
+            ref_glb=ref_glb, gpu_model="Test", gpu_driver=None, commit_sha="a" * 40, env=env,
+        )
+
+    def _run_cad_fixture(mode: str) -> dict:
+        out_root = tmp_path / f"cad_{mode}"
+        out_root.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setattr(t2b, "REPO_ROOT", out_root)
+        monkeypatch.setattr(t2b, "_detect_version", lambda *a: "1.0")
+        monkeypatch.setattr(t2b, "_render_turbofan_audit_strip", lambda *a: "d" * 64)
+        monkeypatch.setattr(t2b, "run_micro_canary", lambda: 1.0)
+        calls = {"n": 0}
+
+        def _fake_run(cmd: list[str], **kwargs):
+            if cmd[0] == "/usr/bin/time":
+                class _R:
+                    returncode = 0; stderr = "Maximum resident set size (kbytes): 10240\n"; stdout = ""
+                return _R()
+            out_idx = cmd.index("--out") + 1
+            dst = Path(cmd[out_idx])
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            calls["n"] += 1
+            if mode == "vol_drift":
+                # 1.00000008365^3 ~= +2.5e-7 scale on 1/19 volume -> ~1.3e-6% volume drift!
+                _make_19_box_glb(dst, scale_first=1.00000025 if calls["n"] == 1 else 1.0)
+            elif mode == "extra_cc":
+                _make_19_box_glb(dst, split_extra_cc=True)
+            else:
+                _make_19_box_glb(dst)
+            class _R:
+                returncode = 0; stderr = ""; stdout = ""
+            return _R()
+
+        monkeypatch.setattr(t2b.subprocess, "run", _fake_run)
+        out_json, _ = t2b.run_engine_bench(
+            engine_name="bob", bin_path="bob", exec_mode="cold_cli", repeat=10,
+            tier_id="tier-workstation-nvidia", blender_bin="blender", strip_dir=out_root / "strips",
+            ref_glb=ref_glb, gpu_model="Test", gpu_driver=None, commit_sha="a" * 40, env=env,
+        )
+        return json.loads(out_json.read_text(encoding="utf-8"))
+
+    assert _run_cad_fixture("vol_drift")["outcome"]["status"] == "parity_fail"
+    assert _run_cad_fixture("extra_cc")["outcome"]["status"] == "parity_fail"
+
+
+def test_baku_propagates_encoder_and_session_open_timeouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression test for Blocker 3: Baku encoder timeouts & warm session-open timeouts MUST emit timeout receipts."""
+    import subprocess as sp
+    import harness.run_t3c_baku_suite as baku
+
+    def _run_baku_case(fail_stage: str) -> dict:
+        out_root = tmp_path / f"baku_{fail_stage}"
+        out_root.mkdir(parents=True, exist_ok=True)
+        fake_blend = tmp_path / "galleon.blend"
+        fake_blend.write_bytes(b"blend")
+        fake_ref = tmp_path / "ref.mkv"
+        fake_ref.write_bytes(b"ref")
+
+        monkeypatch.setattr(baku, "REPO_ROOT", out_root)
+        monkeypatch.setattr(baku, "git_head_sha", lambda *a, **k: "a" * 40)
+        monkeypatch.setattr(baku, "_baku_version", lambda *a: "0.7.5")
+        monkeypatch.setattr(baku, "_ensure_blend", lambda *a: fake_blend)
+        monkeypatch.setattr(baku, "_ensure_cycles_ref_any_backend", lambda *a, **k: fake_ref)
+        monkeypatch.setattr(baku, "_png_seq_1based_to_ffv1", lambda png_dir, mkv, fps=24: mkv.write_bytes(b"mkv"))
+        monkeypatch.setattr(baku, "_sample_baku_daemon_rss_mb", lambda *a: 256.0)
+        monkeypatch.setattr(baku, "compute_track1_metrics", lambda *a, **k: {"passed": True, "max_dup_run": 1, "metrics": []})
+        monkeypatch.setattr(baku, "compute_video_determinism", lambda *a, **k: {"metric": "ssim", "value": 0.995, "threshold": 0.985, "passed": True})
+        monkeypatch.setattr(baku, "generate_audit_strip", lambda *a: "e" * 64)
+
+        def _fake_ba(ba_bin, sess, args_list, env, timeout_s=600):
+            if fail_stage == "warm_open" and "fb-warm-" in sess and args_list[0] == "session.open":
+                raise sp.TimeoutExpired(cmd=args_list, timeout=timeout_s)
+            if "--out_dir" in args_list:
+                od = Path(args_list[args_list.index("--out_dir") + 1])
+                od.mkdir(parents=True, exist_ok=True)
+            class _R:
+                returncode = 0; stdout = ""; stderr = ""
+            return _R()
+
+        monkeypatch.setattr(baku, "_run_ba", _fake_ba)
+
+        def _fake_timed(cmd, **kwargs):
+            if "--out_dir" in cmd:
+                od = Path(cmd[cmd.index("--out_dir") + 1])
+                od.mkdir(parents=True, exist_ok=True)
+            return {"returncode": 0, "timed_out": False, "elapsed_s": 1.0, "peak_rss_mb": 100.0, "canary_drift_pct": 0.0, "steal_pct": None}
+
+        monkeypatch.setattr(baku, "run_timed_subprocess", _fake_timed)
+
+        def _fake_enc(mkv: Path, mp4: Path):
+            mp4.write_bytes(b"stale_decodable")
+            tag = mkv.stem
+            if (fail_stage == "cold_enc" and tag.startswith("cold_")) or (
+                fail_stage == "warm_enc" and tag.startswith("warm_")
+            ) or (fail_stage == "short_enc" and tag.startswith("short_")) or (
+                fail_stage == "det_enc" and tag.startswith("det_")
+            ):
+                return {"returncode": -1, "timed_out": True, "elapsed_s": 60.0, "canary_drift_pct": 0.0, "steal_pct": None}
+            return {"returncode": 0, "timed_out": False, "elapsed_s": 0.2, "canary_drift_pct": 0.0, "steal_pct": None}
+
+        monkeypatch.setattr(baku, "encode_canonical_x264", _fake_enc)
+        written = baku.run_baku_t3c_suite(
+            ba_bin="ba", blender_bin="blender", blend_path=fake_blend, asset_dir=tmp_path,
+            backends=["OPTIX"], samples=64, tier_id="tier-workstation-nvidia", ref_backend="OPTIX",
+            telemetry_mode="bare_metal_sensors", round_id="2026-R1", strip_dir=out_root / "strips",
+            strip_base_url="https://assets.framebench.ai", tenancy="local", gpu_model="Test", gpu_driver=None, allow_dirty=True,
+        )
+        assert len(written) == 1
+        return json.loads(written[0].read_text(encoding="utf-8"))
+
+    for stage in ("cold_enc", "warm_enc", "short_enc", "det_enc", "warm_open"):
+        rec = _run_baku_case(stage)
+        assert rec["outcome"]["status"] == "timeout", f"Stage {stage} expected timeout, got {rec['outcome']['status']}"
+
+
+def test_every_result_receipt_has_matching_engine_manifest() -> None:
+    """Regression test for Major 8: every receipt engine + spec_id must be declared in engines/<name>/manifest.yaml."""
+    import yaml
+
+    repo_root = Path(__file__).resolve().parents[2]
+    manifests: dict[str, dict] = {}
+    for mf in (repo_root / "engines").glob("*/manifest.yaml"):
+        data = yaml.safe_load(mf.read_text(encoding="utf-8"))
+        manifests[data["name"]] = data
+
+    for rp in sorted((repo_root / "results").rglob("*.json")):
+        d = json.loads(rp.read_text(encoding="utf-8"))
+        ename = d["engine"]["name"]
+        spec_id = d["spec_id"]
+        assert ename in manifests, f"Missing engines/{ename}/manifest.yaml for {rp}"
+        assert spec_id in manifests[ename].get("tracks", []), f"Spec {spec_id} not declared in engines/{ename}/manifest.yaml"

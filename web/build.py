@@ -41,19 +41,37 @@ def build_web_data() -> dict:
                 "outcome": data["outcome"],
             }
         )
-    official_entries = [e for e in entries if e["publication_state"] == "published"]
-    draft_entries = [e for e in entries if e["publication_state"] == "draft"]
+    target_round = "2026-R1"
+    official_entries = [
+        e for e in entries
+        if e["round_id"] == target_round
+        and e["publication_state"] == "published"
+        and e["run"].get("provenance") == "maintainer-run"
+    ]
+    draft_entries = [
+        e for e in entries
+        if e["round_id"] == target_round
+        and e["publication_state"] == "draft"
+    ]
+    community_entries = [
+        e for e in entries
+        if e["round_id"] == target_round
+        and e["publication_state"] == "published"
+        and e["run"].get("provenance") != "maintainer-run"
+    ]
     disputed_entries = [e for e in entries if e["publication_state"] == "disputed"]
     payload = {
         "schema_version": "1.0",
-        "round_id": "2026-R1",
+        "round_id": target_round,
         "publication_mode": "official" if official_entries else "vendor_review_draft",
         "official_count": len(official_entries),
         "draft_count": len(draft_entries),
+        "community_count": len(community_entries),
         "disputed_count": len(disputed_entries),
         "total_results": len(entries),
         "official_results": official_entries,
         "draft_results": draft_entries,
+        "community_results": community_entries,
         "results": entries,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
