@@ -394,10 +394,28 @@ def run_baku_t3c_suite(
 
                 warm_runs, rss_warm = execute_trials_with_noise_gate(_warm_trial, n_target=5, telemetry_mode=telemetry_mode)
 
-                # Re-keyframe exact 6f arc on same warm daemon for slope + determinism
-                p_short_setup = _run_ba(ba_bin, warm_sess, ["script.run", "--path", str(setup_short_js)], ba_env, timeout_s=120)
-                if p_short_setup.returncode != 0:
-                    raise RuntimeError(f"Baku short setup failed: {p_short_setup.stdout} {p_short_setup.stderr}")
+                # Boot a clean persistent warm session for exact 6f slope + determinism (zero 18f action bleed)
+                short_sess = f"fb-short-{backend.lower()}"
+                active_sessions.append(short_sess)
+                for step_name, args_list in [
+                    ("config", ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"]),
+                    ("open", ["session.open", "--path", str(blend_path.resolve())]),
+                    ("setup_short", ["script.run", "--path", str(setup_short_js)]),
+                    ("short_warmup", [
+                        "render.sequence",
+                        "--out_dir", str(bdir / "short_warmup_pngs"),
+                        "--frame_start", "1",
+                        "--frame_end", str(short_frames),
+                        "--chunk_size", str(short_frames),
+                        "--samples", str(samples),
+                        "--width", str(spec["width"]),
+                        "--height", str(spec["height"]),
+                        "--device", "GPU",
+                    ]),
+                ]:
+                    p = _run_ba(ba_bin, short_sess, args_list, ba_env, timeout_s=600)
+                    if p.returncode != 0:
+                        raise RuntimeError(f"Baku short {step_name} failed: {p.stdout} {p.stderr}")
 
                 def _short_trial(idx: int) -> dict[str, Any]:
                     out_dir = bdir / f"short_{idx}_pngs"
@@ -405,7 +423,7 @@ def run_baku_t3c_suite(
                         shutil.rmtree(out_dir, ignore_errors=True)
                     r = run_timed_subprocess(
                         [
-                            ba_bin, "--session", warm_sess,
+                            ba_bin, "--session", short_sess,
                             "render.sequence",
                             "--out_dir", str(out_dir),
                             "--frame_start", "1",
@@ -433,7 +451,7 @@ def run_baku_t3c_suite(
                     if od.exists():
                         shutil.rmtree(od, ignore_errors=True)
                     p_det = _run_ba(
-                        ba_bin, warm_sess,
+                        ba_bin, short_sess,
                         [
                             "render.sequence",
                             "--out_dir", str(od),
