@@ -22,8 +22,8 @@ use bevy::{
         renderer::{RenderContext, RenderDevice, RenderGraph, RenderGraphSystems, RenderQueue},
         Extract, Render, RenderApp, RenderSystems,
     },
-    scene::SceneInstanceReady,
     window::ExitCondition,
+    world_serialization::{WorldAsset, WorldAssetRoot, WorldInstanceReady},
 };
 use crossbeam_channel::{Receiver, Sender};
 use std::{
@@ -184,16 +184,16 @@ fn setup(
 
     // Load exact evaluated 267,416-triangle Galleon GLB scene
     let glb_abs = std::fs::canonicalize(&cfg.glb_path).unwrap_or_else(|_| cfg.glb_path.clone());
-    let scene_handle: Handle<Scene> =
+    let scene_handle: Handle<WorldAsset> =
         asset_server.load(GltfAssetLabel::Scene(0).from_asset(glb_abs));
-    commands.spawn((SceneRoot(scene_handle), GalleonAssetRoot));
+    commands.spawn((WorldAssetRoot(scene_handle), GalleonAssetRoot));
 
     // Exact GoldenSun directional light
     commands.spawn((
         DirectionalLight {
             color: Color::linear_rgb(1.0, 0.65, 0.3),
             illuminance: 28_000.0,
-            shadows_enabled: true,
+            shadow_maps_enabled: true,
             ..default()
         },
         Transform::from_xyz(-0.5467 * 80.0, 0.18976 * 80.0, 0.81554 * 80.0)
@@ -206,7 +206,7 @@ fn setup(
             color: Color::linear_rgb(1.0, 0.58, 0.18),
             intensity: 45_000.0,
             range: 20.0,
-            shadows_enabled: false,
+            shadow_maps_enabled: false,
             ..default()
         },
         Transform::from_xyz(0.0, 5.8 - 1.77311, -9.8),
@@ -217,7 +217,7 @@ fn setup(
             color: Color::linear_rgb(1.0, 0.58, 0.18),
             intensity: 20_000.0,
             range: 16.0,
-            shadows_enabled: false,
+            shadow_maps_enabled: false,
             ..default()
         },
         Transform::from_xyz(0.0, 4.4 - 1.77311, -2.0),
@@ -242,7 +242,7 @@ fn setup(
 }
 
 fn on_scene_ready(
-    _trigger: On<SceneInstanceReady>,
+    _trigger: On<WorldInstanceReady>,
     mut state: ResMut<CaptureState>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut query_nodes: Query<(&Name, &mut Transform, Option<&MeshMaterial3d<StandardMaterial>>)>,
@@ -301,7 +301,7 @@ fn drive_and_capture(
             // Save captured PNG for state.captured_frames
             let frame_idx = state.captured_frames;
             for image in images_to_save.iter() {
-                let img_bytes = images.get_mut(image.id()).unwrap();
+                let mut img_bytes = images.get_mut(image.id()).unwrap();
                 let row_bytes = img_bytes.width() as usize
                     * img_bytes.texture_descriptor.format.pixel_size().unwrap();
                 let aligned_row_bytes = RenderDevice::align_copy_bytes_per_row(row_bytes);
