@@ -223,7 +223,7 @@ def run_baku_t3c_suite(
     }
 
     written: list[Path] = []
-    with tempfile.TemporaryDirectory(prefix="fb-baku-t3c-") as td:
+    with tempfile.TemporaryDirectory(prefix="fb-ba-", dir="/tmp") as td:
         tmp = Path(td)
         ref_long = _ensure_cycles_ref_any_backend(
             blender_bin, blend_path, spec, long_frames, asset_dir / f"ref_cycles_{long_frames}f.mkv", tmp, ref_backend

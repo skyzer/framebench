@@ -1836,12 +1836,20 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   const SUBMIT_URL = "https://github.com/skyzer/framebench/issues/new?title=Benchmark+Submission";
   const DOCS = {
     blender: "https://docs.blender.org/manual/en/latest/",
+    vork: "https://github.com/voyager-so/vork",
     bob: "https://github.com/Bndrwe/bob",
     sculta: "https://github.com/wrong-nebula/sculta",
+    build123d: "https://github.com/gumyr/build123d",
+    cadquery: "https://github.com/CadQuery/cadquery",
     fframes: "https://fframes.studio/",
+    hyperframes: "https://github.com/heygen-com/hyperframes",
+    remotion: "https://www.remotion.dev/",
     playwright: "https://playwright.dev/docs/intro",
+    angelo: "https://angelo.studio/releases",
+    baku: "https://github.com/anomalyco/baku",
     threert: "https://github.com/meshy-dev/ThreeRT",
     threejs: "https://threejs.org/",
+    bevy: "https://bevy.org/",
     ffmpeg: "https://ffmpeg.org/ffmpeg.html"
   };
 
@@ -1903,13 +1911,21 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   };
 
   const TOOL_ICON = {
+    "Vork": "layers",
     "Blender": "axis3d",
     "Bob": "terminal",
+    "Baku": "zap",
+    "Angelo": "axis3d",
     "Sculta": "box",
+    "build123d": "box",
+    "CadQuery": "box",
     "fframes": "vector",
+    "HyperFrames": "browser",
+    "Remotion": "motion",
     "Playwright Chromium": "browser",
     "ThreeRT": "raytrace",
     "Three.js (WebGL2)": "globe",
+    "Bevy": "globe",
     "FFmpeg": "codec"
   };
 
@@ -1999,6 +2015,17 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
   function engineDisplayName(r) {
     const n = r.engine.name, v = r.engine.variant;
+    if (n === "vork") {
+      if (v.includes("manifold")) return "Vork (Manifold CAD)";
+      if (v.includes("2d-native")) return "Vork (2D Native)";
+      if (v.includes("vulkan-pt-undenoised")) return "Vork Vulkan (64 spp, undenoised)";
+      if (v.includes("vulkan-pt-denoised")) return "Vork Vulkan (64 spp, OIDN)";
+      if (v.includes("vulkan-hybrid-rt")) return "Vork Vulkan Hybrid RT (8 spp)";
+      if (v.includes("metal-pt-undenoised")) return "Vork Metal (64 spp, undenoised)";
+      if (v.includes("metal-pt-denoised")) return "Vork Metal (64 spp, OIDN)";
+      if (v.includes("metal-hybrid-rt")) return "Vork Metal Hybrid RT (8 spp)";
+      return "Vork";
+    }
     if (n === "bob") {
       if (v.includes("metal-pr84-pt-undenoised")) return "Bob Metal RT (64 spp, undenoised)";
       if (v.includes("metal-pr84-pt-denoised")) return "Bob Metal RT (64 spp, denoised)";
@@ -2006,12 +2033,39 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       return "Bob";
     }
     if (n === "sculta") return "Sculta";
+    if (n === "build123d") {
+      if (v.includes("warm-batch")) return "build123d (OCCT · 1 warm session)";
+      return "build123d (OCCT · 10 cold CLIs)";
+    }
+    if (n === "cadquery") {
+      if (v.includes("warm-batch")) return "CadQuery (OCCT · 1 warm session)";
+      return "CadQuery (OCCT · 10 cold CLIs)";
+    }
     if (n === "playwright-canvas") return "Playwright Chromium";
+    if (n === "hyperframes") return "HyperFrames (HTML + Chromium)";
+    if (n === "remotion") return "Remotion (React + Chromium)";
     if (n === "fframes") {
       if (v.includes("skia-cpu")) return "fframes (skia-cpu)";
       if (v.includes("tiny-skia")) return "fframes (tiny-skia)";
       if (v.includes("skia-gpu")) return "fframes (skia-gpu)";
       return "fframes";
+    }
+    if (n === "angelo") {
+      if (v.includes("optix")) return "Angelo 3.0 Cycles (OptiX)";
+      if (v.includes("cuda")) return "Angelo 3.0 Cycles (CUDA)";
+      if (v.includes("metal")) return "Angelo 3.0 Cycles (Metal)";
+      return "Angelo 3.0";
+    }
+    if (n === "baku") {
+      if (v.includes("optix")) return "Baku Warm Daemon (OptiX)";
+      if (v.includes("cuda")) return "Baku Warm Daemon (CUDA)";
+      if (v.includes("metal")) return "Baku Warm Daemon (Metal)";
+      return "Baku Warm Daemon";
+    }
+    if (n === "bevy") {
+      if (v.includes("metal")) return "Bevy 0.20 Headless (Metal)";
+      if (v.includes("vulkan")) return "Bevy 0.20 Headless (Vulkan)";
+      return "Bevy 0.20 Headless";
     }
     if (n === "blender") {
       if (v.includes("cold-cli-10")) return "Blender bpy (10 cold CLIs)";
@@ -2100,8 +2154,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           {
             id: "nvidia-cold",
             label: "RTX PRO 6000 PC · 10 Cold CLIs",
-            sub: "Ryzen 9 9900X CPU · Linux · 10 fresh Turbofan CLI builds (Bob, Sculta, Blender 5.2)",
-            help: "<strong>RTX PRO 6000 PC · 10 Cold CLIs:</strong> Runs on the AMD Ryzen 9 9900X CPU inside our RTX PRO 6000 Linux workstation. Invokes each tool as a fresh CLI 10 times to build the full 19-assembly CNC Turbofan Jet Engine—matching AI agent &amp; build-hook workflows. Switch to <strong>1 Warm Session</strong> to amortize Blender startup.",
+            sub: "Ryzen 9 9900X CPU · Linux · 10 fresh Turbofan CLI builds (Bob, Sculta, Vork, build123d, CadQuery, Blender)",
+            help: "<strong>RTX PRO 6000 PC · 10 Cold CLIs:</strong> Runs on the AMD Ryzen 9 9900X CPU inside our RTX PRO 6000 Linux workstation. Invokes each tool as a fresh CLI 10 times to build the full 19-assembly CNC Turbofan Jet Engine. Note: build123d 0.15.0 and CadQuery 2.8.0 share the same OpenCascade (OCCT 7.9.3) B-Rep kernel via cadquery-ocp.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
             subtracks: ["cold-cli-10-builds"],
@@ -2113,12 +2167,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           {
             id: "nvidia-warm",
             label: "RTX PRO 6000 PC · 1 Warm Session",
-            sub: "Ryzen 9 9900X CPU · Linux · 1 persistent Blender process vs. 10 cold native CLIs",
-            help: "<strong>RTX PRO 6000 PC · 1 Warm Session:</strong> Keeps one Blender 5.2.2 Python process open across all 10 Turbofan builds on the Ryzen 9 9900X CPU to amortize Blender startup, compared against Bob and Sculta still paying 10 cold starts.",
+            sub: "Ryzen 9 9900X CPU · Linux · 1 persistent session (Blender, build123d, CadQuery) vs. cold native CLIs",
+            help: "<strong>RTX PRO 6000 PC · 1 Warm Session:</strong> Keeps one Python session open across all 10 Turbofan builds for Blender 5.2.2, build123d 0.15.0, and CadQuery 2.8.0 (shared OCCT 7.9.3 kernel) to amortize startup, alongside cold-only native CLIs (Bob, Sculta, Vork) shown unranked against the warm reference.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
             subtracks: ["warm-batch-10-builds", "cold-cli-10-builds"],
-            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds") || r.engine.name !== "blender",
+            include: r => (["blender", "build123d", "cadquery"].includes(r.engine.name) && r.spec_subtrack === "warm-batch-10-builds") || (!["blender", "build123d", "cadquery"].includes(r.engine.name) && r.spec_subtrack === "cold-cli-10-builds"),
             refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds",
             refLabel: "Blender 5.2.2 bpy (1 warm session)",
             machineLabel: "RTX PRO 6000 PC · Ryzen 9 9900X CPU (Linux)",
@@ -2127,8 +2181,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           ...(hasM5TurbofanCold ? [{
             id: "m5-cold",
             label: "Apple M5 Ultra · 10 Cold CLIs",
-            sub: "M5 Ultra CPU · macOS · 10 fresh Turbofan CLI builds (Bob PR #84, Sculta, Blender 5.3)",
-            help: "<strong>Apple M5 Ultra · 10 Cold CLIs:</strong> Launches Bob (native arm64 Rust+Metal build via upstream PR #84), Sculta 0.4.7, and Blender 5.3.0 fresh 10 times on macOS arm64 to build the 19-assembly CNC Turbofan Jet Engine. Switch to <strong>1 Warm Session</strong> to remove macOS app-bundle boot overhead from Blender.",
+            sub: "M5 Ultra CPU · macOS · 10 fresh Turbofan CLI builds (Bob PR #84, Sculta, Vork, build123d, CadQuery, Blender)",
+            help: "<strong>Apple M5 Ultra · 10 Cold CLIs:</strong> Launches Bob (native arm64 Rust+Metal PR #84), Sculta 0.4.7, Vork 0.9.4 (Manifold CSG), build123d 0.15.0, CadQuery 2.8.0 (both OCCT 7.9.3), and Blender 5.3.0 fresh 10 times on macOS arm64. Switch to <strong>1 Warm Session</strong> to remove Python/app boot overhead.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
             subtracks: ["cold-cli-10-builds"],
@@ -2140,12 +2194,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           ...(hasM5TurbofanWarm ? [{
             id: "m5-warm",
             label: "Apple M5 Ultra · 1 Warm Session",
-            sub: "M5 Ultra CPU · macOS · 1 persistent Blender 5.3 session vs. 10 cold native CLIs",
-            help: "<strong>Apple M5 Ultra · 1 Warm Session:</strong> Keeps one Blender 5.3.0 session open across all 10 Turbofan builds on macOS arm64, compared against Bob (arm64 PR #84) and Sculta's 10 cold CLI launches.",
+            sub: "M5 Ultra CPU · macOS · 1 persistent session (Blender, build123d, CadQuery) vs. cold native CLIs",
+            help: "<strong>Apple M5 Ultra · 1 Warm Session:</strong> Keeps one Python session open across all 10 Turbofan builds for Blender 5.3.0, build123d 0.15.0, and CadQuery 2.8.0 (shared OCCT 7.9.3 kernel), alongside cold-only native CLIs (Bob PR #84, Sculta, Vork) shown unranked against the warm reference.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
             subtracks: ["warm-batch-10-builds", "cold-cli-10-builds"],
-            include: r => (r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds") || r.engine.name !== "blender",
+            include: r => (["blender", "build123d", "cadquery"].includes(r.engine.name) && r.spec_subtrack === "warm-batch-10-builds") || (!["blender", "build123d", "cadquery"].includes(r.engine.name) && r.spec_subtrack === "cold-cli-10-builds"),
             refMatch: r => r.engine.name === "blender" && r.spec_subtrack === "warm-batch-10-builds",
             refLabel: "Blender 5.3.0 bpy (1 warm session)",
             machineLabel: "Apple M5 Ultra (macOS arm64)",
@@ -2203,39 +2257,27 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         tab: "Step 2 · 2D Motion",
         specId: "t1-a-explainer-core",
         jobTitle: "Render a 20-second data explainer video with captions & audio",
-        jobDesc: "Turn a programmatic JSON scene spec (animated grouped bar chart, bezier curve, frosted translucent pill, word-synced captions, and 48 kHz audio bed) into a broadcast-ready 1080p30 BT.709 H.264 MP4.",
+        jobDesc: "Turn a programmatic JSON scene spec (T1-A v1.1.0: animated grouped bar chart, bezier curve, 6-stripe frosted translucent pill with Gaussian σ=12px blur, word-synced captions, and 48 kHz audio bed) into a broadcast-ready 1080p30 BT.709 H.264 MP4.",
         specs: [
-          { k: "Input", v: "JSON spec + SIL OFL font + 48 kHz WAV" },
-          { k: "Output", v: "600 frames · 1080p30 H.264 + AAC" },
-          { k: "Gate", v: "Calibrated: SSIM ≥ 0.972 · Text ≥ 0.731 · ΔE ≤ 12.5" }
+          { k: "Input", v: "T1-A v1.1.0 JSON spec + SIL OFL fonts + 48 kHz WAV" },
+          { k: "Output", v: "600 frames · 1080p30 canonical libx264 + AAC" },
+          { k: "Gate", v: "Calibrated v1.1.0 (isolated blur): SSIM ≥ 0.960 · Text ≥ 0.900 · ΔE ≤ 12.5" }
         ],
-        video: "./assets/videos/t1_motion_v2.mp4",
-        mediaSpec: "600 frames (20.0s @ 30 fps) · 1920×1080 BT.709 · H.264 + 192k AAC (-14 LUFS)",
+        video: "./assets/videos/t1_motion_v3.mp4",
+        mediaSpec: "600 frames (20.0s @ 30 fps) · T1-A v1.1.0 (6-stripe frosted pill blur) · 1920×1080 BT.709 · canonical x264 + 192k AAC",
         modes: [
           {
             id: "m5-t1",
-            label: "Apple M5 Ultra · 600f 1080p30 + AAC",
-            sub: "macOS arm64 · fframes (3 backends) vs. Playwright Chromium & FFmpeg",
-            help: "<strong>Apple M5 Ultra · 600f 1080p30 + AAC:</strong> Compares programmatic 2D motion renderers producing the identical 20-second 1080p30 explainer with synced 48 kHz audio. Linux x86_64 runs are not yet measured on this step.",
+            label: "Apple M5 Ultra · 600f 1080p30 + AAC (v1.1.0)",
+            sub: "macOS arm64 · fframes (3), Vork 2D, HyperFrames, Remotion, Playwright & FFmpeg",
+            help: "<strong>Apple M5 Ultra · T1-A v1.1.0 (5 engines):</strong> Compares fframes (Rust+Skia), Vork 0.9.4 (Rust 2D), HyperFrames (HTML+Chromium), Remotion (React+Chromium), and Playwright Chromium rendering the identical 20-second 1080p30 explainer under canonical libx264 medium CRF 18 encoding with 100% 600-frame parity gating.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
             subtracks: ["1080p-landscape"],
             refMatch: r => r.engine.name === "playwright-canvas",
             refLabel: "Playwright Chromium 1.58.0",
             machineLabel: "Apple M5 Ultra (30-core macOS arm64)",
-            hoodRefName: "◆ Playwright Chromium 1.58 (HTML5 Canvas)",
-            hoodFastName: "▲ fframes 1.5.0 (Rust + Skia SVG)",
-            hoodRef: [
-              { ico: "browser", title: "Headless Chromium", sub: "Boots browser + HTML5 Canvas 2D", cls: "" },
-              { ico: "alert", title: "600× PNG Screenshot IPC", sub: "Sequential page.screenshot over CDP", cls: "hot" },
-              { ico: "codec", title: "Pipe → FFmpeg x264", sub: "Single-process image2pipe → MP4", cls: "" }
-            ],
-            hoodFast: [
-              { ico: "vector", title: "In-Process Rust + Skia", sub: "Zero browser · pure SVG vector draw", cls: "" },
-              { ico: "zap", title: "All-Core Parallel Raster", sub: "Renders 600 frames across 30 cores", cls: "fast" },
-              { ico: "codec", title: "Segmented Libav x264", sub: "20 parallel 1s chunks stitched losslessly", cls: "" }
-            ],
-            hoodWhy: "<strong>Why 36.8× faster:</strong> Playwright serializes 600 full-HD PNG screenshots across Chrome DevTools into a single FFmpeg encoder (25.50s). fframes renders SVG frames across all 30 M5 Ultra cores AND encodes 20 parallel 1-second x264 segments (0.693s)—beating even our single-process FFmpeg x264 baseline (1.14s). All three fframes backends (skia-cpu, tiny-skia, skia-gpu) fall within 5.9% of each other (≈ same under our 6% materiality band)."
+            dynamicMotionHood: true
           }
         ]
       },
@@ -2258,26 +2300,27 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         modes: [
           ...(hasNvGalleon ? [{
             id: "nv-t3c",
-            label: "RTX PRO 6000 PC · Galleon World (3 configs)",
-            sub: "RTX PRO 6000 GPU · Linux · Cycles OptiX & CUDA vs. EEVEE Next",
-            help: "<strong>RTX PRO 6000 PC · Offline Cycles Compatibility Gate:</strong> Renders 18 frames of the 267,416-triangle Dutch Galleon ocean world using Cycles OptiX, Cycles CUDA, and default EEVEE Next (use_raytracing=False) on NVIDIA RTX PRO 6000 Blackwell. Cycles is both reference and candidate on this draft compatibility test.",
+            label: "RTX PRO 6000 PC · Galleon World",
+            sub: "RTX PRO 6000 GPU · Linux · Cycles, Angelo 3.0, Baku Warm Daemon, Vork 3D Vulkan & EEVEE Next",
+            help: "<strong>RTX PRO 6000 PC · Offline Cycles Compatibility Gate:</strong> Renders 18 frames of the 267,416-triangle Dutch Galleon ocean world across Blender 5.2.2 (Cycles CUDA, OptiX, EEVEE Next), Angelo 3.0.0 (Blender 5.3.1 fork), Baku v0.7.5 (in-process warm Blender 5.3 daemon — isolated subtrack), and Vork 0.9.4 Vulkan (path-traced &amp; hybrid RT). Cycles is both reference and candidate on this draft compatibility test.",
             icon: "gpu",
             tier: "tier-workstation-nvidia",
-            subtracks: ["pt-undenoised", "raster-realtime"],
-            refMatch: r => r.engine.variant.includes("cuda"),
+            subtracks: ["pt-undenoised", "pt-undenoised-warm-daemon", "pt-denoised", "hybrid-rt", "raster-realtime"],
+            refMatch: r => r.engine.name === "blender" && r.engine.variant.includes("cuda"),
             refLabel: "Blender 5.2.2 Cycles CUDA",
             machineLabel: "RTX PRO 6000 PC · Blackwell GPU (Linux)",
             isWipe: true,
+            hasNvVork: true,
             dynamicPbrHood: true
           }] : []),
           {
             id: "m5-t3c",
-            label: "Apple M5 Ultra · Galleon World (9 configs)",
-            sub: "macOS arm64 · Cycles Metal vs. Bob 1.0 Metal RT, ThreeRT Hybrid/Path, EEVEE Next & Three.js WebGL2",
-            help: "<strong>Apple M5 Ultra · Offline Cycles Compatibility Gate:</strong> Evaluates 9 configurations across Blender 5.3, Bob 1.0 Metal RT (experimental PR #84 64 spp undenoised &amp; denoised on evaluated OBJ meshes without OBJ UV maps), ThreeRT 0.2.1 (upstream balanced/ultra Hybrid RT + live-denoised PathTraced 64/4 spp), and Vanilla Three.js r187 WebGL2 against our converged 192 spp Cycles Metal reference. Cycles is both reference and candidate on this draft test.",
+            label: "Apple M5 Ultra · Galleon World",
+            sub: "macOS arm64 · Cycles Metal, Angelo 3.0, Baku Daemon, Vork 3D Metal, Bob Metal, ThreeRT, Bevy, EEVEE & Three.js",
+            help: "<strong>Apple M5 Ultra · Offline Cycles Compatibility Gate:</strong> Evaluates Blender 5.3.0 Cycles Metal, Angelo 3.0.0 (Blender 5.3.1 fork), Baku v0.7.5 warm daemon (separate subtrack), Vork 0.9.4 Metal, Bob 1.0 Metal RT (PR #84), ThreeRT 0.2.1 (Hybrid &amp; PathTraced), Bevy 0.20.1 headless Metal raster, default EEVEE Next, and Three.js r187 WebGL2 against our converged 192 spp Cycles Metal reference.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
-            subtracks: ["pt-undenoised", "pt-denoised", "hybrid-rt", "raster-realtime"],
+            subtracks: ["pt-undenoised", "pt-undenoised-warm-daemon", "pt-denoised", "hybrid-rt", "raster-realtime"],
             refMatch: r => r.engine.name === "blender" && r.engine.variant.includes("metal"),
             refLabel: "Blender 5.3.0 Cycles Metal",
             machineLabel: "Apple M5 Ultra (macOS arm64)",
@@ -2517,21 +2560,40 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const blCadPrimary = blCadCold || blCadWarm;
     const bobCad = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "bob" && r.outcome.status === "ok");
     const scuCad = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "sculta" && r.outcome.status === "ok");
+    const vorkCad = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "vork" && r.outcome.status === "ok");
+    const b123CadCold = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "build123d" && r.spec_subtrack === cadColdSub && r.outcome.status === "ok");
+    const b123CadWarm = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "build123d" && r.spec_subtrack === cadWarmSub && r.outcome.status === "ok");
+    const cqCadCold = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "cadquery" && r.spec_subtrack === cadColdSub && r.outcome.status === "ok");
+    const cqCadWarm = findOne(r => r.spec_id === cadSpec && r.run.tier_id === cadTier && r.engine.name === "cadquery" && r.spec_subtrack === cadWarmSub && r.outcome.status === "ok");
 
     // Step 2 Motion
     const motTier = tierFor("motion", "tier-workstation-apple-silicon");
     const pwT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "playwright-canvas");
     const ffT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "fframes" && r.engine.variant.includes("skia-cpu"));
+    const vorkT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "vork");
+    const hfT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "hyperframes");
+    const remT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "remotion");
     const fmT1 = findOne(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "ffmpeg");
 
     // Step 3 PBR World
     const hasNvGalleon = ALL.some(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.outcome.status === "ok");
     const nvPbrSpec = hasNvGalleon ? pbrSpec : "t3-b-pbr-orbit-anim";
-    const pbrNvOptix = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("optix") && r.outcome.status === "ok");
-    const pbrNvCuda = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("cuda") && r.outcome.status === "ok");
-    const pbrNvEevee = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.variant.includes("eevee"));
+    const pbrNvOptix = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.engine.variant.includes("optix") && r.outcome.status === "ok");
+    const pbrNvCuda = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.engine.variant.includes("cuda") && r.outcome.status === "ok");
+    const pbrNvEevee = findOne(r => r.spec_id === nvPbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "blender" && r.engine.variant.includes("eevee"));
+    const vorkNvPtU = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "vork" && r.spec_subtrack === "pt-undenoised");
+    const vorkNvHyb = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "vork" && r.spec_subtrack === "hybrid-rt");
+    const angNvOptix = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "angelo" && r.engine.variant.includes("optix"));
+    const angNvCuda = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "angelo" && r.engine.variant.includes("cuda"));
+    const bakuNvOptix = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "baku" && r.engine.variant.includes("optix"));
+    const bakuNvCuda = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "baku" && r.engine.variant.includes("cuda"));
+
     const pbrM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "blender" && r.engine.variant.includes("metal"));
     const pbrM5Eevee = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "blender" && r.engine.variant.includes("eevee"));
+    const vorkM5PtU = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "vork" && r.spec_subtrack === "pt-undenoised");
+    const angM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "angelo" && r.engine.variant.includes("metal"));
+    const bakuM5Metal = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "baku" && r.engine.variant.includes("metal"));
+    const bevyM5 = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "bevy");
     const trtM5HybU = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
     const trtM5HybB = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-balanced"));
     const trtM5Path64 = findOne(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
@@ -2683,10 +2745,19 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     const bobPrimaryRs = ratioStatus(bobCad, blCadPrimary);
     const scuPrimaryRs = ratioStatus(scuCad, blCadPrimary);
+    const vorkPrimaryRs = ratioStatus(vorkCad, blCadPrimary);
+    const b123PrimaryRs = ratioStatus(b123CadCold, blCadPrimary);
+    const cqPrimaryRs = ratioStatus(cqCadCold, blCadPrimary);
     const ffT1Rs = ratioStatus(ffT1, pwT1);
+    const vorkT1Rs = ratioStatus(vorkT1, pwT1);
+    const hfT1Rs = ratioStatus(hfT1, pwT1);
+    const remT1Rs = ratioStatus(remT1, pwT1);
     const bobPrimaryX = bobPrimaryRs.ratio || 0;
     const scuPrimaryX = scuPrimaryRs.ratio || 0;
+    const vorkPrimaryX = vorkPrimaryRs.ratio || 0;
     const ffT1X = ffT1Rs.ratio || 0;
+    const vorkT1X = vorkT1Rs.ratio || 0;
+    const remT1X = remT1Rs.ratio || 0;
     const cadHwTag = tierMeta(cadTier).hwTag;
     const cadCellMode = cadTier === "tier-workstation-nvidia" ? "nvidia-cold" : "m5-cold";
     const blenderPbrMode = (!scopeAll && activeMachine === "tier-workstation-apple-silicon")
@@ -2694,7 +2765,122 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       : (hasNvGalleon ? "nv-t3c" : "m5-t3c");
     const encCellMode = encTier === "tier-workstation-nvidia" ? "nv-t4" : "m5-t4";
 
+    const cadSpeedPill = (rs) => {
+      if (rs.kind === "fast") return `<span class="pill pill-fast">▲ ${fmtX(rs.ratio)} faster</span>`;
+      if (rs.kind === "slow") return `<span class="pill pill-same">▼ ${(1 / rs.ratio).toFixed(2)}× slower</span>`;
+      return `<span class="pill pill-same">${rs.label}</span>`;
+    };
+
+    const motionCellFor = (rec, rs, labelSub) => {
+      if (!rec) return { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") };
+      const ssim = fmtOpt(getMetric(rec, "luma_ssim_non_text_median"), 3);
+      const isNoisyPass = rec.outcome.status === "noisy_invalid" && rec.parity && rec.parity.passed;
+      if (isNoisyPass) {
+        return {
+          step: "motion",
+          mode: "m5-t1",
+          html: `<div class="cell-main"><span class="pill pill-warn">⚑ noisy (CV &gt; 10%)</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                 <span class="cell-sub"><strong>${fmtS(rec.timings.warm_iter_s.median)}</strong> · SSIM ${ssim} ✓ (unranked)</span>`
+        };
+      }
+      if (rec.outcome.status !== "ok") {
+        return {
+          step: "motion",
+          mode: "m5-t1",
+          html: `<div class="cell-main"><span class="pill pill-fail">✕ parity fail</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                 <span class="cell-sub"><span class="strike">${fmtS(rec.timings.warm_iter_s.median)}</span> · SSIM ${ssim}</span>`
+        };
+      }
+      const badge = rs.kind === "fast"
+        ? `<span class="pill pill-fast">▲ ${fmtX(rs.ratio)} faster</span>`
+        : (rs.kind === "ref" ? `<span class="pill pill-ref">◆ 1.0× ref</span>` : `<span class="pill pill-same">${rs.label}</span>`);
+      return {
+        step: "motion",
+        mode: "m5-t1",
+        html: `<div class="cell-main">${badge}${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+               <span class="cell-sub"><strong>${fmtS(rec.timings.warm_iter_s.median)}</strong> · SSIM ${ssim} ✓${labelSub ? ` · ${labelSub}` : ""}</span>`
+      };
+    };
+
+    // Vork Step 3 Cell (Vulkan PC & Metal M5)
+    let vorkPbrCell = { html: pendCell("Not measured on selected machine") };
+    const vorkPbrPrimary = activeMachine === "tier-workstation-apple-silicon" ? vorkM5PtU : (vorkNvPtU || vorkM5PtU);
+    if (vorkPbrPrimary) {
+      const isNv = vorkPbrPrimary.run.tier_id === "tier-workstation-nvidia";
+      const vMode = isNv ? "nv-t3c" : "m5-t3c";
+      const hwLbl = isNv ? "PRO 6000 PC" : "M5 Ultra";
+      const m5Extra = scopeAll && vorkNvPtU && vorkM5PtU
+        ? ` · M5 <span class="strike">${fmtS(vorkM5PtU.timings.warm_iter_s.median)}</span>`
+        : (isNv && vorkNvHyb ? ` · <span class="strike">${fmtS(vorkNvHyb.timings.warm_iter_s.median)}</span> Hybrid` : "");
+      vorkPbrCell = {
+        step: "pbr",
+        mode: vMode,
+        pair: isNv ? "cycles-vs-vork-nv" : null,
+        html: `<div class="cell-main"><span class="pill pill-fail">✕ Cycles gate</span>${scopeAll ? `<span class="hw-tag">${hwLbl}</span>` : ""}</div>
+               <span class="cell-sub"><span class="strike">${fmtS(vorkPbrPrimary.timings.warm_iter_s.median)}</span> ${isNv ? "Vulkan" : "Metal"} (ROI ${fmtOpt(getMetric(vorkPbrPrimary, "luma_ssim_text_roi_median"), 3)})${m5Extra}</span>`
+      };
+    }
+
+    // Baku Step 3 Cell (isolated pt-undenoised-warm-daemon subtrack — zero cross-subtrack ratio!)
+    let bakuPbrCell = { html: pendCell("Not measured on selected machine") };
+    const bakuPrimary = activeMachine === "tier-workstation-apple-silicon" ? bakuM5Metal : (bakuNvOptix || bakuM5Metal);
+    if (bakuPrimary) {
+      const isNv = bakuPrimary.run.tier_id === "tier-workstation-nvidia";
+      const hwLbl = isNv ? "PRO 6000 PC" : "M5 Ultra";
+      const ok = bakuPrimary.outcome.status === "ok";
+      const m5Extra = scopeAll && bakuNvOptix && bakuM5Metal
+        ? ` · M5 <strong>${fmtS(bakuM5Metal.timings.warm_iter_s.median)}</strong>`
+        : (isNv && bakuNvCuda ? ` · CUDA <strong>${fmtS(bakuNvCuda.timings.warm_iter_s.median)}</strong>` : "");
+      bakuPbrCell = {
+        step: "pbr",
+        mode: isNv ? "nv-t3c" : "m5-t3c",
+        html: `<div class="cell-main"><span class="pill ${ok ? "pill-ref" : "pill-warn"}">${ok ? "⚡ warm daemon · PASS" : "⚑ warm daemon"}</span>${scopeAll ? `<span class="hw-tag">${hwLbl}</span>` : ""}</div>
+               <span class="cell-sub"><strong>${fmtS(bakuPrimary.timings.warm_iter_s.median)}</strong> ${isNv ? "OptiX" : "Metal"} (separate subtrack)${m5Extra}</span>`
+      };
+    }
+
+    // Angelo 3.0 Step 3 Cell (Blender 5.3.1 fork)
+    let angeloPbrCell = { html: pendCell("Not measured on selected machine") };
+    const angPrimary = activeMachine === "tier-workstation-apple-silicon" ? angM5Metal : (angNvOptix || angM5Metal);
+    if (angPrimary) {
+      const isNv = angPrimary.run.tier_id === "tier-workstation-nvidia";
+      const hwLbl = isNv ? "PRO 6000 PC" : "M5 Ultra";
+      const ok = angPrimary.outcome.status === "ok";
+      const rsAng = isNv ? ratioStatus(angPrimary, pbrNvCuda) : ratioStatus(angPrimary, pbrM5Metal);
+      const pillHtml = !ok
+        ? `<span class="pill pill-warn">⚑ ${angPrimary.outcome.status}</span>`
+        : (rsAng.kind === "fast" ? `<span class="pill pill-fast">▲ ${fmtX(rsAng.ratio)} (5.3.1 fork)</span>` : `<span class="pill pill-same">${rsAng.label}</span>`);
+      const secondLine = scopeAll && angNvOptix && angM5Metal
+        ? `PC <strong>${fmtS(angNvOptix.timings.warm_iter_s.median)}</strong> · M5 <strong>${fmtS(angM5Metal.timings.warm_iter_s.median)}</strong>`
+        : (isNv && angNvCuda ? `<strong>${fmtS(angPrimary.timings.warm_iter_s.median)}</strong> OptiX · <strong>${fmtS(angNvCuda.timings.warm_iter_s.median)}</strong> CUDA` : `<strong>${fmtS(angPrimary.timings.warm_iter_s.median)}</strong> Metal PASS`);
+      angeloPbrCell = {
+        step: "pbr",
+        mode: isNv ? "nv-t3c" : "m5-t3c",
+        html: `<div class="cell-main">${pillHtml}${scopeAll ? `<span class="hw-tag">${hwLbl}</span>` : ""}</div>
+               <span class="cell-sub">${secondLine}</span>`
+      };
+    }
+
+    const vorkStepsN = (vorkCad ? 1 : 0) + (vorkT1 ? 1 : 0) + (vorkPbrPrimary ? 1 : 0);
+
     const rows = [
+      {
+        tool: "Vork",
+        ver: "0.9.4 · Apache-2.0 · Rust/Manifold/Vulkan/Metal",
+        steps: `${Math.max(vorkStepsN, 1)} of 4`,
+        multi: vorkStepsN >= 2,
+        cells: {
+          cad: vorkCad && blCadPrimary && vorkPrimaryX > 0 ? {
+            step: "cad",
+            mode: cadCellMode,
+            html: `<div class="cell-main">${cadSpeedPill(vorkPrimaryRs)}${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub"><strong>${fmtS(vorkCad.timings.warm_iter_s.median)}</strong> cold CLI · Haus99 ${fmtOpt(vorkCad.track_ext.track2_cad.max_hausdorff_diag_pct, 2)}% ✓</span>`
+          } : { html: pendCell("Not measured on selected machine") },
+          motion: motionCellFor(vorkT1, vorkT1Rs),
+          pbr: vorkPbrCell,
+          encode: { html: naCell(DOCS.vork, "Vork outputs frames or uses FFmpeg/VideoToolbox; Step 4 benchmarks raw Y4M transcodes") }
+        }
+      },
       {
         tool: "Blender",
         ver: scopeAll ? "5.2.2 / 5.3.0 · GPL-3.0" : (activeMachine === "tier-workstation-nvidia" ? "5.2.2 · GPL-3.0" : "5.3.0 · GPL-3.0"),
@@ -2736,6 +2922,28 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         }
       },
       {
+        tool: "Baku",
+        ver: "0.7.5 (Blender 5.3 daemon) · GPL-3.0",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: pendCell("Baku runs Psychoscript JS inside Blender 5.3; Step 1 CAD not benchmarked yet") },
+          motion: { html: naCell(DOCS.baku, "Baku is a headless 3D Blender daemon, not a 2D SVG/HTML explainer renderer") },
+          pbr: bakuPbrCell,
+          encode: { html: naCell(DOCS.baku, "Baku wraps Blender FFmpeg for preview MP4s; Step 4 measures raw Y4M transcodes") }
+        }
+      },
+      {
+        tool: "Angelo",
+        ver: "3.0.0 (Blender 5.3.1 fork) · GPL-3.0",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: pendCell("Angelo is a Blender 5.3.1 fork; Step 1 bpy CAD not measured separately yet") },
+          motion: { html: pendCell("Angelo VSE / Grease Pencil not measured yet") },
+          pbr: angeloPbrCell,
+          encode: { html: pendCell("Angelo wraps FFmpeg — not measured separately") }
+        }
+      },
+      {
         tool: "Sculta",
         ver: "0.4.7 · GPL-3.0",
         steps: "1 of 4",
@@ -2752,19 +2960,68 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         }
       },
       {
+        tool: "build123d",
+        ver: "0.15.0 (OCCT 7.9.3) · Apache-2.0",
+        steps: "1 of 4",
+        cells: {
+          cad: b123CadCold && blCadPrimary ? {
+            step: "cad",
+            mode: cadCellMode,
+            html: `<div class="cell-main">${cadSpeedPill(b123PrimaryRs)}${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub"><strong>${fmtS(b123CadCold.timings.warm_iter_s.median)}</strong> cold${b123CadWarm ? ` · <strong>${fmtS(b123CadWarm.timings.warm_iter_s.median)}</strong> warm` : ""}</span>`
+          } : { html: pendCell("Not measured on selected machine") },
+          motion: { html: naCell(DOCS.build123d, "build123d is a Python B-Rep CAD library (OCCT)") },
+          pbr: { html: naCell(DOCS.build123d, "build123d exports B-Rep/glTF geometry, not path-traced video") },
+          encode: { html: naCell(DOCS.build123d, "build123d does not encode video") }
+        }
+      },
+      {
+        tool: "CadQuery",
+        ver: "2.8.0 (OCCT 7.9.3) · Apache-2.0",
+        steps: "1 of 4",
+        cells: {
+          cad: cqCadCold && blCadPrimary ? {
+            step: "cad",
+            mode: cadCellMode,
+            html: `<div class="cell-main">${cadSpeedPill(cqPrimaryRs)}${scopeAll ? `<span class="hw-tag">${cadHwTag}</span>` : ""}</div>
+                   <span class="cell-sub"><strong>${fmtS(cqCadCold.timings.warm_iter_s.median)}</strong> cold${cqCadWarm ? ` · <strong>${fmtS(cqCadWarm.timings.warm_iter_s.median)}</strong> warm` : ""}</span>`
+          } : { html: pendCell("Not measured on selected machine") },
+          motion: { html: naCell(DOCS.cadquery, "CadQuery is a Python B-Rep CAD library (OCCT)") },
+          pbr: { html: naCell(DOCS.cadquery, "CadQuery exports B-Rep/glTF geometry, not path-traced video") },
+          encode: { html: naCell(DOCS.cadquery, "CadQuery does not encode video") }
+        }
+      },
+      {
         tool: "fframes",
         ver: "1.5.0 · Rust/Skia",
         steps: "1 of 4",
         cells: {
           cad: { html: naCell(DOCS.fframes, "fframes is a 2D SVG/Skia video engine") },
-          motion: ffT1 && pwT1 ? {
-            step: "motion",
-            mode: "m5-t1",
-            html: `<div class="cell-main"><span class="pill pill-fast">▲ ${fmtX(ffT1X)} faster</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(ffT1.timings.warm_iter_s.median)}</strong> · SSIM 0.992 ✓</span>`
-          } : { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") },
+          motion: motionCellFor(ffT1, ffT1Rs),
           pbr: { html: naCell(DOCS.fframes, "fframes renders 2D SVG/Skia scenes, not 3D PBR path tracing") },
           encode: { html: naCell(DOCS.fframes, "fframes compiles Rust video compositions, not raw Y4M transcodes") }
+        }
+      },
+      {
+        tool: "HyperFrames",
+        ver: "0.10.58 · Apache-2.0",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.hyperframes, "HyperFrames renders HTML/CSS/GSAP compositions, not 3D CAD") },
+          motion: motionCellFor(hfT1, hfT1Rs),
+          pbr: { html: naCell(DOCS.hyperframes, "HyperFrames renders browser HTML compositions; Step 3 benchmarks 3D PBR worlds") },
+          encode: { html: naCell(DOCS.hyperframes, "HyperFrames pipes captured frames to FFmpeg for MP4 encoding") }
+        }
+      },
+      {
+        tool: "Remotion",
+        ver: "4.0.290 · Source-Available",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.remotion, "Remotion renders React/HTML compositions, not 3D CAD") },
+          motion: motionCellFor(remT1, remT1Rs),
+          pbr: { html: naCell(DOCS.remotion, "Remotion wraps browser rendering; Step 3 benchmarks standalone 3D engines") },
+          encode: { html: naCell(DOCS.remotion, "Remotion invokes FFmpeg for final MP4 encoding") }
         }
       },
       {
@@ -2773,12 +3030,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         steps: "1 of 4",
         cells: {
           cad: { html: naCell(DOCS.playwright, "Playwright drives headless browsers, not CSG CAD kernels") },
-          motion: pwT1 ? {
-            step: "motion",
-            mode: "m5-t1",
-            html: `<div class="cell-main"><span class="pill pill-ref">◆ 1.0× ref</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
-                   <span class="cell-sub"><strong>${fmtS(pwT1.timings.warm_iter_s.median)}</strong> · SSIM 0.993 ✓</span>`
-          } : { html: pendCell("Measured on Apple M5 Ultra; RTX PRO 6000 PC pending", "not on PRO 6000 PC yet") },
+          motion: motionCellFor(pwT1, { kind: "ref", ratio: 1.0, label: "◆ 1.0× ref" }),
           pbr: { html: naCell(DOCS.threejs, "Drives headless WebGL2 — measured in the Three.js (WebGL2) row below") },
           encode: { html: naCell(DOCS.playwright, "Playwright pipes frames to FFmpeg for MP4 encoding") }
         }
@@ -2815,6 +3067,22 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
                    <span class="cell-sub"><span class="strike">${fmtS(tjsM5Wgl.timings.warm_iter_s.median)}</span> WebGL2 · ROI ${fmtOpt(getMetric(tjsM5Wgl, "luma_ssim_text_roi_median"), 3)} (no hull refl)</span>`
           } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux run pending", "not on PRO 6000 PC yet") },
           encode: { html: naCell(DOCS.threejs, "Three.js renders frames via headless Chromium; FFmpeg encodes MP4") }
+        }
+      },
+      {
+        tool: "Bevy",
+        ver: "0.20.1 · MIT/Apache-2.0 · Rust",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.bevy, "Bevy is a Rust real-time 3D ECS engine, not a CSG CAD kernel") },
+          motion: { html: naCell(DOCS.bevy, "Bevy is a 3D game/render engine; Step 2 benchmarks 2D SVG/HTML explainers") },
+          pbr: (scopeAll || activeMachine === "tier-workstation-apple-silicon") && bevyM5 ? {
+            step: "pbr",
+            mode: "m5-t3c",
+            html: `<div class="cell-main"><span class="pill pill-fail">✕ Cycles gate</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                   <span class="cell-sub"><span class="strike">${fmtS(bevyM5.timings.warm_iter_s.median)}</span> Metal raster · ROI ${fmtOpt(getMetric(bevyM5, "luma_ssim_text_roi_median"), 3)}</span>`
+          } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux headless Vulkan pending", "not on PRO 6000 PC yet") },
+          encode: { html: naCell(DOCS.bevy, "Bevy writes PNG frames; FFmpeg handles canonical MP4 encoding") }
         }
       },
       {
@@ -3120,7 +3388,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     const passedRows = items.filter(r => r.outcome.status === "ok")
       .sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median);
-    const failedRows = items.filter(r => r.outcome.status !== "ok")
+    const noisyRows = items.filter(r => r.outcome.status === "noisy_invalid" && r.parity && r.parity.passed)
+      .sort((a, b) => a.timings.warm_iter_s.median - b.timings.warm_iter_s.median);
+    const failedRows = items.filter(r => r.outcome.status !== "ok" && !(r.outcome.status === "noisy_invalid" && r.parity && r.parity.passed))
       .sort((a, b) => {
         const ra = getMetric(a, "luma_ssim_text_roi_median") ?? -1;
         const rb = getMetric(b, "luma_ssim_text_roi_median") ?? -1;
@@ -3136,7 +3406,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     mediaToggleEl.style.display = mode.forceStripOnly ? "none" : "";
     const activeMediaSpec = mode.mediaSpecOverride || step.mediaSpec;
 
-    const cyM = passedRows[0] || ref;
+    const cyM = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("metal")) || passedRows[0] || ref;
+    const cyNvOpt = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("optix"));
+    const vorkNvPt = items.find(r => r.engine.name === "vork" && r.spec_subtrack === "pt-undenoised");
     const bobPtU = items.find(r => r.engine.name === "bob" && r.engine.variant.includes("pt-undenoised"));
     const bobPtD = items.find(r => r.engine.name === "bob" && r.engine.variant.includes("pt-denoised"));
     const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
@@ -3144,7 +3416,28 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const wgl = items.find(r => r.engine.name === "threejs");
     const eeM = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
 
-    const m5DrawerPairs = mode.hasThreeRT ? [
+    const m5DrawerPairs = mode.hasNvVork ? [
+      ...(cyNvOpt && vorkNvPt ? [{
+        id: "cycles-vs-vork-nv",
+        label: "Cycles OptiX vs Vork 3D",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_vork_v1.mp4",
+        left: `PASS · CYCLES OPTIX ${fmtS(cyNvOpt.timings.warm_iter_s.median)}`,
+        right: `FAIL · VORK 3D <span class="strike">${fmtS(vorkNvPt.timings.warm_iter_s.median)}</span>`,
+        leftCls: "left", rightCls: "right",
+        stripRec: vorkNvPt,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · RTX PRO 6000 Cycles OptiX 64 spp vs Vork 0.9.4 Vulkan std/path 64 spp"
+      }] : []),
+      ...(cyNvOpt && eeM ? [{
+        id: "cycles-vs-eevee-nv",
+        label: "Cycles vs EEVEE Next",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_eevee_v1.mp4",
+        left: `PASS · CYCLES ${fmtS(cyNvOpt.timings.warm_iter_s.median)}`,
+        right: `FAIL · EEVEE <span class="strike">${fmtS(eeM.timings.warm_iter_s.median)}</span>`,
+        leftCls: "left", rightCls: "right",
+        stripRec: eeM,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · Cycles vs default EEVEE Next (use_raytracing=False)"
+      }] : [])
+    ] : mode.hasThreeRT ? [
       ...(cyM && hybU ? [{
         id: "cycles-vs-threert-hybrid",
         label: "Cycles vs ThreeRT Hybrid",
@@ -3379,6 +3672,36 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         : `<strong>Why ${fmtX(ratio)} faster:</strong> Launching Blender fresh for each ${unitLbl} pays Python + app startup ${nCount} times (${fmtS(refT)} total). ${engineDisplayName(fast)} boots a ${fastBinNote} with minimal CLI startup overhead and finishes all ${nCount} verified watertight .glb builds in <strong>${fmtS(fastT)}</strong> (${fastMs.toFixed(1)} ms/${unitLbl}).`;
     }
 
+    if (mode.dynamicMotionHood && ref) {
+      const ff = passedRows.find(r => r.engine.name === "fframes") || passedRows[0] || ref;
+      const vk = passedRows.find(r => r.engine.name === "vork");
+      const rem = passedRows.find(r => r.engine.name === "remotion");
+      const hf = items.find(r => r.engine.name === "hyperframes");
+      const fm = passedRows.find(r => r.engine.name === "ffmpeg");
+      const pwT = ref.timings.warm_iter_s.median;
+      const ffT = ff.timings.warm_iter_s.median;
+      const ffX = pwT / Math.max(ffT, 1e-6);
+      hoodRefName = `◆ Playwright Chromium ${ref.engine.version} (HTML5 Canvas)`;
+      hoodFastName = `▲ fframes ${ff.engine.version} (Rust + Skia SVG)`;
+      hoodRefPills = [
+        { ico: "browser", title: "Headless Chromium", sub: "Boots browser + HTML5 Canvas 2D", cls: "" },
+        { ico: "alert", title: "600× PNG Screenshot IPC", sub: "Sequential page.screenshot over CDP", cls: "hot" },
+        { ico: "codec", title: `${fmtS(pwT)} · Canonical x264`, sub: "Single-process image2pipe → MP4", cls: "" }
+      ];
+      hoodFastPills = [
+        { ico: "vector", title: "In-Process Rust + Skia", sub: "Zero browser · real Gaussian σ=12px blur", cls: "" },
+        { ico: "zap", title: "All-Core Parallel Raster", sub: `600 frames across 30 M5 cores`, cls: "fast" },
+        { ico: "codec", title: `${fmtS(ffT)} · ${fmtX(ffX)} faster`, sub: "Segmented libav x264 (20 parallel 1s chunks)", cls: "" }
+      ];
+      const extraBits = [
+        vk ? `<strong>Vork 2D</strong> finishes in ${fmtS(vk.timings.warm_iter_s.median)} (${fmtX(pwT / vk.timings.warm_iter_s.median)} faster, native Rust/Parley + canonical FFmpeg)` : "",
+        hf ? `<strong>HyperFrames</strong> in ${fmtS(hf.timings.warm_iter_s.median)} (parallel Chromium workers; ${hf.outcome.status === "ok" ? "PASS" : "unranked CV > 10%"})` : "",
+        rem ? `<strong>Remotion</strong> in ${fmtS(rem.timings.warm_iter_s.median)} (${fmtX(pwT / rem.timings.warm_iter_s.median)} faster)` : "",
+        fm ? `vs. single-process <strong>FFmpeg x264</strong> encode floor (${fmtS(fm.timings.warm_iter_s.median)})` : ""
+      ].filter(Boolean).join("; ");
+      hoodWhyHtml = `<strong>Why ${fmtX(ffX)} faster on T1-A v1.1.0:</strong> Playwright serializes 600 full-HD PNG screenshots across Chrome DevTools (${fmtS(pwT)}). fframes renders SVG frames across all 30 M5 Ultra cores AND encodes 20 parallel x264 segments (${fmtS(ffT)}). Across the full 5-engine suite: ${extraBits}.`;
+    }
+
     if (mode.dynamicPbrHood && ref) {
       const activeSpec = mode.specIdOverride || step.specId;
       const isGalleon = activeSpec === "t3-c-galleon-ocean-world";
@@ -3460,6 +3783,24 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           ];
           hoodWhyHtml = `<strong>Offline Cycles compatibility check (Apple M5 Ultra):</strong> Only Blender Cycles passes the strict 192 spp Cycles compatibility gate (Water ROI ≥ 0.90, ΔE ≤ 4.0), where Cycles is both reference and candidate. ThreeRT Hybrid Ultra traces real Metal hardware hull reflections (Water ROI <strong>${fmtOpt(hybRoi, 3)}</strong> vs. WebGL2's <strong>${fmtOpt(wglRoi, 3)}</strong> and default EEVEE's <strong>${fmtOpt(eeRoi, 3)}</strong>) at <strong>${Math.round(hybU.resources.peak_rss_mb)} MB</strong> RSS, yet remains unranked against Cycles due to cross-engine material, lighting, and tone-curve differences.`;
         }
+      } else if (activeDrawerPbrPair === "cycles-vs-vork-nv" && vorkNvPt && cyNvOpt) {
+        const vRoi = getMetric(vorkNvPt, "luma_ssim_text_roi_median");
+        const vOut = getMetric(vorkNvPt, "luma_ssim_non_text_median");
+        const vDe = getMetric(vorkNvPt, "accent_delta_e2000_median");
+        const vFps = (18 / vorkNvPt.timings.warm_iter_s.median).toFixed(2);
+        hoodRefName = `◆ Blender ${cyNvOpt.engine.version} Cycles OptiX (64 spp · PASS)`;
+        hoodRefPills = [
+          { ico: "globe", title: "267K-tri Galleon + Ocean", sub: "4 km procedural swell + 2K HDRI", cls: "" },
+          { ico: "raytrace", title: "64 spp OptiX Path Tracing", sub: "6 bounces · AgX Punchy", cls: "fast" },
+          { ico: "shield", title: `${fmtS(cyNvOpt.timings.warm_iter_s.median)} · PASS ✓`, sub: `Water ROI ${fmtOpt(getMetric(cyNvOpt, "luma_ssim_text_roi_median"), 3)} · ΔE ${fmtOpt(getMetric(cyNvOpt, "accent_delta_e2000_median"), 2)}`, cls: "" }
+        ];
+        hoodFastName = `✕ Vork ${vorkNvPt.engine.version} Vulkan std/path (64 spp · Unranked)`;
+        hoodFastPills = [
+          { ico: "globe", title: "Same glTF + 2K EXR HDRI", sub: "Vulkan HW RT · zero prewarmed caches", cls: "" },
+          { ico: "zap", title: "64 spp Vulkan Path Tracing", sub: `6 bounces · ${vFps} wall fps · det 1.000`, cls: "" },
+          { ico: "alert", title: `<span class="strike">${fmtS(vorkNvPt.timings.warm_iter_s.median)}</span> · ✕ CYCLES GATE`, sub: `Outside-ROI ${fmtOpt(vOut, 3)} · Water ROI ${fmtOpt(vRoi, 3)} · ΔE ${fmtOpt(vDe, 1)}`, cls: "fail" }
+        ];
+        hoodWhyHtml = `<strong>Vork 0.9.4 Vulkan path tracer on RTX PRO 6000:</strong> Finishes 18 frames at 64 spp &amp; 6 bounces in <strong><span class="strike">${fmtS(vorkNvPt.timings.warm_iter_s.median)}</span></strong> (Outside-ROI SSIM <strong>${fmtOpt(vOut, 3)}</strong>, Water ROI <strong>${fmtOpt(vRoi, 3)}</strong> — highest non-Blender score yet, with 100% run-to-run determinism). It remains unranked under the Cycles gate because Vork 0.9.4 ignores glTF <code>metallicFactor: 0</code> when <code>metallicRoughnessTexture</code> is bound, rendering the cotton sails as dark metallic chrome (ΔE ${fmtOpt(vDe, 1)} &gt; 4.0).`;
       } else if (ee) {
         hoodFastName = `✕ ${engineDisplayName(ee)} (PARITY FAIL)`;
         hoodFastPills = [
@@ -3557,14 +3898,21 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const w = r.timings.warm_iter_s;
       const isFloor = step.id === "motion" && r.engine.name === "ffmpeg";
       const isCrossSubCad = step.id === "cad" && ref && r !== ref && r.spec_subtrack !== ref.spec_subtrack;
+      const isWarmDaemon = r.spec_subtrack === "pt-undenoised-warm-daemon";
+      const isNoisyPass = r.outcome.status === "noisy_invalid" && r.parity && r.parity.passed;
+      const isParityFail = !isNoisyPass && isFailed;
       const rs = isFloor
         ? { kind: "floor", label: "⌊ single-proc x264" }
-        : (isCrossSubCad ? { kind: "same", ratio: null, label: "cold CLI (unranked vs warm)" } : ratioStatus(r, ref));
+        : isWarmDaemon
+          ? { kind: "daemon", ratio: null, label: "⚡ warm daemon (separate subtrack)" }
+          : (isCrossSubCad ? { kind: "same", ratio: null, label: "cold CLI (unranked vs warm)" } : ratioStatus(r, ref));
 
       let badgeHtml = "";
-      if (isFailed) badgeHtml = `<span class="pill pill-fail">✕ PARITY FAIL</span>`;
+      if (isParityFail) badgeHtml = `<span class="pill pill-fail">✕ PARITY FAIL</span>`;
+      else if (isNoisyPass) badgeHtml = `<span class="pill pill-warn">⚑ NOISY (CV &gt; 10%)</span>`;
       else if (rs.kind === "ref") badgeHtml = `<span class="pill pill-ref">◆ 1.0× reference</span>`;
       else if (rs.kind === "floor") badgeHtml = `<span class="pill pill-floor">⌊ single-proc x264</span>`;
+      else if (rs.kind === "daemon") badgeHtml = `<span class="pill pill-ref">${rs.label}</span>`;
       else if (rs.kind === "same") badgeHtml = `<span class="pill pill-same">${rs.label}</span>`;
       else if (rs.kind === "fast") badgeHtml = `<span class="pill pill-fast">${rs.label}</span>`;
       else badgeHtml = `<span class="pill pill-same">${rs.label}</span>`;
@@ -3618,14 +3966,18 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         const deObj = getMetricObj(r, "accent_delta_e2000_median");
         const ssim = ssimObj ? ssimObj.value : null;
         const de = deObj ? deObj.value : null;
-        const col = isFailed ? "var(--fail)" : "var(--pass)";
+        const col = isParityFail ? "var(--fail)" : "var(--pass)";
         if (step.id === "motion" && roiObj) {
-          gateHtml = `<span class="mono" style="color:${col}">SSIM ${fmtOpt(ssim, 3)} · Text ${fmtOpt(roiObj.value, 3)} ${isFailed ? "✕" : "✓"}</span>
-                      <span class="iqr-sub">gate: SSIM ≥ ${fmtOpt(ssimObj?.threshold, 3)} · Text ≥ ${fmtOpt(roiObj.threshold, 3)} · ΔE ≤ ${fmtOpt(deObj?.threshold, 1)}</span>`;
+          gateHtml = `<span class="mono" style="color:${col}">SSIM ${fmtOpt(ssim, 3)} · Text ${fmtOpt(roiObj.value, 3)} ${isParityFail ? "✕" : "✓"}</span>
+                      <span class="iqr-sub">${isNoisyPass ? `parity PASS · unranked (CV &gt; 10%)` : `gate: SSIM ≥ ${fmtOpt(ssimObj?.threshold, 3)} · Text ≥ ${fmtOpt(roiObj.threshold, 3)} · ΔE ≤ ${fmtOpt(deObj?.threshold, 1)}`}</span>`;
         } else if (activeSpec === "t3-c-galleon-ocean-world" && roiObj) {
           const deTh = fmtOpt(deObj?.threshold ?? 4.0, 1);
           let failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · EEVEE use_raytracing=False`;
-          if (r.engine.name === "threert" && r.spec_subtrack === "hybrid-rt") {
+          if (r.engine.name === "vork") {
+            failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · metallicFactor=0 glTF sail bug`;
+          } else if (r.engine.name === "bevy") {
+            failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · headless Bevy PBR raster`;
+          } else if (r.engine.name === "threert" && r.spec_subtrack === "hybrid-rt") {
             failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · Metal RT refl · glTF/AgX`;
           } else if (r.engine.name === "threert" && r.spec_subtrack === "pt-denoised") {
             failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · live denoised · glTF/AgX`;
@@ -3634,32 +3986,45 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           } else if (r.engine.name === "threejs") {
             failNote = `Outside-ROI ${fmtOpt(ssim, 3)} · no reflection pass`;
           }
-          gateHtml = `<span class="mono" style="color:${col}">ROI ${fmtOpt(roiObj.value, 3)} · ΔE ${fmtOpt(de, 2)} ${isFailed ? "✕" : "✓"}</span>
-                      <span class="iqr-sub">${isFailed ? failNote : `Outside-ROI ${fmtOpt(ssim, 3)} · gate ROI ≥ ${fmtOpt(roiObj.threshold, 2)} · ΔE ≤ ${deTh}`}</span>`;
+          gateHtml = `<span class="mono" style="color:${col}">ROI ${fmtOpt(roiObj.value, 3)} · ΔE ${fmtOpt(de, 2)} ${isParityFail ? "✕" : "✓"}</span>
+                      <span class="iqr-sub">${isParityFail ? failNote : `Outside-ROI ${fmtOpt(ssim, 3)} · gate ROI ≥ ${fmtOpt(roiObj.threshold, 2)} · ΔE ≤ ${deTh}`}</span>`;
         } else {
           const ssimTh = fmtOpt(ssimObj?.threshold ?? 0.90, 2);
           const deTh = fmtOpt(deObj?.threshold ?? 5.0, 1);
-          gateHtml = `<span class="mono" style="color:${col}">SSIM ${fmtOpt(ssim, 3)} · ΔE ${fmtOpt(de, 2)} ${isFailed ? "✕" : "✓"}</span>
-                      <span class="iqr-sub">${isFailed ? `ΔE ${fmtOpt(de, 2)} > ${deTh} (fails path-traced parity)` : `gate: SSIM ≥ ${ssimTh} · ΔE ≤ ${deTh}`}</span>`;
+          gateHtml = `<span class="mono" style="color:${col}">SSIM ${fmtOpt(ssim, 3)} · ΔE ${fmtOpt(de, 2)} ${isParityFail ? "✕" : "✓"}</span>
+                      <span class="iqr-sub">${isParityFail ? `ΔE ${fmtOpt(de, 2)} > ${deTh} (fails path-traced parity)` : `gate: SSIM ≥ ${ssimTh} · ΔE ≤ ${deTh}`}</span>`;
         }
       }
 
-      const vsDesc = isFailed
+      const angeloLinuxNote = r.engine.name === "angelo" && r.run.tier_id === "tier-workstation-nvidia"
+        ? "Blender 5.3.1 fork vs stock 5.2.2"
+        : (r.engine.name === "build123d" || r.engine.name === "cadquery" ? "shared OCCT 7.9.3 kernel" : `vs ${mode.refLabel}`);
+      const vsDesc = isParityFail
         ? `<span class="mono" style="color:var(--fail)">— unranked</span>`
-        : rs.kind === "ref"
-          ? `<span class="mono" style="color:var(--ink-3)">baseline (1.0×)</span>`
-          : rs.kind === "floor"
-            ? `${badgeHtml}<span class="iqr-sub">encode-only baseline</span>`
-            : `${badgeHtml}${tradeBadge}<span class="iqr-sub">vs ${mode.refLabel}</span>`;
+        : isNoisyPass
+          ? `${badgeHtml}<span class="iqr-sub">parity PASS · unranked</span>`
+          : rs.kind === "ref"
+            ? `<span class="mono" style="color:var(--ink-3)">baseline (1.0×)</span>`
+            : rs.kind === "floor"
+              ? `${badgeHtml}<span class="iqr-sub">encode-only baseline</span>`
+              : rs.kind === "daemon"
+                ? `${badgeHtml}<span class="iqr-sub">in-process Blender 5.3 daemon (unranked vs cold CLI)</span>`
+                : `${badgeHtml}${tradeBadge}<span class="iqr-sub">${angeloLinuxNote}</span>`;
 
-      return `<tr class="${r === ref ? "is-ref" : ""} ${isFailed ? "is-fail" : ""}">
+      return `<tr class="${r === ref ? "is-ref" : ""} ${isParityFail ? "is-fail" : ""}">
         <td><strong>${engineDisplayName(r)}</strong><span class="iqr-sub">v${r.engine.version} · ${r.engine.spdx}</span></td>
-        <td class="num-col"><span class="mono" style="font-weight:700;${isFailed ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(w.median)}</span><span class="iqr-sub">IQR ${fmtS(w.p25)}–${fmtS(w.p75)}</span></td>
+        <td class="num-col"><span class="mono" style="font-weight:700;${isParityFail ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(w.median)}</span><span class="iqr-sub">IQR ${fmtS(w.p25)}–${fmtS(w.p75)}</span></td>
         <td>${vsDesc}</td>
         <td class="num-col">${extraVal}</td>
         <td>${gateHtml}</td>
       </tr>`;
     }
+
+    const noisyRowsHtml = noisyRows.length
+      ? `<tr><td colspan="5" style="padding:14px 10px 6px;border-bottom:1px solid rgba(180,83,9,0.2);background:#fff">
+           <span class="fail-section-header" style="color:var(--warn)">Passed output verification — unranked due to timing variance (CV &gt; 10%)</span>
+         </td></tr>${noisyRows.map(r => buildRow(r, true)).join("")}`
+      : "";
 
     const failRowsHtml = failedRows.length
       ? `<tr><td colspan="5" style="padding:14px 10px 6px;border-bottom:1px solid rgba(185,28,28,0.18);background:#fff">
@@ -3677,7 +4042,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           <th style="width:21%">Verification</th>
         </tr>
       </thead>
-      <tbody>${passedRows.map(r => buildRow(r, false)).join("")}${failRowsHtml}</tbody>
+      <tbody>${passedRows.map(r => buildRow(r, false)).join("")}${noisyRowsHtml}${failRowsHtml}</tbody>
     `;
 
     const raceItems = passedRows.filter(r => !(step.id === "motion" && r.engine.name === "ffmpeg"));
@@ -3740,8 +4105,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   }
 
   // ── Multi-Tab Frame-Exact Canvas Drag-to-Compare Visual Proof (#compare) ──
-  let activeCmpTab = "pbr"; // Default: 3D Render (4 direct Galleon pairs incl. ThreeRT & Three.js)
-  let activePbrPair = "cycles-vs-threert-hybrid";
+  let activeCmpTab = "pbr"; // Default: 3D Render (direct Galleon pairs incl. Vork, ThreeRT, Bob & Three.js)
+  let activePbrPair = "cycles-vs-vork-nv";
+  let activeMotionPair = "fframes-vs-vork-2d";
   let cmpMode = "wipe";     // "wipe" | "diff"
   let cmpPaused = false;
   let cmpUseStill = false;
@@ -3801,8 +4167,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       });
     }
 
-    // Tab 2: 2D Motion (fframes vs Playwright Chromium on Apple M5 Ultra)
+    // Tab 2: 2D Motion (T1-A v1.1.0 — fframes vs Vork 2D & fframes vs Playwright on Apple M5 Ultra)
     const ffT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "fframes", "skia-cpu");
+    const vkT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "vork");
     const pwT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "playwright-canvas");
     if (ffT1 && pwT1 && ffT1.outcome.status === "ok" && pwT1.outcome.status === "ok") {
       const ffT = fmtS(ffT1.timings.warm_iter_s.median);
@@ -3810,22 +4177,48 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const ffX = fmtX(pwT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median);
       const ffSsim = fmtOpt(getMetric(ffT1, "luma_ssim_non_text_median"), 3);
       const pwSsim = fmtOpt(getMetric(pwT1, "luma_ssim_non_text_median"), 3);
-      tabs.push({
-        id: "motion",
-        stepId: "motion",
-        label: "2D Motion",
-        icon: "motion",
-        tag: ffX,
-        tagCls: "fast",
-        video: "./assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4",
+      const ssimGate = fmtOpt(getMetricObj(ffT1, "luma_ssim_non_text_median")?.threshold ?? 0.960, 3);
+      const motSubTabs = [];
+      if (vkT1 && vkT1.outcome.status === "ok") {
+        const vkT = fmtS(vkT1.timings.warm_iter_s.median);
+        const vkX = fmtX(pwT1.timings.warm_iter_s.median / vkT1.timings.warm_iter_s.median);
+        const ffVsVk = fmtX(vkT1.timings.warm_iter_s.median / ffT1.timings.warm_iter_s.median);
+        const vkSsim = fmtOpt(getMetric(vkT1, "luma_ssim_non_text_median"), 3);
+        motSubTabs.push({
+          id: "fframes-vs-vork-2d",
+          label: "fframes vs Vork 2D",
+          video: "./assets/videos/cmp_t1_motion_fframes_vs_vork_v2.mp4",
+          leftBadge: `PASS · FFRAMES ${ffT}`,
+          rightBadge: `PASS · VORK 2D ${vkT}`,
+          leftBadgeCls: "left",
+          rightBadgeCls: "right ref",
+          caption: "Visual preview slice (180f from 600f 1080p30 T1-A v1.1.0 benchmark · 6-stripe frosted pill blur · Apple M5 Ultra)",
+          title: `Two native Rust 2D engines — both 13×–38× faster than headless Chrome.`,
+          p1: `Calibrated <strong>T1-A v1.1.0</strong> (with 6 high-contrast stripes blurred behind the frosted glass pill via Gaussian σ=12px): left is <strong>fframes ${ffT1.engine.version}</strong> (Rust + Skia) in <strong>${ffT}</strong> (<strong>${ffX}</strong> vs. Playwright); right is <strong>Vork ${vkT1.engine.version}</strong> (Rust + Parley + canonical FFmpeg) in <strong>${vkT}</strong> (<strong>${vkX}</strong> vs. Playwright) on <strong>Apple M5 Ultra</strong>.`,
+          p2: `Both pass 100% 600-frame parity against our independent 2× SSAA + HarfBuzz reference (Outside-ROI SSIM <strong>${ffSsim}</strong> vs. <strong>${vkSsim}</strong>; gate ≥ ${ssimGate}). fframes edges out Vork 2D by <strong>${ffVsVk}</strong> via segmented parallel libav x264 chunks.`,
+          stats: [
+            { label: `fframes ${ffT1.engine.version} (skia-cpu)`, col: "var(--pass)", num: ffT, meta: `${ffX} vs Playwright · ${ffVsVk} vs Vork · SSIM ${ffSsim} ✓` },
+            { label: `Vork ${vkT1.engine.version} (2D Native)`, col: "var(--accent)", num: vkT, meta: `${vkX} vs Playwright · SSIM ${vkSsim} ✓` }
+          ],
+          links: [
+            ...(ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
+            ...(vkT1.parity.strip_url ? [{ label: "Vork 2D 4×3 Strip ↗", href: vkT1.parity.strip_url }] : []),
+            { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
+          ]
+        });
+      }
+      motSubTabs.push({
+        id: "fframes-vs-playwright",
+        label: "fframes vs Playwright",
+        video: "./assets/videos/cmp_t1_motion_fframes_vs_playwright_v2.mp4",
         leftBadge: `PASS · FFRAMES ${ffT}`,
         rightBadge: `1.0× · PLAYWRIGHT ${pwT}`,
         leftBadgeCls: "left",
         rightBadgeCls: "right ref",
-        caption: "Visual preview slice (180f from 600f 1080p30 benchmark · Apple M5 Ultra)",
+        caption: "Visual preview slice (180f from 600f 1080p30 T1-A v1.1.0 benchmark · Apple M5 Ultra)",
         title: `${ffX} faster 2D motion video, pixel-verified to match.`,
-        p1: `Animated bars, bezier curve, frosted pill, and word-synced captions: left is rendered in-process by <strong>fframes ${ffT1.engine.version}</strong> (Rust + Skia) in <strong>${ffT}</strong>; right is rendered by <strong>Playwright Chromium ${pwT1.engine.version}</strong> in <strong>${pwT}</strong> on the same <strong>Apple M5 Ultra</strong>.`,
-        p2: `Both outputs are graded against an independent lossless 2× SSAA reference: fframes scores <strong>Outside-ROI SSIM ${ffSsim}</strong> vs Playwright’s <strong>${pwSsim}</strong> (gate ≥ 0.972).`,
+        p1: `Animated bars, bezier curve, 6-stripe frosted glass pill (σ=12px), and word-synced captions: left is rendered in-process by <strong>fframes ${ffT1.engine.version}</strong> (Rust + Skia) in <strong>${ffT}</strong>; right is rendered by <strong>Playwright Chromium ${pwT1.engine.version}</strong> in <strong>${pwT}</strong> on the same <strong>Apple M5 Ultra</strong>.`,
+        p2: `Both outputs are graded across all 600 frames against our independent lossless 2× SSAA + HarfBuzz reference: fframes scores <strong>Outside-ROI SSIM ${ffSsim}</strong> vs Playwright’s <strong>${pwSsim}</strong> (gate ≥ ${ssimGate}).`,
         stats: [
           { label: `fframes ${ffT1.engine.version} (skia-cpu)`, col: "var(--pass)", num: ffT, meta: `${ffX} faster · SSIM ${ffSsim} ✓` },
           { label: "Playwright Chromium (1.0× ref)", col: "var(--accent)", num: pwT, meta: `600f 1080p30 · SSIM ${pwSsim} ✓` }
@@ -3836,10 +4229,24 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
         ]
       });
+      const motActiveSub = motSubTabs.find(s => s.id === activeMotionPair) || motSubTabs[0];
+      activeMotionPair = motActiveSub.id;
+      tabs.push({
+        ...motActiveSub,
+        id: "motion",
+        stepId: "motion",
+        label: "2D Motion",
+        icon: "motion",
+        tag: ffX,
+        tagCls: "fast",
+        subTabs: motSubTabs.length > 1 ? motSubTabs : null
+      });
     }
 
     // Tab 3: 3D Render (strict same-tier receipt matching — zero cross-machine fallbacks!)
     const pbrSpec = "t3-c-galleon-ocean-world";
+    const cyNvOpt = findExact(pbrSpec, "tier-workstation-nvidia", "blender", "optix");
+    const vkNvPtU = findExact(pbrSpec, "tier-workstation-nvidia", "vork", "pt-undenoised");
     const cyM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "metal");
     const eeM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "eevee");
     const trtHybU = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "hybrid-rt-ultra");
@@ -3850,6 +4257,38 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const tjsWgl = findExact(pbrSpec, "tier-workstation-apple-silicon", "threejs", "webgl2");
 
     const pbrSubTabs = [];
+    if (cyNvOpt && vkNvPtU) {
+      const cyT = fmtS(cyNvOpt.timings.warm_iter_s.median);
+      const cyRoi = fmtOpt(getMetric(cyNvOpt, "luma_ssim_text_roi_median"), 3);
+      const cyDe = fmtOpt(getMetric(cyNvOpt, "accent_delta_e2000_median"), 2);
+      const vT = fmtS(vkNvPtU.timings.warm_iter_s.median);
+      const vOut = fmtOpt(getMetric(vkNvPtU, "luma_ssim_non_text_median"), 3);
+      const vRoi = fmtOpt(getMetric(vkNvPtU, "luma_ssim_text_roi_median"), 3);
+      const vDe = fmtOpt(getMetric(vkNvPtU, "accent_delta_e2000_median"), 2);
+      const vFps = (18 / vkNvPtU.timings.warm_iter_s.median).toFixed(2);
+      pbrSubTabs.push({
+        id: "cycles-vs-vork-nv",
+        label: "Cycles vs Vork 3D (PC)",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_vork_v1.mp4",
+        leftBadge: `PASS · CYCLES ${cyT}`,
+        rightBadge: `FAIL · VORK 3D ${vT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) · RTX PRO 6000 Cycles OptiX 64 spp vs Vork 0.9.4 Vulkan std/path 64 spp",
+        title: "4.66s Vulkan path tracing — caught by a single glTF metallicFactor bug.",
+        p1: `Direct 64 spp, 6-bounce undenoised comparison on the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>RTX PRO 6000 PC</strong>): left is <strong>Blender ${cyNvOpt.engine.version} Cycles OptiX</strong> (<strong>${cyT}</strong>, PASS); right is <strong>Vork ${vkNvPtU.engine.version} Vulkan</strong> (<code>std/path</code>, zero prewarmed caches, <strong><span class="strike">${vT}</span></strong>, ${vFps} wall fps, 100% deterministic).`,
+        p2: `Vork achieves our highest non-Blender image similarity yet (Outside-ROI SSIM <strong>${vOut}</strong>, Water ROI <strong>${vRoi}</strong>) with crisp hull &amp; rigging reflections. Drag straight across the mainsail to see why it fails the Cycles gate (ROI &lt; 0.90, ΔE ${vDe} &gt; 4.0): Vork 0.9.4 ignores glTF <code>metallicFactor: 0</code> whenever <code>metallicRoughnessTexture</code> is bound, turning white woven canvas sails into dark metallic chrome.`,
+        stats: [
+          { label: `Blender ${cyNvOpt.engine.version} Cycles OptiX (PASS)`, col: "var(--pass)", num: cyT, meta: `64 spp · Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
+          { label: `Vork ${vkNvPtU.engine.version} Vulkan std/path (Unranked)`, col: "var(--fail)", num: vT, strike: true, meta: `${vFps} wall fps · Outside-ROI ${vOut} · ROI ${vRoi} · sail bug` }
+        ],
+        links: [
+          ...(vkNvPtU.parity.strip_url ? [{ label: "Vork Vulkan 4×3 Strip ↗", href: vkNvPtU.parity.strip_url }] : []),
+          ...(cyNvOpt.parity.strip_url ? [{ label: "Cycles OptiX 4×3 Strip ↗", href: cyNvOpt.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (PRO 6000 PC) →", stepId: "pbr", modeId: "nv-t3c", pairId: "cycles-vs-vork-nv" }
+        ]
+      });
+    }
     if (cyM5 && trtHybU) {
       const cyT = fmtS(cyM5.timings.warm_iter_s.median);
       const cyRoi = fmtOpt(getMetric(cyM5, "luma_ssim_text_roi_median"), 3);
@@ -4233,18 +4672,20 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     });
     if (focusActiveTab) tabBar.querySelector(`.cmp-tab[data-cmp="${tab.id}"]`)?.focus();
 
-    // Render 3D Render pair sub-tabs when applicable
+    // Render pair sub-tabs when applicable (2D Motion or 3D Render)
     const subBar = document.getElementById("cmp-subtabs");
     if (tab.subTabs && tab.subTabs.length) {
+      const curSubId = tab.id === "motion" ? activeMotionPair : activePbrPair;
       subBar.style.display = "";
       subBar.innerHTML = tab.subTabs.map(s => `
-        <button type="button" role="tab" aria-selected="${s.id === activePbrPair}" tabindex="${s.id === activePbrPair ? "0" : "-1"}" class="cmp-subtab ${s.id === activePbrPair ? "active" : ""}" data-sub="${s.id}">
+        <button type="button" role="tab" aria-selected="${s.id === curSubId}" tabindex="${s.id === curSubId ? "0" : "-1"}" class="cmp-subtab ${s.id === curSubId ? "active" : ""}" data-sub="${s.id}">
           ${s.label}
         </button>
       `).join("");
       const sBtns = Array.from(subBar.querySelectorAll(".cmp-subtab"));
       const selectSub = (sid, focusSub = false) => {
-        activePbrPair = sid;
+        if (tab.id === "motion") activeMotionPair = sid;
+        else activePbrPair = sid;
         cmpUseStill = false;
         cmpMode = "wipe";
         renderCompareSection(false);
@@ -4370,13 +4811,16 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       return true;
     });
     const passN = filtered.filter(r => r.outcome.status === "ok").length;
-    const failN = filtered.length - passN;
+    const noisyN = filtered.filter(r => r.outcome.status === "noisy_invalid" && r.parity && r.parity.passed).length;
+    const failN = filtered.length - passN - noisyN;
     document.getElementById("audit-summary-text").textContent =
-      `Showing ${filtered.length} of ${ALL.length} receipts · ${passN} pass · ${failN} parity fail`;
+      `Showing ${filtered.length} of ${ALL.length} receipts · ${passN} pass${noisyN ? ` · ${noisyN} noisy` : ""} · ${failN} parity fail`;
 
     const tbody = document.getElementById("receipts-body");
     tbody.innerHTML = filtered.map(r => {
       const ok = r.outcome.status === "ok";
+      const noisyPass = r.outcome.status === "noisy_invalid" && r.parity && r.parity.passed;
+      const parityFail = !ok && !noisyPass;
       const warm = r.timings.warm_iter_s, cold = r.timings.cold_total_s;
       const isOpen = expandedPath === r.path;
       const slope = r.timings.steady_slope;
@@ -4420,10 +4864,10 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         <td class="mono" style="font-size:11px;color:var(--ink-3)"><span style="display:inline-block;width:12px;color:var(--ink-4)">${isOpen ? "▾" : "▸"}</span>${stepShortForSpec(r.spec_id)}</td>
         <td><strong>${engineDisplayName(r)}</strong> <span class="mono" style="font-size:10.5px;color:var(--ink-3)">v${fmtVer(r.engine.version)}</span></td>
         <td style="font-size:11.5px;color:var(--ink-2)">${machine}</td>
-        <td class="num-col mono" style="font-weight:600;${!ok ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(warm.median)}</td>
+        <td class="num-col mono" style="font-weight:600;${parityFail ? "text-decoration:line-through;color:var(--fail)" : ""}">${fmtS(warm.median)}</td>
         <td class="num-col mono" style="color:var(--ink-3)">${coldCellTxt}</td>
         <td class="mono" style="font-size:11px;color:var(--ink-2)">${gateSummary(r)}</td>
-        <td>${ok ? '<span class="pill pill-fast">PASS</span>' : '<span class="pill pill-fail">FAIL</span>'}</td>
+        <td>${ok ? '<span class="pill pill-fast">PASS</span>' : (noisyPass ? '<span class="pill pill-warn">NOISY</span>' : '<span class="pill pill-fail">FAIL</span>')}</td>
       </tr>${detailRow}`;
     }).join("");
 
