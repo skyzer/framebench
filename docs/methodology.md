@@ -102,6 +102,7 @@ The **harness** owns 100% of clocks (`time.perf_counter_ns()`) and enforces **di
   - **T2-A2 (`cad-corpus-32-batch`):** Identical 32-part corpus executed inside **one warm process/daemon**.
   - **T2-B (`hero-assembly`):** Multi-part assembly (`>= 14` named parts + base plate/terrain -> single valid glTF 2.0 `.glb`).
 - **Ranked candidate engines:** `Bob`, `Sculta`, headless `Blender` (`bpy`), `CadQuery`, `build123d`, and publicly verifiable `Baku`. *(Note: `OpenSCAD` shares the CGAL reference kernel and is therefore excluded from ranked Track 2.)*
+- **2026-R1 Draft Track 2 Reference Scope:** Prior to integrating an independent non-ranked `CGAL` exact-CSG reference in Milestone 3, **`T2-B` (`t2-b-turbofan-cad-assembly`)** enforces full 80/80 timed-build verification (`19/19` watertight parts, exact component count, and cross-engine 99th-percentile Hausdorff `<= 3.5%` of bbox diagonal against the canonical `.pipe` mesh, measuring `0.0003%` between `Sculta 0.4.7` and `Bob 1.0` and `0.829%` for `Blender bpy`), while **`T2-A1` (`t2-a1-cad-corpus-32-cold`)** verifies `32/32` watertightness, valid glTF topology, and zero-drift self-determinism across all `256` timed builds with `max_hausdorff_diag_pct: null` (no independent CGAL reference yet).
 
 ### Track 3 — 3D Video Animation, Real-Time & Path-Traced Rendering
 - **Portable scene subset:** Strictly glTF 2.0 metallic-roughness PBR, one CC0 HDRI environment, one area light, pinned max bounces, and pinned linear-to-BT.709 `AgX` LUT. Primary sub-track **`1920×1080` (`1080p-landscape`)**, secondary sub-track **`1080×1920` (`1080x1920-vertical`)**.
@@ -111,6 +112,7 @@ The **harness** owns 100% of clocks (`time.perf_counter_ns()`) and enforces **di
   - **T3-C (`volumetric-stress`):** Standardized volume-lighting scene with a neutral **`timeout` / `dnf` policy** (hard per-frame & total timeout ceiling; failures logged with exit code and published transparently as `timeout` or `dnf`).
 - **Sub-tracks (never co-ranked):** `pt-undenoised` (primary), `pt-denoised` (secondary), `hybrid-rt` (hardware ray-traced raster hybrids), and `raster-realtime` (`Blender EEVEE Next`, `Three.js`). Candidates include `Blender Cycles` (OptiX, Metal, HIP, CPU), `ThreeRT` (`HybridRenderer`, `PathTracedRenderer`), `Three.js`, `Bob` (CPU & experimental Metal RT), and publicly verifiable `Angelo`, `Baku`, `Jolteon`.
 - **2026-R1 Draft Offline Cycles Compatibility Gate (`t3-c-galleon-ocean-world`):** Prior to integrating independent `Mitsuba 3` and `pbrt-v4` references in Milestone 3, `t3-c-galleon-ocean-world` runs as an explicitly labeled **Offline Cycles Compatibility Gate** comparing candidates against a converged 192-spp Cycles `AgX-Punchy` reference (`267,416` evaluated triangles). Because Cycles itself is both reference generator and candidate on this draft scene, results are labeled as Cycles-compatibility receipts rather than vendor-neutral independent-reference Track 3 rankings.
+- **2026-R1 Legacy Pre-Hardening Baseline Scope:** Pre-existing Milestone 1–2 receipts on `T3-B`, `NVIDIA T3-C` (`17aff6f9`, where canonical encode was recorded separately from `warm_iter_s`), and `T4` (`710fb92`) remain pinned to their original `v0.1` harness commits in the audit ledger pending Milestone 3 full-coverage re-baselining; all `Track 2` (`T2-A1` + `T2-B`) and Apple M5 Ultra `T3-C` receipts enforce 100% timed-run parity gating.
 
 ### Track 4 — Media Encode, Filter & Loudness Mastering Floor
 - **T4-A (`encode-pareto`):** Harness binary-searches CRF/QP on CC0 lossless Y4M sources (`1080p30`, `4K30`) to land within **`VMAF-NEG 95.0 ± 0.5`** using a pinned `libvmaf` build and model (`sha256`), publishing `(preset, crf_or_qp, fps, bitrate_kbps, vmaf_neg)` Pareto points in `track_ext.track4_encode` rather than collapsing into a single rank.
@@ -272,7 +274,7 @@ Only rows sharing `(spec_id, spec_subtrack, spec_version, harness_major, tier_id
 }
 ```
 *Extension block shapes (non-null only on matching track):*
-- `track_ext.track2_cad`: `{ "execution_mode": "cold_cli|warm_batch", "parts_total": 32, "parts_watertight": 32, "geomean_ms": 0.0, "max_hausdorff_diag_pct": 0.0 }`
+- `track_ext.track2_cad`: `{ "execution_mode": "cold_cli|warm_batch", "parts_total": 32, "parts_watertight": 32, "geomean_ms": 0.0, "max_hausdorff_diag_pct": 0.0 }` (`max_hausdorff_diag_pct` is `null` when no independent reference mesh directory is supplied)
 - `track_ext.track3_3d`: `{ "calibrated_quality_param": { "name": "spp", "value": 64 }, "calibration_search_s": 0.0 }`
 - `track_ext.track4_encode`: `{ "vmaf_model_sha256": "<sha256>", "pareto_points": [{ "preset": "medium", "crf_or_qp": 18, "fps": 0.0, "bitrate_kbps": 0.0, "vmaf_neg": 95.1 }] }`
 *Allowed `outcome.status`: `"ok" | "parity_fail" | "dnf" | "timeout" | "noisy_invalid"`. Allowed metric `status`: `"ok" | "noisy_invalid"`. Allowed `publication_state`: `"draft" | "published" | "disputed"`.*
