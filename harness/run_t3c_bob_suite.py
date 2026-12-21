@@ -381,10 +381,8 @@ def run_t3c_bob_suite(
                 "track_ext": {
                     "track2_cad": None,
                     "track3_3d": {
-                        "samples_per_pixel": samples,
-                        "max_bounces": int(spec["max_bounces"]),
-                        "denoiser": "guided-metal" if denoise else "none",
-                        "color_management": "AgX (neutral, Bob Metal PR #84)",
+                        "calibrated_quality_param": {"name": "samples", "value": float(samples)},
+                        "calibration_search_s": 0.0,
                     },
                     "track4_encode": None,
                 },
