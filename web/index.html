@@ -2815,7 +2815,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       },
       {
         id: "pbr",
-        modeId: (!scopeAll && activeMachine === "tier-workstation-nvidia") ? "nv-t3c" : "m5-t3c",
+        modeId: ((!scopeAll && activeMachine === "tier-workstation-nvidia") || (scopeAll && hasNvGalleon && !ALL.some(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon"))) ? "nv-t3c" : "m5-t3c",
         num: "Step 3",
         ico: "raytrace",
         title: (!scopeAll && activeMachine === "tier-workstation-nvidia" && !hasNvGalleon) ? "PBR Scene → Frames" : "3D World → Frames",
