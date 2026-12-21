@@ -371,7 +371,7 @@ def run_t2_suite(
 
             # Render 4x3 audit strip from real timed warm output (last warm sweep), not untimed det_a
             rep_glbs = [timed_sweep_dirs[-1] / f"{p.stem}.glb" for p in pipes] if timed_sweep_dirs else glbs_a
-            rel_strip = Path(round_id) / tier_id / f"t2a1_{name}.png"
+            rel_strip = Path(round_id) / tier_id / f"t2a1_{name}_v2.png"
             strip_path = strip_dir / rel_strip
             strip_sha = generate_cad_audit_strip(rep_glbs, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"

@@ -194,17 +194,20 @@ def run_t2_blender(
             print(f"\n=== Track 2 CAD Blender {ver} ({subtrack}) ===", flush=True)
 
             all_part_ms: list[list[float]] = []
+            timed_sweep_dirs: list[Path] = []
 
-            def _do_sweep(tag: str) -> dict[str, Any]:
+            def _do_sweep(tag: str, record_timed: bool = False) -> dict[str, Any]:
                 out_d = tmp / f"{mode}_{tag}"
                 res, pms = _sweep_cold_32(blender_bin, task_ids, out_d) if is_cold else _sweep_warm_batch(blender_bin, task_ids, out_d)
                 if res["returncode"] == 0 and len(pms) == len(task_ids):
                     all_part_ms.append(pms)
+                    if record_timed:
+                        timed_sweep_dirs.append(out_d)
                 return res
 
-            cold_runs, _ = execute_trials_with_noise_gate(lambda i: _do_sweep(f"cold_{i}"), n_target=3, telemetry_mode=telemetry_mode)
-            _do_sweep("warmup")
-            warm_runs, _ = execute_trials_with_noise_gate(lambda i: _do_sweep(f"warm_{i}"), n_target=5, telemetry_mode=telemetry_mode)
+            cold_runs, _ = execute_trials_with_noise_gate(lambda i: _do_sweep(f"cold_{i}", record_timed=True), n_target=3, telemetry_mode=telemetry_mode)
+            _do_sweep("warmup", record_timed=False)
+            warm_runs, _ = execute_trials_with_noise_gate(lambda i: _do_sweep(f"warm_{i}", record_timed=True), n_target=5, telemetry_mode=telemetry_mode)
 
             # Peak RSS measurement
             rss_cmd = (
@@ -239,6 +242,35 @@ def run_t2_blender(
                 }
 
             watertight_ok = sum(1 for g in glbs_a if bool(_load_mesh(g).is_watertight))
+
+            # Gate 100% of ALL timed builds (e.g. 256/256 across 3 cold + 5 warm sweeps x 32 parts)
+            ref_shas = [sha256_file(g) for g in glbs_a]
+            valid_sweeps = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
+            expected_parts = valid_sweeps * len(task_ids)
+            gated_parts = 0
+            all_timed_gated = (len(timed_sweep_dirs) >= valid_sweeps and expected_parts > 0)
+            for sdir in timed_sweep_dirs:
+                for tid, expected_sha, ref_a in zip(task_ids, ref_shas, glbs_a):
+                    cand = sdir / f"{tid}.glb"
+                    if not cand.exists():
+                        all_timed_gated = False
+                        continue
+                    if sha256_file(cand) == expected_sha:
+                        gated_parts += 1
+                    else:
+                        if bool(_load_mesh(cand).is_watertight):
+                            ev_t = compute_track2_cad_parity(cand, ref_a)
+                            ch = next((float(m["value"]) for m in ev_t["metrics"] if m["name"] == "chamfer_diag_pct"), 999.0)
+                            ha = next((float(m["value"]) for m in ev_t["metrics"] if m["name"] == "hausdorff99_diag_pct"), 999.0)
+                            if ch <= 0.01 and ha <= 1.0:
+                                gated_parts += 1
+                            else:
+                                all_timed_gated = False
+                        else:
+                            all_timed_gated = False
+            if gated_parts < expected_parts:
+                all_timed_gated = False
+
             part_medians = [float(np.median([sw[i] for sw in all_part_ms])) for i in range(len(task_ids))]
             geomean_ms = math.exp(sum(math.log(max(x, 1e-6)) for x in part_medians) / len(part_medians))
 
@@ -246,19 +278,20 @@ def run_t2_blender(
             warm_stats = aggregate_timing_stats(warm_runs, min_valid=5)
             parts_per_sec = round(len(task_ids) / max(warm_stats["median"], 1e-6), 2)
 
+            rep_glbs = [timed_sweep_dirs[-1] / f"{tid}.glb" for tid in task_ids] if timed_sweep_dirs else glbs_a
             h_all = hashlib.sha256()
-            for g in glbs_a:
+            for g in rep_glbs:
                 h_all.update(sha256_file(g).encode("ascii"))
             corpus_sha = h_all.hexdigest()
 
-            rel_strip = Path(round_id) / tier_id / f"t2a1_blender_{mode}.png"
+            rel_strip = Path(round_id) / tier_id / f"t2a1_blender_{mode}_v2.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_cad_audit_strip(glbs_a, strip_path)
+            strip_sha = generate_cad_audit_strip(rep_glbs, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
 
             all_runs = cold_runs + warm_runs
             max_drift = max((r["canary_drift_pct"] or 0.0) for r in all_runs)
-            passed = bool(watertight_ok == len(task_ids) and det["passed"])
+            passed = bool(watertight_ok == len(task_ids) and det["passed"] and all_timed_gated)
             status = "ok" if (passed and cold_stats["status"] == "ok" and warm_stats["status"] == "ok") else ("parity_fail" if not passed else "noisy_invalid")
 
             flags = (
@@ -329,8 +362,8 @@ def run_t2_blender(
                 },
                 "parity": {
                     "passed": passed,
-                    "all_timed_runs_gated": True,
-                    "frame_coverage": "all_32_parts",
+                    "all_timed_runs_gated": all_timed_gated,
+                    "frame_coverage": f"all_32_parts (gated {gated_parts}/{expected_parts} timed builds)",
                     "determinism": det,
                     "max_dup_run": None,
                     "metrics": [
@@ -347,7 +380,7 @@ def run_t2_blender(
                         "parts_total": len(task_ids),
                         "parts_watertight": watertight_ok,
                         "geomean_ms": round(geomean_ms, 4),
-                        "max_hausdorff_diag_pct": 0.0,
+                        "max_hausdorff_diag_pct": None,
                     },
                     "track3_3d": None,
                     "track4_encode": None,

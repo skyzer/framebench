@@ -373,7 +373,19 @@ def run_engine_bench(
         else:
             pt, pw = _inspect_glb_watertight(tg)
             gp = compute_track2_cad_parity(tg, out_glb)
-            if pt == pw == 19 and _metric_val(gp, "chamfer_diag_pct") <= 0.15:
+            self_ok = (
+                pt == pw == 19
+                and _metric_val(gp, "chamfer_diag_pct") <= 0.15
+                and _metric_val(gp, "hausdorff99_diag_pct") <= 3.5
+            )
+            ref_ok = True
+            if self_ok and ref_glb is not None and ref_glb.exists():
+                rp = compute_track2_cad_parity(tg, ref_glb)
+                ref_ok = (
+                    _metric_val(rp, "chamfer_diag_pct") <= 1.0
+                    and _metric_val(rp, "hausdorff99_diag_pct") <= 3.5
+                )
+            if self_ok and ref_ok:
                 gated_builds += 1
             else:
                 all_timed_gated = False
@@ -402,7 +414,7 @@ def run_engine_bench(
     all_runs = cold_runs + warm_runs
     max_drift = round(max((r.get("canary_drift_pct") or 0.0) for r in all_runs), 4)
 
-    strip_name = f"t2b_{engine_name}_{exec_mode}.png"
+    strip_name = f"t2b_{engine_name}_{exec_mode}_v2.png"
     strip_path = strip_dir / "2026-R1" / tier_id / strip_name
     strip_sha = _render_turbofan_audit_strip(out_glb, blender_bin, strip_path)
     strip_url = f"https://assets.framebench.ai/2026-R1/{tier_id}/{strip_name}"
