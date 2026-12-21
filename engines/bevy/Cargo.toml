@@ -5,20 +5,9 @@ edition = "2024"
 
 [dependencies]
 bevy = { version = "0.20.1", default-features = false, features = [
-    "bevy_asset",
-    "bevy_core_pipeline",
-    "bevy_gltf",
-    "bevy_pbr",
-    "bevy_render",
-    "bevy_scene",
-    "bevy_state",
-    "bevy_window",
-    "bevy_log",
+    "3d",
     "png",
     "hdr",
-    "tonemapping_luts",
-    "ktx2",
-    "zstd_rust",
     "multi_threaded",
 ] }
 crossbeam-channel = "0.5"

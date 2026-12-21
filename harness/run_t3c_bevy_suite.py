@@ -199,7 +199,7 @@ def run_bevy_t3c_suite(
             det["threshold"] = float(spec["determinism_threshold_deterministic"])
             det["passed"] = float(det["value"]) >= det["threshold"]
         else:
-            det = {"metric": "two_run_min_luma_ssim", "value": 0.0, "threshold": float(spec["determinism_threshold_deterministic"]), "passed": False}
+            det = {"metric": "ssim", "value": 0.0, "threshold": float(spec["determinism_threshold_deterministic"]), "passed": False}
 
         def _combine(rr: list[dict[str, Any]], er: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out = []
