@@ -52,11 +52,12 @@ def build_web_data() -> dict:
         e for e in entries
         if e["round_id"] == target_round
         and e["publication_state"] == "draft"
+        and e["run"].get("provenance") == "maintainer-run"
     ]
     community_entries = [
         e for e in entries
         if e["round_id"] == target_round
-        and e["publication_state"] == "published"
+        and e["publication_state"] in ("published", "draft")
         and e["run"].get("provenance") != "maintainer-run"
     ]
     disputed_entries = [e for e in entries if e["publication_state"] == "disputed"]
