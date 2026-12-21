@@ -252,8 +252,8 @@ def build_vork_galleon_scene(
     tracks = [
         {"path": ["nodes", "hero_cam", "translation"], "interpolation": "STEP", "keys": cam_pos_keys},
         {"path": ["nodes", "hero_cam", "rotation"], "interpolation": "STEP", "keys": cam_rot_keys},
-        {"path": ["nodes", "galleon_world", "ShipRoot", "translation"], "interpolation": "STEP", "keys": ship_pos_keys},
-        {"path": ["nodes", "galleon_world", "ShipRoot", "rotation"], "interpolation": "STEP", "keys": ship_rot_keys},
+        {"path": ["nodes", "galleon_world", "nodes", "ShipRoot", "translation"], "interpolation": "STEP", "keys": ship_pos_keys},
+        {"path": ["nodes", "galleon_world", "nodes", "ShipRoot", "rotation"], "interpolation": "STEP", "keys": ship_rot_keys},
         {"path": ["nodes", "deck_lantern_0", "translation"], "interpolation": "STEP", "keys": l0_pos_keys},
         {"path": ["nodes", "deck_lantern_1", "translation"], "interpolation": "STEP", "keys": l1_pos_keys},
     ]
