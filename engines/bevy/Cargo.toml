@@ -1,0 +1,26 @@
+[package]
+name = "framebench-bevy-t3c"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+    "bevy_asset",
+    "bevy_core_pipeline",
+    "bevy_gltf",
+    "bevy_pbr",
+    "bevy_render",
+    "bevy_scene",
+    "bevy_state",
+    "bevy_window",
+    "bevy_log",
+    "png",
+    "hdr",
+    "tonemapping_luts",
+    "ktx2",
+    "zstd_rust",
+    "multi_threaded",
+] }
+crossbeam-channel = "0.5"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = "1"

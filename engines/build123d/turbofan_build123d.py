@@ -66,7 +66,14 @@ def _radial_cyls(r: float, h: float, mx: float, mz: float, n: int, rot_deg=(0.0,
     return b3d.Compound([base.rotate(b3d.Axis.Z, 360.0 * k / n) for k in range(n)])
 
 
-def _tube(pts: list[tuple[float, float, float]], r: float) -> b3d.Compound:
+def _fuse_all(shapes: list[b3d.Shape]) -> b3d.Shape:
+    acc = shapes[0]
+    if len(shapes) > 1:
+        acc = acc.fuse(*shapes[1:])
+    return acc
+
+
+def _tube(pts: list[tuple[float, float, float]], r: float) -> b3d.Shape:
     segs: list[b3d.Shape] = []
     for i in range(len(pts) - 1):
         p0 = np.array(pts[i], dtype=np.float64)
@@ -81,10 +88,10 @@ def _tube(pts: list[tuple[float, float, float]], r: float) -> b3d.Compound:
         start = mid - dn * (ext * 0.5)
         plane = b3d.Plane(origin=tuple(start), z_dir=tuple(dn))
         segs.append(b3d.Solid.make_cylinder(r, ext, plane=plane))
-    return b3d.Compound(segs)
+    return _fuse_all(segs)
 
 
-def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = 0.012, ang: float = 0.22) -> trimesh.Trimesh:
+def _shape_to_trimesh_yup(shape: b3d.Shape, tol: float = 0.005, ang: float = 0.14) -> trimesh.Trimesh:
     verts, tris = shape.tessellate(tol, ang)
     v = np.array([[p.X, p.Z, -p.Y] for p in verts], dtype=np.float64)
     f = np.array(tris, dtype=np.int64)
@@ -147,14 +154,14 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     parts["rotor_fan_hub"] = _cyl(0.35, 0.36, z0=2.76)
 
     # 7. Central spline drive shaft
-    parts["rotor_shaft"] = b3d.Compound([
+    parts["rotor_shaft"] = _fuse_all([
         _cyl(0.15, 2.48, z0=0.42),
         _cyl(0.21, 0.45, z0=1.40),
         _cyl(0.24, 0.24, z0=2.36),
     ])
 
     # 8. 3 axial compressor stages
-    parts["rotor_compressors"] = b3d.Compound([
+    parts["rotor_compressors"] = _fuse_all([
         _radial_boxes(0.36, 0.018, 0.16, 26.0, 0.40, 2.44, 28),
         _radial_boxes(0.34, 0.018, 0.15, 28.0, 0.39, 2.18, 28),
         _radial_boxes(0.32, 0.018, 0.14, 30.0, 0.38, 1.93, 28),
@@ -164,14 +171,14 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     ])
 
     # 9. Copper combustor ring + 16 injectors
-    parts["combustor_copper"] = b3d.Compound([
+    parts["combustor_copper"] = _fuse_all([
         _torus(0.46, 0.068, z=1.54),
         _torus(0.43, 0.042, z=1.38),
         _radial_cyls(0.034, 0.22, 0.46, 1.54, 16, rot_deg=(0.0, 72.0, 0.0)),
     ])
 
     # 10. 2 exhaust turbine stages + exhaust plug
-    parts["rotor_turbines"] = b3d.Compound([
+    parts["rotor_turbines"] = _fuse_all([
         _radial_boxes(0.32, 0.020, 0.15, -26.0, 0.36, 1.12, 24),
         _radial_boxes(0.30, 0.020, 0.15, -28.0, 0.34, 0.84, 24),
         _cyl(0.23, 0.16, z0=1.04),
@@ -188,7 +195,7 @@ def build_turbofan_assembly(out_glb: Path) -> None:
         _tube([(0.18, -1.25, 2.90), (0.20, -1.34, 2.35), (0.18, -1.28, 1.82), (0.14, -1.08, 1.32), (0.12, -0.96, 0.98)], 0.034),
         _tube([(-0.18, -1.25, 2.90), (-0.20, -1.33, 2.35), (-0.18, -1.27, 1.82), (-0.14, -1.08, 1.32), (-0.12, -0.95, 0.98)], 0.028),
     ])
-    parts["external_valves"] = b3d.Compound([
+    parts["external_valves"] = _fuse_all([
         _box(0.28, 0.30, 0.36, loc=(-0.58, 1.22, 2.18)),
         _box(0.38, 0.24, 0.34, loc=(0.0, -1.32, 2.15)),
         _cyl(0.08, 0.14, loc=(-0.58, 1.34, 2.18), rot_deg=(90.0, 0.0, 0.0)),
@@ -199,7 +206,7 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     cf = _box(0.42, 1.55, 0.22, loc=(-1.48, 0.0, 2.75)).cut(_cyl(1.26, 0.40, loc=(0.0, 0.0, 2.75)))
     cr = _box(0.68, 1.35, 0.22, loc=(-1.35, 0.0, 1.05)).cut(_cyl(0.99, 0.40, loc=(0.0, 0.0, 1.05)))
     rail = _box(0.14, 1.65, 2.35, loc=(-1.64, 0.0, 1.90))
-    parts["test_stand"] = b3d.Compound([cf, cr, rail])
+    parts["test_stand"] = _fuse_all([cf, cr, rail])
 
     scene = trimesh.Scene()
     for name, shp in parts.items():

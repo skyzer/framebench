@@ -1,0 +1,9 @@
+name: bevy
+version: "0.20.1"
+spdx: MIT OR Apache-2.0
+upstream_ref: https://github.com/bevyengine/bevy/releases/tag/v0.20.1
+tracks:
+  - t3-c-galleon-ocean-world
+subtracks:
+  - raster-realtime
+adapter_author: maintainer

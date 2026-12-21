@@ -191,7 +191,7 @@ def build_vork_scene(spec: dict[str, Any], total_frames: int, font_path: Path) -
         "content": s["pill_stat"],
         "font": font_str,
         "font-size": 34,
-        "translation": [132, 103, 0],
+        "translation": [132, 100, 0],
         "fill": s["accent_hex"],
     })
     nodes.append({
@@ -200,7 +200,7 @@ def build_vork_scene(spec: dict[str, Any], total_frames: int, font_path: Path) -
         "content": s["pill_label"],
         "font": font_str,
         "font-size": 34,
-        "translation": [296, 103, 0],
+        "translation": [296, 100, 0],
         "fill": s["ink_hex"],
     })
 
@@ -237,7 +237,7 @@ def build_vork_scene(spec: dict[str, Any], total_frames: int, font_path: Path) -
         "font-size": 42,
         "width": w,
         "text-align": "center",
-        "translation": [0, 962, 0],
+        "translation": [0, 959, 0],
         "fill": s["ink_hex"],
     })
     if len(cap_keys) > 1:
@@ -308,7 +308,7 @@ def main() -> int:
             ff_cmd.extend(["-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", str(args.out)])
         else:
             ff_cmd.extend([
-                "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                "-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
                 "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "60",
                 "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709",
                 "-color_primaries", "bt709", "-color_trc", "bt709",

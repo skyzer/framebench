@@ -3,9 +3,22 @@
 // Renders lossless PNG frames via `remotion render --sequence --image-format png` with pinned
 // IBMPlexSans.ttf inlined via props (zero CDN), then encodes via canonical libx264 medium CRF 18 BT.709 / FFV1.
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.listen(0, "127.0.0.1", () => {
+      const addr = srv.address();
+      const port = typeof addr === "object" && addr ? addr.port : 43210;
+      srv.close(() => resolve(port));
+    });
+    srv.on("error", reject);
+  });
+}
 
 const args = process.argv.slice(2);
 const getArg = (flag, def = null) => {
@@ -40,6 +53,7 @@ const framesDir = path.join(tmpDir, "frames");
 fs.writeFileSync(propsPath, JSON.stringify({ spec, fontBase64, totalFrames }), "utf-8");
 
 const entryOrBundle = bundleDirArg || path.resolve(repoRoot, "engines/remotion/src/index.ts");
+const port = await getFreePort();
 
 try {
   const remArgs = [
@@ -52,6 +66,7 @@ try {
     "--props", propsPath,
     "--concurrency", String(concurrency),
     "--gl=angle",
+    "--port", String(port),
     "--log=error",
   ];
   if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE) {

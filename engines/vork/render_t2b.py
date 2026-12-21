@@ -315,7 +315,7 @@ def build_vork_turbofan_scene() -> dict[str, Any]:
     return {
         "version": 2,
         "composition": {"space": "3d"},
-        "geometries": geoms,
+        "geometry": geoms,
         "nodes": nodes,
     }
 
