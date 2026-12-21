@@ -171,14 +171,14 @@ def _detect_version(bin_path: str, kind: str) -> str:
         for tok in out.splitlines()[0].split():
             if tok[0].isdigit():
                 return tok
-        return "5.2.2"
+        raise RuntimeError(f"Unable to parse Blender version from: {out!r}")
     out = subprocess.run([bin_path, "version"], capture_output=True, text=True).stdout.strip()
     if not out:
         out = subprocess.run([bin_path, "--version"], capture_output=True, text=True).stdout.strip()
     for tok in out.split():
         if tok.lstrip("v")[0:1].isdigit():
             return tok.lstrip("v")
-    return "0.1.0"
+    raise RuntimeError(f"Unable to parse {kind} version from: {out!r}")
 
 
 def run_engine_bench(
@@ -210,8 +210,6 @@ def run_engine_bench(
         variant = bob_variant
 
     workdir = Path(tempfile.mkdtemp(prefix=f"fb_t2b_{engine_name}_"))
-    out_glb = workdir / "turbofan_out.glb"
-    dup_glb = workdir / "turbofan_dup.glb"
 
     def _measure_rss_mb(sample_cmd: list[str]) -> float:
         try:
@@ -234,15 +232,18 @@ def run_engine_bench(
         rss_cmd = [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(workdir / "_rss.glb"), "--repeat", "1" if exec_mode == "cold_cli" else str(repeat)]
     rep_rss_mb = _measure_rss_mb(rss_cmd)
 
-    def run_sweep(target_glb: Path) -> dict[str, Any]:
+    def run_sweep(sweep_dir: Path) -> tuple[dict[str, Any], list[Path]]:
+        """Execute all `repeat` builds into distinct paths inside `sweep_dir` so ZERO outputs are overwritten."""
+        sweep_dir.mkdir(parents=True, exist_ok=True)
         pre_canary = run_micro_canary()
         t0 = time.perf_counter_ns()
         rc_any = 0
         timed_out = False
+        produced: list[Path] = []
         try:
             if engine_name in ("bob", "sculta"):
                 for i in range(repeat):
-                    dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                    dst = sweep_dir / f"turbofan_{i:02d}.glb"
                     p = subprocess.run(
                         [bin_path, "eval", "--scene", "--out", str(dst), str(PIPE_FILE)],
                         cwd=REPO_ROOT,
@@ -253,9 +254,10 @@ def run_engine_bench(
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
+                    produced.append(dst)
             elif exec_mode == "cold_cli":
                 for i in range(repeat):
-                    dst = target_glb if i == 0 else workdir / f"turbofan_{i:02d}.glb"
+                    dst = sweep_dir / f"turbofan_{i:02d}.glb"
                     p = subprocess.run(
                         [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(dst), "--repeat", "1"],
                         cwd=REPO_ROOT,
@@ -266,32 +268,39 @@ def run_engine_bench(
                     if p.returncode != 0:
                         rc_any = p.returncode
                         break
+                    produced.append(dst)
             else:
+                base_out = sweep_dir / "turbofan.glb"
                 p = subprocess.run(
-                    [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(target_glb), "--repeat", str(repeat)],
+                    [blender_bin, "-b", "--factory-startup", "--python", str(BPY_FILE), "--", "--out", str(base_out), "--repeat", str(repeat)],
                     cwd=REPO_ROOT,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.PIPE,
                     timeout=300,
                 )
                 rc_any = p.returncode
-                first = target_glb.with_name(f"{target_glb.stem}_00{target_glb.suffix}")
-                if first.exists():
-                    first.replace(target_glb)
+                if rc_any == 0:
+                    for i in range(repeat):
+                        cand = sweep_dir / f"turbofan_{i:02d}.glb"
+                        if cand.exists():
+                            produced.append(cand)
         except subprocess.TimeoutExpired:
             timed_out = True
             rc_any = -1
         elapsed_s = (time.perf_counter_ns() - t0) / 1e9
         post_canary = run_micro_canary()
         drift = abs(post_canary - pre_canary) / max(pre_canary, 1e-6) * 100.0
-        return {
-            "returncode": rc_any,
-            "timed_out": timed_out,
-            "elapsed_s": round(elapsed_s, 6),
-            "peak_rss_mb": rep_rss_mb,
-            "canary_drift_pct": round(drift, 4),
-            "steal_pct": None,
-        }
+        return (
+            {
+                "returncode": rc_any,
+                "timed_out": timed_out,
+                "elapsed_s": round(elapsed_s, 6),
+                "peak_rss_mb": rep_rss_mb,
+                "canary_drift_pct": round(drift, 4),
+                "steal_pct": None,
+            },
+            produced,
+        )
 
     def _metric_val(parity_dict: dict[str, Any], name: str) -> float:
         for m in parity_dict.get("metrics", []):
@@ -299,21 +308,21 @@ def run_engine_bench(
                 return float(m["value"])
         return 0.0
 
-    # Timed cold trials (3 sweeps) + untimed warmup + timed warm trials (5 sweeps)
+    # Timed cold trials (3 sweeps x repeat builds) + untimed warmup + timed warm trials (5 sweeps x repeat builds)
     timed_glbs: list[Path] = []
+    warm_glbs: list[Path] = []
 
     def _cold_cb(idx: int) -> dict[str, Any]:
-        g = workdir / f"cold_{idx}.glb"
-        res = run_sweep(g)
-        if res["returncode"] == 0 and g.exists():
-            timed_glbs.append(g)
+        res, glbs = run_sweep(workdir / f"cold_{idx}")
+        if res["returncode"] == 0 and len(glbs) == repeat:
+            timed_glbs.extend(glbs)
         return res
 
     def _warm_cb(idx: int) -> dict[str, Any]:
-        g = workdir / f"warm_{idx}.glb"
-        res = run_sweep(g)
-        if res["returncode"] == 0 and g.exists():
-            timed_glbs.append(g)
+        res, glbs = run_sweep(workdir / f"warm_{idx}")
+        if res["returncode"] == 0 and len(glbs) == repeat:
+            timed_glbs.extend(glbs)
+            warm_glbs.extend(glbs)
         return res
 
     cold_runs, rss_cold = execute_trials_with_noise_gate(
@@ -321,14 +330,19 @@ def run_engine_bench(
         n_target=3,
         telemetry_mode="bare_metal_sensors",
     )
-    run_sweep(out_glb)  # warmup + canonical audited .glb
+    run_sweep(workdir / "warmup")
     warm_runs, rss_warm = execute_trials_with_noise_gate(
         _warm_cb,
         n_target=5,
         telemetry_mode="bare_metal_sensors",
     )
-    # Duplicate determinism run
-    run_sweep(dup_glb)
+    # Duplicate determinism sweep (independent post-benchmark run)
+    _, dup_glbs = run_sweep(workdir / "dup")
+    assert warm_glbs and dup_glbs, "Missing timed warm or determinism GLB outputs"
+
+    # Canonical audited artifact is a real timed warm output (NEVER the untimed warmup!)
+    out_glb = warm_glbs[-1]
+    dup_glb = dup_glbs[-1]
 
     parts_total, parts_wt = _inspect_glb_watertight(out_glb)
     out_sha = sha256_file(out_glb)
@@ -345,15 +359,26 @@ def run_engine_bench(
             "passed": dup_ch <= 0.15,
         }
 
-    # Gate 100% of timed sweeps against verified out_glb
-    valid_count = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
-    all_timed_gated = len(timed_glbs) >= valid_count and valid_count > 0
+    # Gate 100% of ALL timed builds (e.g. 80/80 across 3 cold + 5 warm sweeps x 10 builds each)
+    valid_sweeps = sum(1 for r in (cold_runs + warm_runs) if r["valid"])
+    expected_builds = valid_sweeps * repeat
+    gated_builds = 0
+    all_timed_gated = (len(timed_glbs) >= expected_builds and expected_builds > 0)
     for tg in timed_glbs:
-        if sha256_file(tg) != out_sha:
+        if not tg.exists():
+            all_timed_gated = False
+            continue
+        if sha256_file(tg) == out_sha:
+            gated_builds += 1
+        else:
             pt, pw = _inspect_glb_watertight(tg)
             gp = compute_track2_cad_parity(tg, out_glb)
-            if not (pt == pw == 19 and _metric_val(gp, "chamfer_diag_pct") <= 0.15):
+            if pt == pw == 19 and _metric_val(gp, "chamfer_diag_pct") <= 0.15:
+                gated_builds += 1
+            else:
                 all_timed_gated = False
+    if gated_builds < expected_builds:
+        all_timed_gated = False
 
     # Cross-engine geometry parity vs reference .glb (if provided)
     max_hausdorff = 0.0
@@ -391,7 +416,9 @@ def run_engine_bench(
         overall_status = "parity_fail"
         failure_reason = f"wt={parts_wt}/{parts_total} det={det_obj['passed']} haus99={max_hausdorff}"
 
-    bin_size_mb = round(Path(bin_path).stat().st_size / (1024 * 1024), 2) if Path(bin_path).exists() else 1.0
+    import shutil
+    resolved_bin = Path(bin_path) if Path(bin_path).exists() else (Path(shutil.which(bin_path)) if shutil.which(bin_path) else None)
+    bin_size_mb = round(resolved_bin.stat().st_size / (1024 * 1024), 2) if (resolved_bin and resolved_bin.exists()) else 1.0
     upstreams = {
         "bob": (bob_upstream_ref or "https://github.com/Bndrwe/bob/releases/tag/v1.0", "MIT", bin_size_mb, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
         "sculta": ("https://github.com/wrong-nebula/sculta", "GPL-3.0-only", bin_size_mb if engine_name == "sculta" else 4.5, ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]),
@@ -463,7 +490,7 @@ def run_engine_bench(
         "parity": {
             "passed": parity_passed,
             "all_timed_runs_gated": all_timed_gated,
-            "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds",
+            "frame_coverage": f"{parts_total} sub-assemblies x {repeat} builds (gated {gated_builds}/{expected_builds} timed builds)",
             "determinism": det_obj,
             "max_dup_run": None,
             "metrics": parity_metrics,

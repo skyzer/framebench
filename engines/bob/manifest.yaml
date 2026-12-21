@@ -4,7 +4,7 @@ version: "1.0"
 latest_upstream_version: "1.0"
 spdx: MIT
 adapter_author: maintainer
-upstream_ref: "https://github.com/Bndrwe/bob/releases/tag/v1.0"
+upstream_ref: "https://github.com/Bndrwe/bob"
 release_date_utc: "2026-12-20T16:07:01Z"
 tracks:
   - t2-a1-cad-corpus-32-cold
@@ -12,26 +12,48 @@ tracks:
   - t3-c-galleon-ocean-world
 variants:
   - id: x86_64-cold-cli-10
+    upstream_ref: "https://github.com/Bndrwe/bob/releases/tag/v1.0"
+    commit: "16b848e5493e2d7cecf4b25c83b1888a193b77ae"
+    experimental: false
     flags: ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]
     daemon_used: false
     codec_license_flags: []
   - id: x86_64-cold-cli-32
+    upstream_ref: "https://github.com/Bndrwe/bob/releases/tag/v1.0"
+    commit: "16b848e5493e2d7cecf4b25c83b1888a193b77ae"
+    experimental: false
     flags: ["eval", "--out", "<part>.glb", "<part>.pipe"]
     daemon_used: false
     codec_license_flags: []
   - id: arm64-metal-pr84-cold-cli-10
+    upstream_ref: "https://github.com/Bndrwe/bob/pull/84"
+    commit: "fbf9854ed4dabd3878961c0d22536ad9e3d58404"
+    experimental: true
+    note: "Native Apple Silicon Rust+Metal build via upstream PR #84 (tagged v1.0 tools/metal/build.py fails to compile on stable Rust without PR #84)."
     flags: ["eval", "--scene", "--out", "<glb>", "turbofan_jet_engine.pipe"]
     daemon_used: false
     codec_license_flags: []
   - id: arm64-metal-pr84-cold-cli-32
+    upstream_ref: "https://github.com/Bndrwe/bob/pull/84"
+    commit: "fbf9854ed4dabd3878961c0d22536ad9e3d58404"
+    experimental: true
+    note: "Native Apple Silicon Rust+Metal build via upstream PR #84."
     flags: ["eval", "--out", "<part>.glb", "<part>.pipe"]
     daemon_used: false
     codec_license_flags: []
   - id: metal-pr84-pt-undenoised-64spp
+    upstream_ref: "https://github.com/Bndrwe/bob/pull/84"
+    commit: "fbf9854ed4dabd3878961c0d22536ad9e3d58404"
+    experimental: true
+    note: "Experimental Metal hardware ray-traced path tracer via upstream PR #84; OBJ meshes have no UV maps in Bob 1.0."
     flags: ["render", "--gpu", "--spp", "64", "bounces=6", "denoise=false", "tonemap=agx"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]
   - id: metal-pr84-pt-denoised-64spp
+    upstream_ref: "https://github.com/Bndrwe/bob/pull/84"
+    commit: "fbf9854ed4dabd3878961c0d22536ad9e3d58404"
+    experimental: true
+    note: "Experimental Metal hardware ray-traced path tracer + guided denoiser via upstream PR #84."
     flags: ["render", "--gpu", "--spp", "64", "bounces=6", "denoise=true", "tonemap=agx"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]

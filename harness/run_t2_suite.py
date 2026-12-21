@@ -369,9 +369,11 @@ def run_t2_suite(
                 h_all.update(sha256_file(g).encode("ascii"))
             corpus_sha = h_all.hexdigest()
 
+            # Render 4x3 audit strip from real timed warm output (last warm sweep), not untimed det_a
+            rep_glbs = [timed_sweep_dirs[-1] / f"{p.stem}.glb" for p in pipes] if timed_sweep_dirs else glbs_a
             rel_strip = Path(round_id) / tier_id / f"t2a1_{name}.png"
             strip_path = strip_dir / rel_strip
-            strip_sha = generate_cad_audit_strip(glbs_a, strip_path)
+            strip_sha = generate_cad_audit_strip(rep_glbs, strip_path)
             strip_url = f"{strip_base_url.rstrip('/')}/{rel_strip.as_posix()}"
 
             all_runs = cold_runs + warm_runs
@@ -454,7 +456,7 @@ def run_t2_suite(
                         "parts_total": len(pipes),
                         "parts_watertight": watertight_ok,
                         "geomean_ms": round(geomean_ms, 4),
-                        "max_hausdorff_diag_pct": round(max_haus, 5),
+                        "max_hausdorff_diag_pct": round(max_haus, 5) if ref_dir is not None else None,
                     },
                     "track3_3d": None,
                     "track4_encode": None,

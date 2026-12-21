@@ -234,7 +234,7 @@
             "parts_total": { "type": "integer", "minimum": 1 },
             "parts_watertight": { "type": "integer", "minimum": 0 },
             "geomean_ms": { "type": "number", "minimum": 0 },
-            "max_hausdorff_diag_pct": { "type": "number", "minimum": 0 }
+            "max_hausdorff_diag_pct": { "type": ["number", "null"], "minimum": 0 }
           }
         },
         "track3_3d": {
