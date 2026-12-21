@@ -58,7 +58,7 @@ struct CaptureState {
     posed_frame: u32,
     captured_frames: u32,
     waiting_for_frame: bool,
-    base_ship_y: f32,
+    base_ship_pos: Vec3,
 }
 
 #[derive(Component)]
@@ -104,7 +104,7 @@ fn camera_pose(frame_idx: u32, total_frames: u32) -> Transform {
     Transform::from_translation(pos).looking_at(Vec3::new(0.0, 11.8, 2.0), Vec3::Y)
 }
 
-fn ship_pose(frame_idx: u32, total_frames: u32, base_y: f32) -> (Vec3, Quat) {
+fn ship_pose(frame_idx: u32, total_frames: u32, base_pos: Vec3) -> (Vec3, Quat) {
     let u = if total_frames > 1 {
         (frame_idx.min(total_frames - 1)) as f32 / (total_frames - 1) as f32
     } else {
@@ -113,7 +113,7 @@ fn ship_pose(frame_idx: u32, total_frames: u32, base_y: f32) -> (Vec3, Quat) {
     let rx = (1.1_f32 * (2.0 * PI * u).sin()).to_radians();
     let rz = -(2.2_f32 * (2.0 * PI * u).cos()).to_radians();
     let rot = Quat::from_euler(EulerRot::XYZ, rx, 0.0, rz);
-    let pos = Vec3::new(0.0, base_y + 0.25 * (2.0 * PI * u).sin(), 0.0);
+    let pos = Vec3::new(base_pos.x, base_pos.y + 0.25 * (2.0 * PI * u).sin(), base_pos.z);
     (pos, rot)
 }
 
@@ -129,7 +129,7 @@ fn main() {
             posed_frame: 0,
             captured_frames: 0,
             waiting_for_frame: false,
-            base_ship_y: -1.77311,
+            base_ship_pos: Vec3::new(0.097355604, -1.7731107, -3.2889376),
         })
         // Warm golden sunset horizon clear color matching Venice Sunset HDRI backdrop
         .insert_resource(ClearColor(Color::linear_rgb(0.42, 0.27, 0.16)))
@@ -250,7 +250,7 @@ fn on_scene_ready(
     for (name, tf, mat_handle) in query_nodes.iter_mut() {
         let s = name.as_str();
         if s == "ShipRoot" {
-            state.base_ship_y = tf.translation.y;
+            state.base_ship_pos = tf.translation;
         }
         if s == "OceanSurface" {
             if let Some(mh) = mat_handle {
@@ -290,7 +290,7 @@ fn drive_and_capture(
     // Give Bevy 4 ticks after SceneInstanceReady so all PBR meshes/textures upload to GPU
     if state.warmup_ticks < 4 {
         state.warmup_ticks += 1;
-        apply_frame_transforms(0, cfg.total_frames, state.base_ship_y, &mut cam_q, &mut name_q, &mut lantern_q);
+        apply_frame_transforms(0, cfg.total_frames, state.base_ship_pos, &mut cam_q, &mut name_q, &mut lantern_q);
         state.posed_frame = 0;
         state.waiting_for_frame = true;
         return;
@@ -328,7 +328,7 @@ fn drive_and_capture(
             }
             // Advance pose to next frame
             let next_f = state.captured_frames;
-            apply_frame_transforms(next_f, cfg.total_frames, state.base_ship_y, &mut cam_q, &mut name_q, &mut lantern_q);
+            apply_frame_transforms(next_f, cfg.total_frames, state.base_ship_pos, &mut cam_q, &mut name_q, &mut lantern_q);
             state.posed_frame = next_f;
             // Skip 1 render pipeline latency frame before saving next frame
             state.waiting_for_frame = false;
@@ -342,7 +342,7 @@ fn drive_and_capture(
 fn apply_frame_transforms(
     frame_idx: u32,
     total_frames: u32,
-    base_ship_y: f32,
+    base_ship_pos: Vec3,
     cam_q: &mut Query<&mut Transform, (With<HeroCamera>, Without<Name>, Without<LanternLight>)>,
     name_q: &mut Query<(&Name, &mut Transform), (Without<HeroCamera>, Without<LanternLight>)>,
     lantern_q: &mut Query<(&LanternLight, &mut Transform), (Without<HeroCamera>, Without<Name>)>,
@@ -350,7 +350,7 @@ fn apply_frame_transforms(
     if let Ok(mut cam_tf) = cam_q.single_mut() {
         *cam_tf = camera_pose(frame_idx, total_frames);
     }
-    let (spos, srot) = ship_pose(frame_idx, total_frames, base_ship_y);
+    let (spos, srot) = ship_pose(frame_idx, total_frames, base_ship_pos);
     for (name, mut tf) in name_q.iter_mut() {
         if name.as_str() == "ShipRoot" {
             tf.translation = spos;

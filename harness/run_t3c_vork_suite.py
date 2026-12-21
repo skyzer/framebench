@@ -174,19 +174,22 @@ def run_vork_t3c_suite(
     glb_path, hdr_path, glb_sha, hdr_sha = _ensure_glb_and_hdri(blender_bin, blend_path, asset_dir, spec)
     env_exr = _ensure_env_exr(hdr_path, asset_dir, blender_bin)
 
+    roi_box = spec["reflection_roi_box"]
     parity_spec = {
         "width": spec["width"],
         "height": spec["height"],
         "fps": fps,
+        "max_static_run": 1,
         "require_audio": False,
-        "text_roi_box": spec["reflection_roi_box"],
+        "text_roi_boxes": [roi_box],
+        "accent_roi_boxes": [roi_box],
         "thresholds": {
-            "luma_ssim_non_text_median": 0.90,
-            "luma_ssim_non_text_min": 0.85,
-            "luma_ssim_text_roi_median": 0.85,
-            "luma_ssim_text_roi_min": 0.78,
-            "chroma_ssim_non_text_median": 0.92,
-            "accent_delta_e2000_median": 5.0,
+            "luma_ssim_non_text_median": 0.94,
+            "luma_ssim_non_text_min": 0.92,
+            "luma_ssim_text_roi_median": 0.90,
+            "luma_ssim_text_roi_min": 0.88,
+            "chroma_ssim_non_text_median": 0.94,
+            "accent_delta_e2000_median": 4.0,
         },
     }
 

@@ -111,7 +111,7 @@ def build_vork_galleon_scene(
     glb_path: Path,
     env_image_path: Path,
     total_frames: int,
-    base_ship_y: float = -1.77311,
+    base_ship_pos: tuple[float, float, float] = (0.09735560417175293, -1.7731107473373413, -3.288937568664551),
 ) -> dict[str, Any]:
     w, h = int(spec["width"]), int(spec["height"])
     fps = int(spec["fps"])
@@ -122,6 +122,7 @@ def build_vork_galleon_scene(
     target = (float(bt[0]), float(bt[2]), -float(bt[1]))
     a0 = math.radians(float(spec.get("arc_start_deg", -52.0)))
     a1 = math.radians(float(spec.get("arc_end_deg", -10.0)))
+    base_ship_x, base_ship_y, base_ship_z = base_ship_pos
 
     cam_pos_keys: list[list[Any]] = []
     cam_rot_keys: list[list[Any]] = []
@@ -145,14 +146,14 @@ def build_vork_galleon_scene(
         rz = -math.radians(2.2 * math.cos(2.0 * math.pi * u))
         sq = _euler_xyz_to_quat(rx, 0.0, rz)
         sy = base_ship_y + 0.25 * math.sin(2.0 * math.pi * u)
-        ship_pos_keys.append([t_key, [0.0, sy, 0.0]])
+        ship_pos_keys.append([t_key, [base_ship_x, sy, base_ship_z]])
         ship_rot_keys.append([t_key, sq])
 
         # World-space positions of DeckLantern_0 & DeckLantern_1 parented to ShipRoot
         p0 = _rotate_vec(sq, (0.0, 5.8, -9.8))
         p1 = _rotate_vec(sq, (0.0, 4.4, -2.0))
-        l0_pos_keys.append([t_key, [p0[0], p0[1] + sy, p0[2]]])
-        l1_pos_keys.append([t_key, [p1[0], p1[1] + sy, p1[2]]])
+        l0_pos_keys.append([t_key, [p0[0] + base_ship_x, p0[1] + sy, p0[2] + base_ship_z]])
+        l1_pos_keys.append([t_key, [p1[0] + base_ship_x, p1[1] + sy, p1[2] + base_ship_z]])
 
     sun_dir_from = (-0.5467 * 80.0, 0.18976 * 80.0, 0.81554 * 80.0)
     sun_quat = _look_at_quat(sun_dir_from, (0.0, 0.0, 0.0))
@@ -185,7 +186,7 @@ def build_vork_galleon_scene(
             "type": "light",
             "shape": "environment",
             "energy": 1.25,
-            "rotation": _euler_xyz_to_quat(0.0, 1.94, 0.0),
+            "rotation": _euler_xyz_to_quat(0.0, 2.0071287155151367, 0.0),
             "material": {
                 "program": "std/environment_image",
                 "inputs": {"image": {"image": "venice_sky"}},
@@ -196,7 +197,7 @@ def build_vork_galleon_scene(
             "type": "light",
             "shape": "sun",
             "color": [1.0, 0.65, 0.3],
-            "energy": 3.6,
+            "energy": 4.6,
             "angle": 0.018,
             "translation": list(sun_dir_from),
             "rotation": sun_quat,
@@ -206,7 +207,7 @@ def build_vork_galleon_scene(
             "type": "light",
             "shape": "point",
             "color": [1.0, 0.58, 0.18],
-            "energy": 55.0,
+            "energy": 6500.0,
             "radius": 0.15,
             "translation": l0_pos_keys[0][1],
         },
@@ -215,7 +216,7 @@ def build_vork_galleon_scene(
             "type": "light",
             "shape": "point",
             "color": [1.0, 0.58, 0.18],
-            "energy": 25.0,
+            "energy": 3000.0,
             "radius": 0.12,
             "translation": l1_pos_keys[0][1],
         },

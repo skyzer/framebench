@@ -475,6 +475,7 @@ def run_cad_engine(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engines", nargs="+", default=["cadquery", "build123d", "vork"])
+    ap.add_argument("--exec-modes", nargs="+", default=None, choices=["cold_cli", "warm_batch"])
     ap.add_argument("--occt-python", default=None)
     ap.add_argument("--vork-bin", default=None)
     ap.add_argument("--bob-bin", required=True)
@@ -495,7 +496,8 @@ def main() -> int:
         ref_glb = Path(rtd) / "bob_ref.glb"
         subprocess.run([args.bob_bin, "eval", "--scene", "--out", str(ref_glb), str(PIPE_FILE)], check=True)
         for eng in args.engines:
-            modes = ["cold_cli", "warm_batch"] if eng in ("cadquery", "build123d") else ["cold_cli"]
+            default_modes = ["cold_cli", "warm_batch"] if eng in ("cadquery", "build123d") else ["cold_cli"]
+            modes = [m for m in default_modes if not args.exec_modes or m in args.exec_modes]
             for m in modes:
                 run_cad_engine(
                     engine_name=eng,

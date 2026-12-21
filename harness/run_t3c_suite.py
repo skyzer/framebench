@@ -105,6 +105,7 @@ def run_t3c_suite(
     engine_name: str = "blender",
     engine_version: str | None = None,
     upstream_ref: str = "https://www.blender.org/download/",
+    ref_blender_bin: str | None = None,
 ) -> list[Path]:
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
     blend = _ensure_blend(spec, blend_path)
@@ -122,11 +123,12 @@ def run_t3c_suite(
             raise ValueError("Refusing to use EEVEE as its own Cycles reference; pass at least one Cycles backend (OPTIX, CUDA, METAL, or CPU).")
 
         def _render_ref(frames: int, out_mkv: Path) -> Path:
-            print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f)...", flush=True)
+            ref_bin = ref_blender_bin or blender_bin
+            print(f"[T3-C] Rendering converged {ref_samples}-spp Cycles {ref_backend} reference ({frames}f) via {ref_bin}...", flush=True)
             rdir = tmp / f"ref_{frames}f"
             subprocess.run(
                 [
-                    blender_bin, "-b", "--factory-startup", "--python-exit-code", "1",
+                    ref_bin, "-b", "--factory-startup", "--python-exit-code", "1",
                     "--python", str(ADAPTER), "--",
                     "--spec", str(SPEC_PATH),
                     "--blend", str(blend),
@@ -421,6 +423,7 @@ def main() -> int:
     ap.add_argument("--engine-name", default="blender")
     ap.add_argument("--engine-version", default=None)
     ap.add_argument("--upstream-ref", default="https://www.blender.org/download/")
+    ap.add_argument("--ref-blender-bin", default=None)
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     run_t3c_suite(
@@ -441,6 +444,7 @@ def main() -> int:
         engine_name=args.engine_name,
         engine_version=args.engine_version,
         upstream_ref=args.upstream_ref,
+        ref_blender_bin=args.ref_blender_bin,
     )
     return 0
 

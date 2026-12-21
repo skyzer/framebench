@@ -1,0 +1,321 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t2-b-turbofan-cad-assembly",
+  "spec_subtrack": "cold-cli-10-builds",
+  "spec_version": "1.0.0",
+  "harness_version": "0.1.0",
+  "harness_commit": "ed273e4fff39b61756e9df07286c417ee4d6f71a",
+  "engine": {
+    "name": "vork",
+    "variant": "x86_64-manifold-cold-cli-10",
+    "version": "0.9.4",
+    "latest_upstream_version": "0.9.4",
+    "commit": "1d99468456932f1dae0527fef9a9ab9b1296135e",
+    "upstream_ref": "https://github.com/voyager-so/vork/releases/tag/v0.9.4",
+    "release_date_utc": null,
+    "spdx": "Apache-2.0",
+    "codec_license_flags": [],
+    "adapter_author": "maintainer",
+    "flags": [
+      "kernel=Manifold-vork-export",
+      "mode=cold_cli",
+      "repeat=10",
+      "--allow-loss=environment_lighting"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-21T02:27:31Z",
+    "tier_id": "tier-workstation-nvidia",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": null,
+    "mutation_seed_sha256": "208efa5335bf26ff2e874d211325573d85198284584ef6011abed2bd97aa2c77",
+    "network_isolated": true,
+    "instance_count": 1,
+    "env": {
+      "os_name": "linux",
+      "os_version": "7.0.0-44-generic",
+      "arch": "x86_64",
+      "cpu_model": "AMD Ryzen 9 9900X 12-Core Processor",
+      "cpu_cores": 24,
+      "ram_gb": 121.2,
+      "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "gpu_driver": "595.99.02",
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 8.37275,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.83831930783502,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 8.48132,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.2076791630484474,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 8.36108,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.128049841312001,
+          "steal_pct": null
+        }
+      ],
+      "median": 8.37275,
+      "p25": 8.36691,
+      "p75": 8.42704,
+      "min": 8.36108,
+      "max": 8.48132,
+      "cv_pct": 0.7889,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": null,
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 8.37275,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.83831930783502,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 8.48132,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.2076791630484474,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 8.36108,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.128049841312001,
+          "steal_pct": null
+        }
+      ],
+      "median": 8.37275,
+      "p25": 8.36691,
+      "p75": 8.42704,
+      "min": 8.36108,
+      "max": 8.48132,
+      "cv_pct": 0.7889,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 8.36755,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.0374274737175875,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 8.35323,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.986443914465742,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 8.38381,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.07889404529717273,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 8.33349,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 5.7967888611168865,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 8.4221,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 16.411153653830958,
+          "steal_pct": null
+        }
+      ],
+      "median": 8.36755,
+      "p25": 8.35323,
+      "p75": 8.38381,
+      "min": 8.33349,
+      "max": 8.4221,
+      "cv_pct": 0.4008,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 8.36755,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.0374274737175875,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 8.35323,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.986443914465742,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 8.38381,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.07889404529717273,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 8.33349,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 5.7967888611168865,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 8.4221,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 16.411153653830958,
+          "steal_pct": null
+        }
+      ],
+      "median": 8.36755,
+      "p25": 8.35323,
+      "p75": 8.38381,
+      "min": 8.33349,
+      "max": 8.4221,
+      "cv_pct": 0.4008,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 1,
+      "short_median_s": 0.83675,
+      "long_frames": 10,
+      "long_median_s": 8.36755,
+      "steady_spf": 0.83675,
+      "steady_fps": 1.2
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 548.35,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "19 sub-assemblies x 10 builds (gated 80/80 timed builds)",
+    "determinism": {
+      "metric": "sha256_exact",
+      "value": 1.0,
+      "threshold": 1.0,
+      "passed": true
+    },
+    "max_dup_run": null,
+    "metrics": [
+      {
+        "name": "parts_watertight",
+        "value": 19.0,
+        "threshold": 19.0,
+        "passed": true
+      },
+      {
+        "name": "chamfer_diag_pct",
+        "value": 0.0028,
+        "threshold": 1.0,
+        "passed": true
+      },
+      {
+        "name": "hausdorff99_diag_pct",
+        "value": 0.07,
+        "threshold": 3.5,
+        "passed": true
+      }
+    ],
+    "output_sha256": "683ef738d61cb1fb33f402d3129ac6d2f2d236aa3d2c604b194fbeade6da4bb6",
+    "strip_sha256": "aa2980980c5efcf1ad5dd2a902275a025e5b4a54f93ce0d0fad12d68549d376c",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t2b_vork_cold_cli_v2.png"
+  },
+  "track_ext": {
+    "track2_cad": {
+      "execution_mode": "cold_cli",
+      "parts_total": 19,
+      "parts_watertight": 19,
+      "geomean_ms": 836.75,
+      "max_hausdorff_diag_pct": 0.07
+    },
+    "track3_3d": null,
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 16.4112,
+    "max_cpu_steal_pct": null,
+    "ambient_load_1m": 1.22,
+    "failure_reason": null
+  }
+}
