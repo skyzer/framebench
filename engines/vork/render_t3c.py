@@ -315,9 +315,15 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--bounces", type=int, default=6)
     ap.add_argument("--frames", type=int, default=18)
+    ap.add_argument("--width", type=int, default=None)
+    ap.add_argument("--height", type=int, default=None)
     args = ap.parse_args()
 
     spec = json.loads(args.spec.read_text(encoding="utf-8"))
+    if args.width:
+        spec["width"] = args.width
+    if args.height:
+        spec["height"] = args.height
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="fb-vork-t3c-") as td:
