@@ -67,16 +67,14 @@ def _pipe(ro: float, ri: float, h: float, z0: float) -> cq.Shape:
     return outer.cut(inner)
 
 
-def _radial_boxes(sx: float, sy: float, sz: float, pitch_deg: float, mx: float, mz: float, n: int) -> cq.Compound:
+def _radial_boxes(sx: float, sy: float, sz: float, pitch_deg: float, mx: float, mz: float, n: int) -> list[cq.Shape]:
     base = _box(sx, sy, sz, rot_deg=(pitch_deg, 0.0, 0.0)).translate(cq.Vector(mx, 0.0, mz))
-    shapes = [base.rotate((0, 0, 0), (0, 0, 1), 360.0 * k / n) for k in range(n)]
-    return cq.Compound.makeCompound(shapes)
+    return [base.rotate((0, 0, 0), (0, 0, 1), 360.0 * k / n) for k in range(n)]
 
 
-def _radial_cyls(r: float, h: float, mx: float, mz: float, n: int, rot_deg=(0.0, 0.0, 0.0)) -> cq.Compound:
+def _radial_cyls(r: float, h: float, mx: float, mz: float, n: int, rot_deg=(0.0, 0.0, 0.0)) -> list[cq.Shape]:
     base = _cyl(r, h, rot_deg=rot_deg).translate(cq.Vector(mx, 0.0, mz))
-    shapes = [base.rotate((0, 0, 0), (0, 0, 1), 360.0 * k / n) for k in range(n)]
-    return cq.Compound.makeCompound(shapes)
+    return [base.rotate((0, 0, 0), (0, 0, 1), 360.0 * k / n) for k in range(n)]
 
 
 def _fuse_all(shapes: list[cq.Shape]) -> cq.Shape:
@@ -96,19 +94,18 @@ def _tube(pts: list[tuple[float, float, float]], r: float) -> cq.Shape:
         if length < 1e-6:
             continue
         dn = d / length
-        mid = 0.5 * (p0 + p1)
-        ext = length + r * 0.4
-        start = mid - dn * (ext * 0.5)
-        segs.append(cq.Solid.makeCylinder(r, ext, cq.Vector(*start), cq.Vector(*dn)))
+        segs.append(cq.Solid.makeCylinder(r, length, cq.Vector(*p0), cq.Vector(*dn)))
+        if i > 0:
+            segs.append(cq.Solid.makeSphere(r, cq.Vector(*p0)))
     return _fuse_all(segs)
 
 
-def _shape_to_trimesh_yup(shape: cq.Shape, tol: float = 0.005, ang: float = 0.14) -> trimesh.Trimesh:
+def _shape_to_trimesh_yup(shape: cq.Shape, tol: float = 0.004, ang: float = 0.12) -> trimesh.Trimesh:
     verts, tris = shape.tessellate(tol, ang)
     v = np.array([[p.x, p.z, -p.y] for p in verts], dtype=np.float64)
     f = np.array(tris, dtype=np.int64)
     m = trimesh.Trimesh(vertices=v, faces=f, process=False)
-    m.merge_vertices()
+    m.merge_vertices(digits_vertex=5)
     return m
 
 
@@ -121,21 +118,25 @@ def build_turbofan_assembly(out_glb: Path) -> None:
 
     parts: dict[str, cq.Shape] = {}
 
-    # 1. Outer nacelle shroud
-    nac = _revolve([
-        (0.72, 0.00), (0.88, 0.55), (1.02, 1.15), (1.18, 1.85),
-        (1.28, 2.55), (1.26, 3.05), (1.16, 3.38), (1.04, 3.46),
-        (0.94, 3.46), (1.04, 3.04), (1.10, 2.55), (1.00, 1.85),
-        (0.84, 1.15), (0.72, 0.55), (0.58, 0.00),
+    # 1. Outer nacelle shroud (matches exact solid revolve minus inner bore minus cutaway)
+    nac_out = _revolve([
+        (0.001, 0.00), (0.72, 0.00), (0.88, 0.55), (1.02, 1.15), (1.18, 1.85),
+        (1.28, 2.55), (1.26, 3.05), (1.16, 3.38), (1.04, 3.46), (0.001, 3.46),
     ])
-    parts["nacelle_outer"] = nac.cut(cutaway)
+    nac_in = _revolve([
+        (0.001, -0.05), (0.58, -0.05), (0.72, 0.55), (0.84, 1.15), (1.00, 1.85),
+        (1.10, 2.55), (1.04, 3.04), (0.94, 3.52), (0.001, 3.52),
+    ])
+    parts["nacelle_outer"] = nac_out.cut(nac_in).cut(cutaway)
 
     # 2. Inner core casing
-    core = _revolve([
-        (0.48, 0.45), (0.64, 0.95), (0.72, 1.50), (0.68, 2.10), (0.58, 2.60),
-        (0.48, 2.60), (0.58, 2.10), (0.62, 1.50), (0.54, 0.95), (0.38, 0.45),
+    core_out = _revolve([
+        (0.001, 0.45), (0.48, 0.45), (0.64, 0.95), (0.72, 1.50), (0.68, 2.10), (0.58, 2.60), (0.001, 2.60),
     ])
-    parts["core_casing"] = core.cut(cutaway)
+    core_in = _revolve([
+        (0.001, 0.40), (0.38, 0.40), (0.54, 0.95), (0.62, 1.50), (0.58, 2.10), (0.48, 2.66), (0.001, 2.66),
+    ])
+    parts["core_casing"] = core_out.cut(core_in).cut(cutaway)
 
     # 3. Intake lip & structural bulkheads
     parts["intake_lip"] = _torus(1.055, 0.056, z=3.455).cut(cutaway)
@@ -151,20 +152,20 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     parts["flange_rings"] = flanges
 
     bolts = cq.Compound.makeCompound([
-        _radial_cyls(0.036, 0.16, 1.24, 2.93, 24).cut(cutaway),
-        _radial_cyls(0.036, 0.17, 1.17, 1.93, 24).cut(cutaway),
-        _radial_cyls(0.034, 0.16, 0.95, 1.03, 20).cut(cutaway),
+        cq.Compound.makeCompound(_radial_cyls(0.036, 0.16, 1.24, 2.93, 24)).cut(cutaway),
+        cq.Compound.makeCompound(_radial_cyls(0.036, 0.17, 1.17, 1.93, 24)).cut(cutaway),
+        cq.Compound.makeCompound(_radial_cyls(0.034, 0.16, 0.95, 1.03, 20)).cut(cutaway),
     ])
     parts["flange_bolts"] = bolts
 
-    # 5. Nose spinner cone & ring
+    # 5. Nose spinner cone & ring (r=0.001 avoids degenerate pole seam in OCCT tessellation)
     parts["rotor_spinner"] = _revolve([
-        (0.0, 3.68), (0.09, 3.58), (0.21, 3.38), (0.31, 3.12), (0.34, 2.86), (0.0, 2.86),
+        (0.001, 3.68), (0.09, 3.58), (0.21, 3.38), (0.31, 3.12), (0.34, 2.86), (0.001, 2.86),
     ])
     parts["rotor_spinner_ring"] = _torus(0.32, 0.025, z=3.06)
 
     # 6. 22 pitched intake fan blades + hub
-    parts["rotor_fan_blades"] = _radial_boxes(0.76, 0.028, 0.27, 30.0, 0.66, 2.94, 22)
+    parts["rotor_fan_blades"] = cq.Compound.makeCompound(_radial_boxes(0.76, 0.028, 0.27, 30.0, 0.66, 2.94, 22))
     parts["rotor_fan_hub"] = _cyl(0.35, 0.36, z0=2.76)
 
     # 7. Central spline drive shaft
@@ -176,9 +177,9 @@ def build_turbofan_assembly(out_glb: Path) -> None:
 
     # 8. 3 axial compressor stages
     parts["rotor_compressors"] = _fuse_all([
-        _radial_boxes(0.36, 0.018, 0.16, 26.0, 0.40, 2.44, 28),
-        _radial_boxes(0.34, 0.018, 0.15, 28.0, 0.39, 2.18, 28),
-        _radial_boxes(0.32, 0.018, 0.14, 30.0, 0.38, 1.93, 28),
+        *_radial_boxes(0.36, 0.018, 0.16, 26.0, 0.40, 2.44, 28),
+        *_radial_boxes(0.34, 0.018, 0.15, 28.0, 0.39, 2.18, 28),
+        *_radial_boxes(0.32, 0.018, 0.14, 30.0, 0.38, 1.93, 28),
         _cyl(0.26, 0.18, z0=2.35),
         _cyl(0.25, 0.17, z0=2.09),
         _cyl(0.24, 0.16, z0=1.85),
@@ -188,18 +189,18 @@ def build_turbofan_assembly(out_glb: Path) -> None:
     parts["combustor_copper"] = _fuse_all([
         _torus(0.46, 0.068, z=1.54),
         _torus(0.43, 0.042, z=1.38),
-        _radial_cyls(0.034, 0.22, 0.46, 1.54, 16, rot_deg=(0.0, 72.0, 0.0)),
+        *_radial_cyls(0.034, 0.22, 0.46, 1.54, 16, rot_deg=(0.0, 72.0, 0.0)),
     ])
 
     # 10. 2 exhaust turbine stages + exhaust plug
     parts["rotor_turbines"] = _fuse_all([
-        _radial_boxes(0.32, 0.020, 0.15, -26.0, 0.36, 1.12, 24),
-        _radial_boxes(0.30, 0.020, 0.15, -28.0, 0.34, 0.84, 24),
+        *_radial_boxes(0.32, 0.020, 0.15, -26.0, 0.36, 1.12, 24),
+        *_radial_boxes(0.30, 0.020, 0.15, -28.0, 0.34, 0.84, 24),
         _cyl(0.23, 0.16, z0=1.04),
         _cyl(0.22, 0.16, z0=0.76),
     ])
     parts["exhaust_plug"] = _revolve([
-        (0.0, -0.22), (0.14, 0.12), (0.26, 0.45), (0.31, 0.68), (0.0, 0.68),
+        (0.001, -0.22), (0.14, 0.12), (0.26, 0.45), (0.31, 0.68), (0.001, 0.68),
     ])
 
     # 11. External cryogenic bypass tubes + actuator valves

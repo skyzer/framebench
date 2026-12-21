@@ -111,23 +111,41 @@ def build_vork_turbofan_scene() -> dict[str, Any]:
             geoms[name] = {"geo": "boolean", "operation": "difference", "inputs": [u_name, cut_op]}
         return name
 
-    # 1. Outer nacelle shroud (revolve around +Y in Vork!)
-    nac_prof = [
-        [0.72, 0.00], [0.88, 0.55], [1.02, 1.15], [1.18, 1.85],
-        [1.28, 2.55], [1.26, 3.05], [1.16, 3.38], [1.04, 3.46],
-        [0.94, 3.46], [1.04, 3.04], [1.10, 2.55], [1.00, 1.85],
-        [0.84, 1.15], [0.72, 0.55], [0.58, 0.00], [0.72, 0.00],
-    ]
-    geoms["_nac_raw"] = {"std": "revolve", "profile": nac_prof, "segments": 64}
-    geoms["nacelle_outer"] = {"geo": "boolean", "operation": "difference", "inputs": ["_nac_raw", cut_op]}
+    # 1. Outer nacelle shroud (exact solid revolve minus inner bore minus cutaway)
+    geoms["_nac_out"] = {
+        "std": "revolve",
+        "profile": [
+            [0.0, 0.00], [0.72, 0.00], [0.88, 0.55], [1.02, 1.15], [1.18, 1.85],
+            [1.28, 2.55], [1.26, 3.05], [1.16, 3.38], [1.04, 3.46], [0.0, 3.46],
+        ],
+        "segments": 64,
+    }
+    geoms["_nac_in"] = {
+        "std": "revolve",
+        "profile": [
+            [0.0, -0.05], [0.58, -0.05], [0.72, 0.55], [0.84, 1.15], [1.00, 1.85],
+            [1.10, 2.55], [1.04, 3.04], [0.94, 3.52], [0.0, 3.52],
+        ],
+        "segments": 64,
+    }
+    geoms["nacelle_outer"] = {"geo": "boolean", "operation": "difference", "inputs": ["_nac_out", "_nac_in", cut_op]}
 
     # 2. Inner core cowling
-    core_prof = [
-        [0.48, 0.45], [0.64, 0.95], [0.72, 1.50], [0.68, 2.10], [0.58, 2.60],
-        [0.48, 2.60], [0.58, 2.10], [0.62, 1.50], [0.54, 0.95], [0.38, 0.45], [0.48, 0.45],
-    ]
-    geoms["_core_raw"] = {"std": "revolve", "profile": core_prof, "segments": 56}
-    geoms["core_casing"] = {"geo": "boolean", "operation": "difference", "inputs": ["_core_raw", cut_op]}
+    geoms["_core_out"] = {
+        "std": "revolve",
+        "profile": [
+            [0.0, 0.45], [0.48, 0.45], [0.64, 0.95], [0.72, 1.50], [0.68, 2.10], [0.58, 2.60], [0.0, 2.60],
+        ],
+        "segments": 56,
+    }
+    geoms["_core_in"] = {
+        "std": "revolve",
+        "profile": [
+            [0.0, 0.40], [0.38, 0.40], [0.54, 0.95], [0.62, 1.50], [0.58, 2.10], [0.48, 2.66], [0.0, 2.66],
+        ],
+        "segments": 56,
+    }
+    geoms["core_casing"] = {"geo": "boolean", "operation": "difference", "inputs": ["_core_out", "_core_in", cut_op]}
 
     # 3. Intake lip & structural bulkheads
     geoms["_lip_raw"] = {"std": "torus", "radius": 1.055, "tube": 0.056, "segments": 48, "rings": 16}
@@ -236,21 +254,43 @@ def build_vork_turbofan_scene() -> dict[str, Any]:
         "segments": 40,
     }
 
-    # 11. External cryogenic bypass tubes (std/sweep!) + actuator valves
-    def add_sweep_pipe(pname: str, pts_zup: list[tuple[float, float, float]], r: float, segs: int = 12) -> str:
-        prof = [[r * math.cos(2.0 * math.pi * k / segs), r * math.sin(2.0 * math.pi * k / segs)] for k in range(segs + 1)]
-        geoms[pname] = {
-            "std": "sweep",
-            "profile": prof,
-            "path": [_zup_to_yup(*p) for p in pts_zup],
-            "caps": True,
-        }
+    # 11. External cryogenic bypass tubes (closed Manifold cylinder+sphere joints!) + actuator valves
+    def _quat_from_y_to(dx: float, dy: float, dz: float) -> list[float]:
+        # Shortest-arc quaternion rotating +Y (0,1,0) onto unit vector (dx,dy,dz)
+        if dy > 0.999999:
+            return [0.0, 0.0, 0.0, 1.0]
+        if dy < -0.999999:
+            return [1.0, 0.0, 0.0, 0.0]
+        # cross((0,1,0), d) = (dz, 0, -dx), dot = dy
+        cx, cy, cz = dz, 0.0, -dx
+        w = 1.0 + dy
+        n = math.sqrt(cx * cx + cy * cy + cz * cz + w * w)
+        return [cx / n, cy / n, cz / n, w / n]
+
+    def add_pipe_tube(pname: str, pts_zup: list[tuple[float, float, float]], r: float, segs: int = 12) -> str:
+        pts = [_zup_to_yup(*p) for p in pts_zup]
+        geoms[f"{pname}_sp"] = {"std": "sphere", "radius": r, "segments": segs, "rings": 8}
+        ops: list[Any] = []
+        for i in range(len(pts) - 1):
+            p0, p1 = pts[i], pts[i + 1]
+            vx, vy, vz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+            L = math.sqrt(vx * vx + vy * vy + vz * vz)
+            if L < 1e-6:
+                continue
+            cname = f"{pname}_s{i}"
+            geoms[cname] = {"std": "cylinder", "radius": r, "height": L, "segments": segs}
+            mid = [0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2])]
+            q = _quat_from_y_to(vx / L, vy / L, vz / L)
+            ops.append({"geometry": cname, "translation": mid, "rotation": q})
+            if i > 0:
+                ops.append({"geometry": f"{pname}_sp", "translation": p0})
+        geoms[pname] = {"geo": "boolean", "operation": "union", "inputs": ops}
         return pname
 
-    add_sweep_pipe("_pa", [(-0.42, 1.24, 2.95), (-0.48, 1.32, 2.40), (-0.44, 1.26, 1.88), (-0.36, 1.08, 1.38), (-0.30, 0.96, 1.02)], 0.038)
-    add_sweep_pipe("_pb", [(-0.72, 1.08, 2.90), (-0.78, 1.15, 2.36), (-0.72, 1.10, 1.86), (-0.60, 0.94, 1.36), (-0.52, 0.84, 1.00)], 0.032)
-    add_sweep_pipe("_pc", [(0.18, -1.25, 2.90), (0.20, -1.34, 2.35), (0.18, -1.28, 1.82), (0.14, -1.08, 1.32), (0.12, -0.96, 0.98)], 0.034)
-    add_sweep_pipe("_pd", [(-0.18, -1.25, 2.90), (-0.20, -1.33, 2.35), (-0.18, -1.27, 1.82), (-0.14, -1.08, 1.32), (-0.12, -0.95, 0.98)], 0.028)
+    add_pipe_tube("_pa", [(-0.42, 1.24, 2.95), (-0.48, 1.32, 2.40), (-0.44, 1.26, 1.88), (-0.36, 1.08, 1.38), (-0.30, 0.96, 1.02)], 0.038)
+    add_pipe_tube("_pb", [(-0.72, 1.08, 2.90), (-0.78, 1.15, 2.36), (-0.72, 1.10, 1.86), (-0.60, 0.94, 1.36), (-0.52, 0.84, 1.00)], 0.032)
+    add_pipe_tube("_pc", [(0.18, -1.25, 2.90), (0.20, -1.34, 2.35), (0.18, -1.28, 1.82), (0.14, -1.08, 1.32), (0.12, -0.96, 0.98)], 0.034)
+    add_pipe_tube("_pd", [(-0.18, -1.25, 2.90), (-0.20, -1.33, 2.35), (-0.18, -1.27, 1.82), (-0.14, -1.08, 1.32), (-0.12, -0.95, 0.98)], 0.028)
     geoms["external_pipes"] = {"geo": "boolean", "operation": "union", "inputs": ["_pa", "_pb", "_pc", "_pd"]}
 
     geoms["_v1"] = {"std": "box", "size": [0.28, 0.36, 0.30]}
