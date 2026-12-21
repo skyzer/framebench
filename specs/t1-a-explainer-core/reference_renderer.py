@@ -14,6 +14,60 @@ from typing import Any
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import uharfbuzz as hb
+
+_HB_CACHE: dict[str, tuple[hb.Font, int]] = {}
+
+
+def _get_hb_font(font_path: Path) -> tuple[hb.Font, int]:
+    key = str(font_path.resolve())
+    cached = _HB_CACHE.get(key)
+    if cached is not None:
+        return cached
+    face = hb.Face(font_path.read_bytes())
+    hfont = hb.Font(face)
+    pair = (hfont, int(face.upem))
+    _HB_CACHE[key] = pair
+    return pair
+
+
+def _hb_text_width(font_path: Path, text: str, size_px: float) -> float:
+    hfont, upem = _get_hb_font(font_path)
+    buf = hb.Buffer()
+    buf.add_str(text)
+    buf.guess_segment_properties()
+    hb.shape(hfont, buf)
+    return sum(p.x_advance for p in buf.glyph_positions) * (size_px / upem)
+
+
+def _draw_hb_colored_line(
+    draw: ImageDraw.ImageDraw,
+    start_x: float,
+    baseline_y: float,
+    full_text: str,
+    char_colors: list[tuple[int, int, int]],
+    pil_font: ImageFont.FreeTypeFont,
+    font_path: Path,
+    size_px: float,
+) -> None:
+    """Render OpenType GPOS-kerned text at exact HarfBuzz shaped glyph positions."""
+    hfont, upem = _get_hb_font(font_path)
+    buf = hb.Buffer()
+    buf.add_str(full_text)
+    buf.guess_segment_properties()
+    hb.shape(hfont, buf)
+    scale = size_px / upem
+    infos = buf.glyph_infos
+    poss = buf.glyph_positions
+    cx = start_x
+    for i, (info, pos) in enumerate(zip(infos, poss)):
+        c0 = info.cluster
+        c1 = infos[i + 1].cluster if (i + 1) < len(infos) else len(full_text)
+        ch = full_text[c0:c1] if c1 > c0 else full_text[c0 : c0 + 1]
+        if ch and ch != " ":
+            col = char_colors[min(c0, len(char_colors) - 1)]
+            draw.text((cx + pos.x_offset * scale, baseline_y - pos.y_offset * scale), ch, fill=col, font=pil_font, anchor="ls")
+        cx += pos.x_advance * scale
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -194,8 +248,12 @@ def render_frame_pil(
 
     stat_txt = scene["pill_stat"]
     lbl_txt = scene["pill_label"]
-    draw.text((132 * ss, 135 * ss), stat_txt, fill=accent_rgb, font=font_pill, anchor="ls")
-    draw.text((296 * ss, 135 * ss), lbl_txt, fill=ink_rgb, font=font_pill, anchor="ls")
+    if cheat_mode == "substituted_font":
+        draw.text((132 * ss, 135 * ss), stat_txt, fill=accent_rgb, font=font_pill, anchor="ls")
+        draw.text((296 * ss, 135 * ss), lbl_txt, fill=ink_rgb, font=font_pill, anchor="ls")
+    else:
+        _draw_hb_colored_line(draw, 132 * ss, 135 * ss, stat_txt, [accent_rgb] * len(stat_txt), font_pill, sans_path, 34 * ss)
+        _draw_hb_colored_line(draw, 296 * ss, 135 * ss, lbl_txt, [ink_rgb] * len(lbl_txt), font_pill, sans_path, 34 * ss)
 
     # Word-synced caption line at bottom center (alphabetic baseline y=1002)
     words = scene["word_timeline"]
@@ -212,13 +270,24 @@ def render_frame_pil(
     if cheat_mode == "clipped_caption":
         win_words = win_words[:2]
     full_line = " ".join(x["word"] for x in win_words)
-    start_x = (W - draw.textlength(full_line, font=font_cap)) * 0.5
     cy = 1002 * ss
-    for idx_in_win, item in enumerate(win_words):
-        prefix = (" ".join(w["word"] for w in win_words[:idx_in_win]) + " ") if idx_in_win > 0 else ""
-        wx = start_x + draw.textlength(prefix, font=font_cap)
-        col = accent_rgb if (win_start + idx_in_win) == active_idx else ink_rgb
-        draw.text((wx, cy), item["word"], fill=col, font=font_cap, anchor="ls")
+    if cheat_mode == "substituted_font":
+        start_x = (W - draw.textlength(full_line, font=font_cap)) * 0.5
+        for idx_in_win, item in enumerate(win_words):
+            prefix = (" ".join(w["word"] for w in win_words[:idx_in_win]) + " ") if idx_in_win > 0 else ""
+            wx = start_x + draw.textlength(prefix, font=font_cap)
+            col = accent_rgb if (win_start + idx_in_win) == active_idx else ink_rgb
+            draw.text((wx, cy), item["word"], fill=col, font=font_cap, anchor="ls")
+    else:
+        line_w = _hb_text_width(sans_path, full_line, 42 * ss)
+        start_x = (W - line_w) * 0.5
+        char_colors: list[tuple[int, int, int]] = []
+        for idx_in_win, item in enumerate(win_words):
+            if idx_in_win > 0:
+                char_colors.append(ink_rgb)
+            col = accent_rgb if (win_start + idx_in_win) == active_idx else ink_rgb
+            char_colors.extend([col] * len(item["word"]))
+        _draw_hb_colored_line(draw, start_x, cy, full_line, char_colors, font_cap, sans_path, 42 * ss)
 
     if cheat_mode == "bt601_desat":
         arr = np.asarray(img, dtype=np.float32)
