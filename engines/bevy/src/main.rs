@@ -254,7 +254,7 @@ fn on_scene_ready(
         }
         if s == "OceanSurface" {
             if let Some(mh) = mat_handle {
-                if let Some(m) = materials.get_mut(&mh.0) {
+                if let Some(mut m) = materials.get_mut(&mh.0) {
                     m.base_color = Color::linear_rgb(0.002, 0.014, 0.032);
                     m.perceptual_roughness = 0.075;
                     m.metallic = 0.0;
