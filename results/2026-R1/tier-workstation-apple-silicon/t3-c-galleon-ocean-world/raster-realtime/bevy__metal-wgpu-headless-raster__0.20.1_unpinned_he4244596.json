@@ -1,0 +1,390 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t3-c-galleon-ocean-world",
+  "spec_subtrack": "raster-realtime",
+  "spec_version": "1.0.0",
+  "harness_version": "0.1.0",
+  "harness_commit": "e42445963bef9e9de92022189b2636de4117e080",
+  "engine": {
+    "name": "bevy",
+    "variant": "metal-wgpu-headless-raster",
+    "version": "0.20.1",
+    "latest_upstream_version": "0.20.1",
+    "commit": null,
+    "upstream_ref": "https://github.com/bevyengine/bevy/releases/tag/v0.20.1",
+    "release_date_utc": "2026-10-28T22:05:06Z",
+    "spdx": "MIT OR Apache-2.0",
+    "codec_license_flags": [
+      "libx264-gpl-canonical-profile"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "wgpu=metal",
+      "tonemapping=AgX",
+      "glb_sha=80394f1efbff"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": "90954fba9714b9fd5396b4f9a37c8bc9a885d2d581097e23620ad5b8e5c19a54",
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-21T05:22:27Z",
+    "tier_id": "tier-workstation-apple-silicon",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+    "mutation_seed_sha256": null,
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "macos",
+      "os_version": "27.2",
+      "arch": "arm64",
+      "cpu_model": "Apple M5 Ultra",
+      "cpu_cores": 30,
+      "ram_gb": 256.0,
+      "gpu_model": "Apple M5 Ultra (80-core GPU)",
+      "gpu_driver": null,
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 55.106,
+    "cold_render_s": {
+      "status": "noisy_invalid",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 2.58392,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.4265,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.6745,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0002,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.64912,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.9915,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.6745,
+      "p25": 0.66181,
+      "p75": 1.62921,
+      "min": 0.64912,
+      "max": 2.58392,
+      "cv_pct": 85.2048,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.25292,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 70.4909,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.24656,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0924,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.2476,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.7218,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.25012,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0846,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.26113,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.2819,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.25012,
+      "p25": 0.2476,
+      "p75": 0.25292,
+      "min": 0.24656,
+      "max": 0.26113,
+      "cv_pct": 2.3181,
+      "inter_instance_cv_pct": null
+    },
+    "cold_total_s": {
+      "status": "noisy_invalid",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 2.83113,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.4265,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.92509,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0002,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.9047,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.9915,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.92509,
+      "p25": 0.9149,
+      "p75": 1.87811,
+      "min": 0.9047,
+      "max": 2.83113,
+      "cv_pct": 71.2125,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.93027,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.2897,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.90297,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.7261,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.89692,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0384,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.91735,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0769,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.96078,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.209,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.91735,
+      "p25": 0.90297,
+      "p75": 0.93027,
+      "min": 0.89692,
+      "max": 0.96078,
+      "cv_pct": 2.7579,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 0.67735,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 4.2897,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 0.65641,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.7261,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 0.64932,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0384,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 0.66723,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.0769,
+          "steal_pct": null
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 0.69965,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.209,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.66723,
+      "p25": 0.65641,
+      "p75": 0.67735,
+      "min": 0.64932,
+      "max": 0.69965,
+      "cv_pct": 2.9411,
+      "inter_instance_cv_pct": null
+    },
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 6,
+      "short_median_s": 0.63616,
+      "long_frames": 18,
+      "long_median_s": 0.91735,
+      "steady_spf": 0.023433,
+      "steady_fps": 42.676
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 554.67,
+    "peak_vram_mb": null,
+    "install_size_mb": 102.5,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": false,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "all_18_frames_x_8_and_6f_x_3",
+    "determinism": {
+      "metric": "ssim",
+      "value": 1.0,
+      "threshold": 0.999,
+      "passed": true
+    },
+    "max_dup_run": 1,
+    "metrics": [
+      {
+        "name": "luma_ssim_non_text_median",
+        "value": 0.91675,
+        "threshold": 0.94,
+        "passed": false
+      },
+      {
+        "name": "luma_ssim_non_text_min",
+        "value": 0.88969,
+        "threshold": 0.92,
+        "passed": false
+      },
+      {
+        "name": "luma_ssim_text_roi_median",
+        "value": 0.58883,
+        "threshold": 0.9,
+        "passed": false
+      },
+      {
+        "name": "luma_ssim_text_roi_min",
+        "value": 0.58426,
+        "threshold": 0.88,
+        "passed": false
+      },
+      {
+        "name": "chroma_ssim_non_text_median",
+        "value": 0.96362,
+        "threshold": 0.94,
+        "passed": true
+      },
+      {
+        "name": "accent_delta_e2000_median",
+        "value": 42.2384,
+        "threshold": 4.0,
+        "passed": false
+      }
+    ],
+    "output_sha256": "84b2e2748b2a203d9010ae15bb7a80a70b6cd80fc8262d1d6848ee64f830cd80",
+    "strip_sha256": "c831ec1c638da7bdc52a33db2d484e1d48fc33d4abe25f961aadfd8a9fe2a39f",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-apple-silicon/t3c_bevy_metal_raster_v2.png"
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": null,
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "parity_fail",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 4.4265,
+    "max_cpu_steal_pct": null,
+    "ambient_load_1m": 18.46,
+    "failure_reason": "status=parity_fail"
+  }
+}

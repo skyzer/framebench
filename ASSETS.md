@@ -31,14 +31,18 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 
 | File | Track | Resolution | License | SHA-256 |
 |---|---|---:|---|---|
-| `web/assets/videos/t1_motion_v2.mp4` | Step 2 (`T1-A` Motion) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
+| `web/assets/videos/t1_motion_v2.mp4` | Step 2 (`T1-A v1.0.0` Motion archive) | `960×540` | `CC0-1.0` | `27dcbcaca67e4e1fbe63bfbb368d00f3c213b13750799c2d2a3490c883dbc92e` |
+| `web/assets/videos/t1_motion_v3.mp4` | Step 2 (`T1-A v1.1.0` Motion with 6-stripe frosted glass blur σ=12px) | `960×540` | `CC0-1.0` | `a21c82635c1d13d39663a85d9e581cc2d99340c1d0217b61d992798d1d538069` |
 | `web/assets/videos/t2_cad_turbofan_v4.mp4` | Step 1 (`T2-B` Parametric CNC Turbofan Cutaway) | `960×540` | `CC0-1.0` | `cb7bfa0efde538f9ae9a49696b13f36be61b752c2ff775f648d01f173e79c9b1` |
 | `web/assets/videos/t3_galleon_cycles_v3.mp4` | Step 3 (`T3-C` Dutch Galleon Cycles Metal) | `960×540` | `CC0-1.0` | `42f1af12bae0646b795e7a61b180fbf8e26d30c55804ad38a1aade265645c1f4` |
 | `web/assets/videos/t3_galleon_eevee_v3.mp4` | Step 3 (`T3-C` Dutch Galleon EEVEE Next) | `960×540` | `CC0-1.0` | `6ca21976bedac87549a561856b024fb48b876882d6261812f0e7355a6bc884ac` |
 | `web/assets/videos/t4_galleon_encode_v3.mp4` | Step 4 (`T4-B` Dutch Galleon Cinema Encode) | `960×540` | `CC0-1.0` | `f9403d3eed4388fc24b3aa2d31e474e3c92888b77a4cb598d8ed667e79fd788f` |
-| `web/assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4` | Visual Proof Tab 2 (`T1-A` fframes vs. Playwright packed side-by-side) | `1920×540` | `CC0-1.0` | `547270a3a4624f586a1c48574c00c2f99e75ca8cd3b4801319cfc56d350fab2f` |
+| `web/assets/videos/cmp_t1_motion_fframes_vs_playwright_v1.mp4` | Visual Proof Tab 2 archive (`T1-A v1.0.0` fframes vs. Playwright packed side-by-side) | `1920×540` | `CC0-1.0` | `547270a3a4624f586a1c48574c00c2f99e75ca8cd3b4801319cfc56d350fab2f` |
+| `web/assets/videos/cmp_t1_motion_fframes_vs_vork_v2.mp4` | Visual Proof Tab 2 (`T1-A v1.1.0` fframes 1.5.0 vs. Vork 0.9.4 2D packed side-by-side) | `1920×540` | `CC0-1.0` | `5403856c2097b9d296dda749155fe372980a1edd8ba49a36ae3c4fc9950fe51d` |
+| `web/assets/videos/cmp_t1_motion_fframes_vs_playwright_v2.mp4` | Visual Proof Tab 2 (`T1-A v1.1.0` fframes 1.5.0 vs. Playwright 1.58.0 packed side-by-side) | `1920×540` | `CC0-1.0` | `50a0363cac8d8b9df091e34561e94327b8c6c5934c65069dd10ab9df8ede66f7` |
 | `web/assets/videos/cmp_t2_turbofan_bob_vs_blender_v1.mp4` | Visual Proof Tab 1 archive (`T2-B` Bob 0.1.0 vs. Blender Turbofan `.glb` packed side-by-side) | `1920×540` | `CC0-1.0` | `d349c214f8b332d6bb612aa9a88e5b64b6f7aef1d31df5a35d80ac3049b1b64e` |
 | `web/assets/videos/cmp_t2_turbofan_bob10_vs_blender_v2.mp4` | Visual Proof Tab 1 (`T2-B` Bob 1.0 `16b848e5` vs. Blender 5.2.2 Turbofan `.glb` packed side-by-side) | `1920×540` | `CC0-1.0` | `eae6c3e65fb9bd5607cdd2e5be086f7d7fd764581a9e0d9ad4090a95a9fe7fce` |
+| `web/assets/videos/cmp_t3_galleon_cycles_vs_vork_v1.mp4` | Visual Proof Tab 3 (`T3-C` RTX PRO 6000 Cycles OptiX 64 spp vs. Vork 0.9.4 Vulkan `std/path` 64 spp packed side-by-side) | `1920×540` | `CC0-1.0` | `100946cf176d39c23436729df1e0319449aa759a1d3473ec8583c775dc9bb595` |
 | `web/assets/videos/cmp_t3_galleon_cycles_vs_eevee_v1.mp4` | Visual Proof Tab 3 (`T3-C` Cycles vs. EEVEE Galleon preview packed side-by-side) | `1920×540` | `CC0-1.0` | `265785e0eccb758a95bb668d16af306d4aff8ab52a89cdd070876925d85fc04d` |
 | `web/assets/videos/cmp_t3_galleon_cycles_vs_eevee_m5_v2.mp4` | Visual Proof Tab 3 (`T3-C` Apple M5 Ultra Cycles Metal vs. default EEVEE Next packed side-by-side) | `1920×540` | `CC0-1.0` | `d1deaecdaa0736dd18ec95698885ebb3c50979ae73a3fc6228257f71db1ee1a1` |
 | `web/assets/videos/cmp_t3_galleon_cycles_vs_threert_hybrid_v3.mp4` | Visual Proof Tab 3 (`T3-C` Apple M5 Ultra Cycles Metal vs. ThreeRT Hybrid Ultra packed side-by-side) | `1920×540` | `CC0-1.0` | `4fc7555bc3144843414a79081411fc1c41cf43c1ccbf4bf3cb2c7d8f65905012` |
