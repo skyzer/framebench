@@ -128,15 +128,20 @@ def _ensure_cycles_ref_any_backend(
 
 
 def _ensure_env_exr(hdr_path: Path, asset_dir: Path, blender_bin: str) -> Path:
-    """Convert .hdr -> linear .exr if Vork prefers EXR, keeping SHA-verified sidecar."""
+    """Convert .hdr -> linear uncompressed .exr for Vork, asserting the file actually exists."""
     exr = asset_dir / "venice_sunset_2k.exr"
     if exr.exists() and exr.stat().st_size > 100_000:
         return exr
+    # Blender 5.3 changed img.save() behavior when filepath_raw changes on loaded images;
+    # set scene render format to OPEN_EXR (NONE compression) and use img.save_render() for 5.2+5.3 reliability.
     py = (
-        f"import bpy; img = bpy.data.images.load({str(hdr_path)!r}); "
-        f"img.filepath_raw = {str(exr)!r}; img.file_format = 'OPEN_EXR'; img.save()"
+        f"import bpy; s = bpy.context.scene.render.image_settings; "
+        f"s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.exr_codec = 'NONE'; "
+        f"img = bpy.data.images.load({str(hdr_path)!r}); "
+        f"img.save_render({str(exr)!r}, scene=bpy.context.scene)"
     )
     subprocess.run([blender_bin, "-b", "--factory-startup", "--python-expr", py], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert exr.exists() and exr.stat().st_size > 100_000, f"Failed to write linear EXR environment map: {exr}"
     return exr
 
 
