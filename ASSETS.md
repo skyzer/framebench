@@ -51,6 +51,14 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | `web/assets/videos/cmp_t3_galleon_cycles_vs_threert_path_v3.mp4` | Visual Proof Tab 3 (`T3-C` Apple M5 Ultra Cycles Metal vs. ThreeRT PathTraced 4×16 spp denoised packed side-by-side) | `1920×540` | `CC0-1.0` | `196cfdffc42e8e8f752383f21710929c826908ab4a69242c0087c64ee85aaf5e` |
 | `web/assets/videos/cmp_t4_encode_av1_vs_x264_v1.mp4` | Visual Proof Tab 4 (`T4-B` AV1 NVENC vs. libx264 2× macro crop `960×540 @ 520,440`) | `1920×540` | `CC0-1.0` | `ec03c5552a263eb3d217b093e0b4bb78f4e42bb23197699a5b075ee9f2b79ea9` |
 | `web/assets/cmp_t4_still_f60_v1.png` | Visual Proof Tab 4 lossless decoded frame #60 (`AV1 NVENC` vs. `libx264` 2× macro crop) | `1920×540` | `CC0-1.0` | `0a481b7a292880d3bdfbb1f038dfcb61054db614429c966b7e810e32c53b1e54` |
+| `web/assets/videos/t5_pilot_t5p-01-orbital-telemetry_cond-a-baseline_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-01` Condition A baseline preview) | `960×540` | `MIT` | `fc7da1c79d904464f6ed5144d47d51eb3f915701d61251b5fc6ca55cf2954058` |
+| `web/assets/videos/t5_pilot_t5p-01-orbital-telemetry_cond-b-nano-skill_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-01` Condition B `+ nano-code2video` preview) | `960×540` | `MIT` | `e88a31748977b0dabae40c7c4558aa81bb2306a0abb3eac260d8586f223bdf2e` |
+| `web/assets/videos/t5_pilot_t5p-02-wave-interferometer_cond-a-baseline_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-02` Condition A baseline preview) | `960×540` | `MIT` | `e911e109bafded65444cf49f08709c46e4a23c76808990dab15fd8ac557a7f69` |
+| `web/assets/videos/t5_pilot_t5p-02-wave-interferometer_cond-b-nano-skill_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-02` Condition B `+ nano-code2video` preview) | `960×540` | `MIT` | `c4666eeb65f64076ed10e14c3d6975c3f2a9f10f24de7038a97845f9ec4e1809` |
+| `web/assets/videos/t5_pilot_t5p-02-wave-interferometer_cond-c-nanolized_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-02` Condition C `nanolize` rewrite preview) | `960×540` | `MIT` | `e911e109bafded65444cf49f08709c46e4a23c76808990dab15fd8ac557a7f69` |
+| `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-a-baseline_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition A baseline preview) | `960×540` | `MIT` | `b952b49e16b1261669977393206c7bdc28850f73a54dd4e30a819fcce26c4753` |
+| `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-b-nano-skill_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition B `+ nano-code2video` preview) | `960×540` | `MIT` | `a17ebb7f4298443791fe1526999f9428c62f37e41862cf651b890c384393397e` |
+| `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-c-nanolized_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition C `nanolize` rewrite preview) | `960×540` | `MIT` | `b952b49e16b1261669977393206c7bdc28850f73a54dd4e30a819fcce26c4753` |
 
 ## Canonical SIL OFL 1.1 Fonts (`specs/t1-a-explainer-core/fonts/`)
 

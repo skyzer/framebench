@@ -1,0 +1,302 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t1-a-explainer-core",
+  "spec_subtrack": "1080p-landscape",
+  "spec_version": "1.1.0",
+  "harness_version": "0.3.1",
+  "harness_commit": "d889aaf4b49fbb7d9390607016b913d3ccaef668",
+  "engine": {
+    "name": "ffmpeg",
+    "variant": "encode-floor-canonical-x264",
+    "version": "8.0.1-3ubuntu2",
+    "latest_upstream_version": null,
+    "commit": null,
+    "upstream_ref": "https://ffmpeg.org/download.html",
+    "release_date_utc": null,
+    "spdx": "GPL-2.0-or-later",
+    "codec_license_flags": [
+      "libx264-gpl-encode-floor"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "-c:v",
+      "libx264",
+      "-preset",
+      "medium",
+      "-crf",
+      "18",
+      "-pix_fmt",
+      "yuv420p",
+      "bt709"
+    ],
+    "daemon_used": false,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-23T18:51:36Z",
+    "tier_id": "tier-workstation-nvidia",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+    "mutation_seed_sha256": "1b8dd04d58628ad1b2a110cdd30d48c94aaeb85c961c0e51b34f23c5032a9d29",
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "linux",
+      "os_version": "7.0.0-44-generic",
+      "arch": "x86_64",
+      "cpu_model": "AMD Ryzen 9 9900X 12-Core Processor",
+      "cpu_cores": 24,
+      "ram_gb": 121.2,
+      "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "gpu_driver": null,
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": null,
+    "canonical_encode_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 1.74024,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.1773,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 1.65501,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 18.574,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 1.67309,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.1403,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 1.68281,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 22.0894,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 1.70528,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.5713,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 1.68281,
+      "p25": 1.67309,
+      "p75": 1.70528,
+      "min": 1.65501,
+      "max": 1.74024,
+      "cv_pct": 1.9411,
+      "inter_instance_cv_pct": null
+    },
+    "cold_total_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 1.68207,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 1.4742,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 1.69825,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 12.1992,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 1.69809,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 12.3005,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 1.69809,
+      "p25": 1.69008,
+      "p75": 1.69817,
+      "min": 1.68207,
+      "max": 1.69825,
+      "cv_pct": 0.5491,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": {
+      "status": "ok",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 1.74024,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 0.1773,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 1,
+          "value_s": 1.65501,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 18.574,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 2,
+          "value_s": 1.67309,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 3.1403,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 3,
+          "value_s": 1.68281,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 22.0894,
+          "steal_pct": 0.0
+        },
+        {
+          "instance_idx": 0,
+          "run_idx": 4,
+          "value_s": 1.70528,
+          "valid": true,
+          "invalid_reason": null,
+          "canary_drift_pct": 2.5713,
+          "steal_pct": 0.0
+        }
+      ],
+      "median": 1.68281,
+      "p25": 1.67309,
+      "p75": 1.70528,
+      "min": 1.65501,
+      "max": 1.74024,
+      "cv_pct": 1.9411,
+      "inter_instance_cv_pct": null
+    },
+    "render_only_s": null,
+    "steady_slope": {
+      "status": "ok",
+      "short_frames": 150,
+      "short_median_s": 0.5092,
+      "long_frames": 600,
+      "long_median_s": 1.68281,
+      "steady_spf": 0.002608,
+      "steady_fps": 383.432
+    }
+  },
+  "resources": {
+    "peak_rss_mb": 2207.25,
+    "peak_vram_mb": null,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": true,
+    "all_timed_runs_gated": true,
+    "frame_coverage": "all_600_frames",
+    "determinism": {
+      "metric": "ssim",
+      "value": 1.0,
+      "threshold": 0.999,
+      "passed": true
+    },
+    "max_dup_run": 1,
+    "metrics": [
+      {
+        "name": "luma_ssim_non_text_median",
+        "value": 0.99955,
+        "threshold": 0.97164,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_non_text_min",
+        "value": 0.99913,
+        "threshold": 0.92729,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_median",
+        "value": 0.99854,
+        "threshold": 0.92199,
+        "passed": true
+      },
+      {
+        "name": "luma_ssim_text_roi_min",
+        "value": 0.99822,
+        "threshold": 0.74401,
+        "passed": true
+      },
+      {
+        "name": "chroma_ssim_non_text_median",
+        "value": 0.99765,
+        "threshold": 0.94279,
+        "passed": true
+      },
+      {
+        "name": "accent_delta_e2000_median",
+        "value": 0.6767,
+        "threshold": 12.3736,
+        "passed": true
+      }
+    ],
+    "output_sha256": "8dc81158fa3269b3ccc150886edb14b71046bdabf4db16d12aa892fbd15b2a8b",
+    "strip_sha256": "d5bdedb21426f22a93ea4298449822048e20704bc5d2ea87856de5b1eb7abeae",
+    "strip_url": "https://assets.framebench.ai/2026-R1/tier-workstation-nvidia/t1a_ffmpeg-floor_v2.png"
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": null,
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "ok",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 22.0894,
+    "max_cpu_steal_pct": 0.0,
+    "ambient_load_1m": 2.03,
+    "failure_reason": null
+  }
+}

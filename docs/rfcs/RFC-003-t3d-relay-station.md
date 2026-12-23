@@ -1,4 +1,4 @@
-# RFC-003: Track 3D (`t3-d-relay-station`) — Heavy Procedural Cycles Compatibility Gate
+# RFC-003: Track 3D (`t3-d-relay-station`): Heavy Procedural Cycles Compatibility Gate
 
 - **Status:** Draft RFC (14-day public comment period under `GOVERNANCE.md` before any official round promotion)
 - **Round Scope:** `2026-R1` Vendor-Review Draft (`publication_state: "draft"`)
@@ -8,7 +8,7 @@
 
 Track 3C (`t3-c-galleon-ocean-world`) tests portable glTF 2.0 PBR worlds (`267,416` triangles) across both Cycles and non-Blender 3D engines (`Vork`, `ThreeRT`, `Bob`, `Three.js`, `Bevy`). However, modern agent-authored procedural code-to-video films (such as NVIDIA's `code2video-relay-station`) push a much heavier **Blender-native procedural workload**: `1,564` objects, `2,816,942` mesh vertices, `726` procedural shader node trees (`17,324` nodes), `85,638` evaluated dependency-graph instances at frame 60 (including ordinary objects and Geometry Nodes snowstorms), zero external texture files, and a multi-stage atmospheric compositor (`LOOK_depth`, `LOOK_scatter`, `LOOK_aerosol`, `FILM_lens_halation`, `FILM_lens_vignette`).
 
-Because this scene relies on Blender-native procedural shader graphs, Geometry Nodes, and compositor nodes rather than portable glTF 2.0, `T3-D` is explicitly designated a **Draft Offline Cycles Compatibility Gate** for Cycles-compatible engines (`Blender 4.5 LTS`, `Blender 5.x`, `Angelo 3.0`, and `Baku 0.7.5` warm daemon) — separate from future vendor-neutral `Mitsuba 3` / `pbrt-v4` official Track 3 rankings.
+Because this scene relies on Blender-native procedural shader graphs, Geometry Nodes, and compositor nodes rather than portable glTF 2.0, `T3-D` is explicitly designated a **Draft Offline Cycles Compatibility Gate** for Cycles-compatible engines (`Blender 4.5 LTS`, `Blender 5.x`, `Angelo 3.0`, and `Baku 0.7.5` warm daemon), separate from future vendor-neutral `Mitsuba 3` / `pbrt-v4` official Track 3 rankings.
 
 ## 2. Licensing & Non-Redistribution Policy
 
@@ -47,3 +47,11 @@ To surface this regression transparently without generating per-candidate refere
 - **Accent ROI (`accent_roi_boxes`):** `[[220, 270, 520, 440], [680, 560, 1280, 860], [1560, 720, 1780, 880]]` (orange windsock, warm doorway / green rack window, red RF danger sign)
 - **Negative Cheat Fixtures:** `disabled_compositor`, `wrong_exposure`, `low_samples_4spp`, `shifted_camera`, `frozen_frames`, `bt601_desat` (plus `frame_doubling` for `max_dup_run`).
 - **Trial Schedule:** Preregistered `3 cold + 1 untimed warmup + 3 warm + 3 short` trials for this heavy `~40-110s` per-sweep 2.82M-vertex scene (consistent across all candidates in `T3-D`, `min_valid = 3`, `CV <= 10%`).
+
+## 6. Measured 2026-R1 Draft Findings
+
+Running `T3-D` unmodified across RTX PRO 6000 (Linux) and Apple M5 Ultra (macOS) surfaced four concrete compatibility and determinism behaviors:
+1. **Blender 4.5 to 5.x Compositor Regression (`pt-undenoised-b45-upstream`):** Against the `192 spp` Blender `4.5.18 LTS` reference, `Blender 4.5.18 LTS OptiX` passes cleanly (`Station ROI 0.934`, `DeltaE2000 2.81`, `det 0.9859`), whereas `Blender 5.2.2 OptiX` fails pixel parity (`Station ROI 0.869 < 0.909`, `luma_ssim_non_text_min 0.898 < 0.915`, `DeltaE2000 7.21`) because Blender 5.0 removed `CompositorNodeTexture` (`FILM_lens_circle`).
+2. **Exact Two-State Non-Determinism Inside Unmodified `scene_s1.blend`:** Even with `seed=0`, `use_animated_seed=False`, `use_adaptive_sampling=False`, and `use_denoising=False`, independent fresh launches of `scene_s1.blend` flip between two discrete output states (`0.0000` MAD within state, `0.9449` MAD across states on frame 56), yielding `det = 0.9656-0.9660` (< `0.985` gate) identically across OptiX, CUDA, and Apple Metal whenever the two zero-retry determinism passes land in opposite states. This empirically reproduces the multi-session snow-state drift documented in upstream's `VERIFIED.md`. FrameBench reports these honestly as `parity_fail` with zero retry cherry-picking.
+3. **Baku `0.7.5` Scene Reload Guard (`pt-undenoised-warm-daemon`):** On both RTX OptiX and Apple Metal, `Baku 0.7.5` exits cleanly with `INVALID_STATE: reload_digest_mismatch` (`SceneCompositorEffect.system_properties`), because Blender 5.3 mutates the removed Blender 4.5 compositor node non-idempotently on worker reload. Recorded honestly as `dnf`.
+4. **OptiX vs. CUDA Scaling on 85,638 Geometry Nodes Instances:** On RTX PRO 6000, `Blender 4.5.18 LTS OptiX` takes `220.86s` vs. `4.5.18 CUDA` `60.88s` (`3.63x` slower due to heavy OptiX BVH/AS overhead on 85.6K instances). `Blender 5.2.2 OptiX` cuts that by `2.83x` to `77.92s`, while `Blender 5.2.2 CUDA` (`60.21s`) and `Angelo 3.0.0 CUDA` remain faster end-to-end on this 12-frame sweep.

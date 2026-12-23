@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "round_id": "2026-R1",
+  "publication_state": "draft",
+  "spec_id": "t3-d-relay-station",
+  "spec_subtrack": "pt-undenoised-warm-daemon",
+  "spec_version": "1.0.0",
+  "harness_version": "0.3.1",
+  "harness_commit": "d889aaf4b49fbb7d9390607016b913d3ccaef668",
+  "engine": {
+    "name": "baku",
+    "variant": "optix-pt-undenoised-warm-daemon-64spp",
+    "version": "0.7.5",
+    "latest_upstream_version": "0.7.5",
+    "commit": null,
+    "upstream_ref": "https://github.com/anomalyco/baku",
+    "release_date_utc": null,
+    "spdx": "GPL-3.0-or-later",
+    "codec_license_flags": [
+      "libx264-gpl-canonical-profile"
+    ],
+    "adapter_author": "maintainer",
+    "flags": [
+      "in-process-blender-5.3-daemon",
+      "--cycles_device=OPTIX",
+      "--samples=64",
+      "frames=55..66",
+      "denoise=off",
+      "adaptive=off",
+      "time_limit=0",
+      "ref_sha=167a94166148"
+    ],
+    "daemon_used": true,
+    "lockfile_sha256": null,
+    "image_digest": null
+  },
+  "run": {
+    "timestamp_utc": "2026-12-23T19:30:13Z",
+    "tier_id": "tier-workstation-nvidia",
+    "provenance": "maintainer-run",
+    "telemetry_mode": "bare_metal_sensors",
+    "encode_profile_id": "x264-medium-crf18-bt709-aac192",
+    "mutation_seed_sha256": null,
+    "network_isolated": false,
+    "instance_count": 1,
+    "env": {
+      "os_name": "linux",
+      "os_version": "7.0.0-44-generic",
+      "arch": "x86_64",
+      "cpu_model": "AMD Ryzen 9 9900X 12-Core Processor",
+      "cpu_cores": 24,
+      "ram_gb": 121.2,
+      "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "gpu_driver": "595.99.02",
+      "cloud_provider": null,
+      "cloud_sku": null,
+      "cloud_region": null,
+      "tenancy": "local"
+    }
+  },
+  "timings": {
+    "install_s": 0.0,
+    "build_s": 0.0,
+    "cold_render_s": {
+      "status": "noisy_invalid",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 6.12964,
+          "valid": false,
+          "invalid_reason": "nonzero_exit_5",
+          "canary_drift_pct": 51.458101149479816,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.0,
+      "p25": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "cv_pct": 100.0,
+      "inter_instance_cv_pct": null
+    },
+    "canonical_encode_s": null,
+    "cold_total_s": {
+      "status": "noisy_invalid",
+      "runs": [
+        {
+          "instance_idx": 0,
+          "run_idx": 0,
+          "value_s": 6.12964,
+          "valid": false,
+          "invalid_reason": "nonzero_exit_5",
+          "canary_drift_pct": 51.458101149479816,
+          "steal_pct": null
+        }
+      ],
+      "median": 0.0,
+      "p25": 0.0,
+      "p75": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "cv_pct": 100.0,
+      "inter_instance_cv_pct": null
+    },
+    "warm_iter_s": null,
+    "render_only_s": null,
+    "steady_slope": null
+  },
+  "resources": {
+    "peak_rss_mb": 3839.8,
+    "peak_vram_mb": 31433.0,
+    "install_size_mb": 0.0,
+    "cloud_usd_per_1k_min": null
+  },
+  "parity": {
+    "passed": false,
+    "all_timed_runs_gated": false,
+    "frame_coverage": "0_of_12",
+    "determinism": {
+      "metric": "ssim",
+      "value": 0.0,
+      "threshold": 0.985,
+      "passed": false
+    },
+    "max_dup_run": null,
+    "metrics": [],
+    "output_sha256": null,
+    "strip_sha256": null,
+    "strip_url": null
+  },
+  "track_ext": {
+    "track2_cad": null,
+    "track3_3d": {
+      "calibrated_quality_param": {
+        "name": "fixed_samples_spp",
+        "value": 64.0
+      },
+      "calibration_search_s": 0.0
+    },
+    "track4_encode": null
+  },
+  "outcome": {
+    "status": "dnf",
+    "thermal_throttled": null,
+    "max_canary_drift_pct": 51.458101149479816,
+    "max_cpu_steal_pct": null,
+    "ambient_load_1m": 32.09,
+    "failure_reason": "baku_invalid_state_reload_digest_mismatch:SceneCompositorEffect.system_properties"
+  }
+}

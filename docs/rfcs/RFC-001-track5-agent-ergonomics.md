@@ -1,4 +1,4 @@
-# RFC-001: Track 5 — Agent Authoring & Iteration Ergonomics
+# RFC-001: Track 5: Agent Authoring & Iteration Ergonomics
 
 - **Status:** Draft RFC (14-day public comment period before Milestone 4 implementation)
 - **Scope:** Measure end-to-end AI coding-agent ergonomics when authoring and iterating deterministic scenes across FrameBench engines.
