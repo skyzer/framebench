@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,13 +26,20 @@ def validate_track5_pilot_semantics(data: dict) -> list[str]:
     errs: list[str] = []
     ab = data.get("authoring_ab") or {}
     trials = ab.get("trials") or []
+    trials_by_id: dict[str, dict] = {}
     for t in trials:
+        tid = t.get("trial_id")
+        if isinstance(tid, str):
+            if tid in trials_by_id:
+                errs.append(f"duplicate trial_id {tid}")
+            else:
+                trials_by_id[tid] = t
         if t.get("passed_oracle"):
             if t.get("oracle_failures"):
-                errs.append(f"trial {t.get('trial_id')} passed_oracle=True has non-empty oracle_failures")
+                errs.append(f"trial {tid} passed_oracle=True has non-empty oracle_failures")
             det = t.get("determinism_ssim")
             if det is None or float(det) < 0.999:
-                errs.append(f"trial {t.get('trial_id')} passed_oracle=True has determinism_ssim={det} < 0.999")
+                errs.append(f"trial {tid} passed_oracle=True has determinism_ssim={det} < 0.999")
     for c in ab.get("conditions") or []:
         cid = c.get("condition_id")
         ct = [t for t in trials if t.get("condition_id") == cid]
@@ -42,23 +50,54 @@ def validate_track5_pilot_semantics(data: dict) -> list[str]:
             errs.append(f"condition {cid} trials_passed={c.get('trials_passed')} != {exp_pass}")
     post = data.get("postprocess_c") or {}
     for r in post.get("runs") or []:
-        if r.get("status") == "ok":
-            if not r.get("independent_oracle_passed"):
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires independent_oracle_passed=True")
+        src_id = r.get("source_trial_id")
+        src = trials_by_id.get(src_id)
+        if src is None:
+            errs.append(f"postprocess_c {src_id} references unknown source_trial_id")
+        else:
+            if src.get("passed_oracle") is not True:
+                errs.append(f"postprocess_c {src_id} requires passing source trial (passed_oracle=True)")
+            if src.get("brief_id") != r.get("brief_id"):
+                errs.append(f"postprocess_c {src_id} brief_id={r.get('brief_id')} != source trial brief_id={src.get('brief_id')}")
+            if src.get("source_cl100k_tokens") != r.get("before_cl100k_tokens"):
+                errs.append(
+                    f"postprocess_c {src_id} before_cl100k_tokens={r.get('before_cl100k_tokens')} "
+                    f"!= source trial {src.get('source_cl100k_tokens')}"
+                )
+        if r.get("status") in ("ok", "unchanged"):
+            if post.get("bwrap_isolated") is not True:
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires postprocess_c.bwrap_isolated=True")
+            if r.get("independent_oracle_passed") is not True:
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires independent_oracle_passed=True")
             ssim = r.get("visual_ssim_vs_before")
             if ssim is None or float(ssim) < 0.999:
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires visual_ssim_vs_before >= 0.999 (got {ssim})")
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires visual_ssim_vs_before >= 0.999 (got {ssim})")
             if r.get("audio_identical") is not True:
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires audio_identical=True")
-            if r.get("after_cl100k_tokens") is None or int(r["after_cl100k_tokens"]) >= int(r["before_cl100k_tokens"]):
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires token reduction")
-            if not r.get("after_output_sha256"):
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires after_output_sha256")
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires audio_identical=True")
+            if r.get("status") == "ok":
+                if r.get("after_cl100k_tokens") is None or int(r["after_cl100k_tokens"]) >= int(r["before_cl100k_tokens"]):
+                    errs.append(f"postprocess_c {src_id} ok requires token reduction")
+                else:
+                    exp_delta = round(
+                        (int(r["after_cl100k_tokens"]) - int(r["before_cl100k_tokens"]))
+                        / max(int(r["before_cl100k_tokens"]), 1)
+                        * 100.0,
+                        2,
+                    )
+                    if r.get("token_delta_pct") is None or abs(float(r["token_delta_pct"]) - exp_delta) > 0.05:
+                        errs.append(f"postprocess_c {src_id} token_delta_pct={r.get('token_delta_pct')} != {exp_delta}")
+            after_sha = r.get("after_output_sha256")
+            if not (isinstance(after_sha, str) and re.fullmatch(r"[a-f0-9]{64}", after_sha)):
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires valid 64-hex after_output_sha256")
             notes = str(r.get("notes") or "")
-            if "bwrap_unshare_net_nanolize_product_compare_rc=0" not in notes:
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires bwrap_unshare_net_nanolize_product_compare_rc=0 in notes")
-            if "equal=False" in notes or "verdict=False" in notes:
-                errs.append(f"postprocess_c {r.get('source_trial_id')} ok contradicts failing compare verdict in notes")
+            if not re.search(r"\bbwrap_unshare_net_nanolize_product_compare_rc=0\b", notes):
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires bwrap_unshare_net_nanolize_product_compare_rc=0 in notes")
+            if not re.search(r"\bequal=True\b", notes):
+                errs.append(f"postprocess_c {src_id} {r.get('status')} requires affirmative equal=True in notes")
+            if re.search(r"\b(equal=False|verdict=False)\b", notes):
+                errs.append(f"postprocess_c {src_id} {r.get('status')} contradicts failing compare verdict in notes")
+            if "oracle_failures=" in notes and "oracle_failures=[]" not in notes:
+                errs.append(f"postprocess_c {src_id} {r.get('status')} contradicts non-empty oracle_failures in notes")
     return errs
 
 

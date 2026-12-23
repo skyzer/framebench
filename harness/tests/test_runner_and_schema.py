@@ -589,15 +589,54 @@ def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> N
         wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = old_root, old_res, old_pil, old_out
 
     # Forged Track 5 Wave C status flip (failed -> ok despite rc=1 and SSIM 0.9961) must be rejected by web/build.py
-    forged_pilot = json.loads((REPO_ROOT / "pilots" / "2026-R1" / "track5").glob("*.json").__next__().read_text(encoding="utf-8"))
+    pilot_src_path = next((REPO_ROOT / "pilots" / "2026-R1" / "track5").glob("*.json"))
+    pilot_base = json.loads(pilot_src_path.read_text(encoding="utf-8"))
+    assert wb.validate_track5_pilot_semantics(pilot_base) == []
+
+    forged_pilot = json.loads(json.dumps(pilot_base))
     for r in forged_pilot["postprocess_c"]["runs"]:
         if r["status"] == "failed":
             r["status"] = "ok"
     assert wb.validate_track5_pilot_semantics(forged_pilot), "Forged failed->ok Condition C survived validate_track5_pilot_semantics!"
 
+    # Fable 5.2 round-3 Track 5 compiler mutations: failed source trial, missing equal=True, bwrap_isolated=False
+    mut_wrong_src = json.loads(json.dumps(pilot_base))
+    for r in mut_wrong_src["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["source_trial_id"] = "t5p-03-throughput-lattice__baseline_no_skill"
+    assert wb.validate_track5_pilot_semantics(mut_wrong_src), "Failed source trial survived Track 5 semantic validation!"
+
+    mut_no_equal = json.loads(json.dumps(pilot_base))
+    for r in mut_no_equal["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["notes"] = r["notes"].replace(" equal=True", "")
+    assert wb.validate_track5_pilot_semantics(mut_no_equal), "Missing equal=True survived Track 5 semantic validation!"
+
+    mut_no_bwrap = json.loads(json.dumps(pilot_base))
+    mut_no_bwrap["postprocess_c"]["bwrap_isolated"] = False
+    assert wb.validate_track5_pilot_semantics(mut_no_bwrap), "bwrap_isolated=False survived Track 5 semantic validation!"
+
+    # Verify web/build.py raises ValueError end-to-end on all three Track 5 pilot mutations
+    for tag, mutated in (
+        ("wrong_src", mut_wrong_src),
+        ("no_equal", mut_no_equal),
+        ("no_bwrap", mut_no_bwrap),
+    ):
+        pdir = tmp_path / f"pilot_check_{tag}"
+        (pdir / "results" / "2026-R1").mkdir(parents=True)
+        (pdir / "pilots" / "2026-R1" / "track5").mkdir(parents=True)
+        (pdir / "pilots" / "2026-R1" / "track5" / pilot_src_path.name).write_text(json.dumps(mutated), encoding="utf-8")
+        old_root, old_res, old_pil, old_out = wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON
+        try:
+            wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = pdir, pdir / "results", pdir / "pilots", pdir / "data.json"
+            with pytest.raises(ValueError, match="failed semantic validation"):
+                wb.build_web_data()
+        finally:
+            wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = old_root, old_res, old_pil, old_out
+
 
 def test_t5_condition_c_fails_closed_without_bwrap_or_on_equal_false(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fable 5.2 P0 regression: Condition C must NEVER return ok without ssh_host or when nanolize reports equal=false."""
+    """Fable 5.2 P0/P1 regression: Condition C actually renders out/final.mp4 and reaches bwrap compare; fails closed without ssh_host or on equal=false, passes on equal=true."""
     import harness.run_t5_pilot as t5p
 
     ex_dir = tmp_path / "ex"
@@ -607,19 +646,27 @@ def test_t5_condition_c_fails_closed_without_bwrap_or_on_equal_false(tmp_path: P
     before_v.write_bytes(b"MP4DATA")
     brief = {"brief_id": "b_test"}
 
+    def _fake_render(cmd, cwd=None, **kw):
+        out_mp4 = Path(cwd) / "out" / "final.mp4"
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        out_mp4.write_bytes(b"MP4DATA")
+        return {"returncode": 0, "timed_out": False, "elapsed_s": 0.1}
+
     monkeypatch.setattr(t5p, "_run_claude_trial", lambda *a, **kw: {"total_cost_usd": 0.01})
     monkeypatch.setattr(t5p, "count_project_source_metrics", lambda _w: {"source_files": 1, "source_lines": 10, "source_cl100k_tokens": 500})
-    monkeypatch.setattr(t5p, "run_timed_subprocess", lambda *a, **kw: {"returncode": 0, "timed_out": False, "elapsed_s": 0.1})
+    monkeypatch.setattr(t5p, "run_timed_subprocess", _fake_render)
     monkeypatch.setattr(t5p, "verify_pilot_video", lambda *a, **kw: {"passed": True, "failures": [], "strip_sha256": "a" * 64})
     monkeypatch.setattr(t5p, "compute_video_determinism", lambda *a, **kw: {"value": 1.0, "passed": True})
     monkeypatch.setattr(t5p, "sha256_file", lambda _p: "b" * 64)
+    monkeypatch.setattr(t5p, "_copy_clean_example", lambda *a, **kw: None)
+    monkeypatch.setattr(t5p, "_make_preview_mp4", lambda *a, **kw: None)
 
     class _FakePcm:
         returncode = 0
         stdout = b"PCM"
         stderr = b""
 
-    # Case 1: ssh_host=None -> MUST fail closed!
+    # Case 1: ssh_host=None -> MUST reach bwrap guard and fail closed with no_bwrap_host!
     orig_run = t5p.subprocess.run
     monkeypatch.setattr(t5p.subprocess, "run", lambda cmd, **kw: _FakePcm() if cmd[0] == "ffmpeg" else orig_run(cmd, **kw))
     r_none = t5p._run_condition_c_rewrite(
@@ -629,23 +676,32 @@ def test_t5_condition_c_fails_closed_without_bwrap_or_on_equal_false(tmp_path: P
         round_id="2026-R1", ssh_host=None,
     )
     assert r_none["status"] == "failed", f"Expected failed without ssh_host, got {r_none}"
+    assert "no_bwrap_host" in r_none["notes"], f"Did not reach bwrap check: {r_none['notes']}"
 
     # Case 2: ssh_host returns rc=0 with {"operation":"product_compare","equal":false} -> MUST fail closed!
-    class _FakeSshFalse:
-        returncode = 0
-        stdout = '{"schema_version": 1, "operation": "product_compare", "equal": false}'
-        stderr = ""
+    ssh_calls = []
 
-    def _fake_run(cmd, **kw):
-        if cmd[0] == "ffmpeg":
-            return _FakePcm()
-        if cmd[0] == "scp":
-            return _FakePcm()
-        if cmd[0] == "ssh":
-            return _FakeSshFalse()
-        return orig_run(cmd, **kw)
+    class _FakeSshRes:
+        def __init__(self, stdout: str):
+            self.returncode = 0
+            self.stdout = stdout
+            self.stderr = ""
 
-    monkeypatch.setattr(t5p.subprocess, "run", _fake_run)
+    def _make_fake_run(compare_stdout: str):
+        def _fake_run(cmd, **kw):
+            if cmd[0] in ("ffmpeg", "scp"):
+                return _FakePcm()
+            if cmd[0] == "ssh":
+                ssh_calls.append(cmd)
+                return _FakeSshRes(compare_stdout)
+            return orig_run(cmd, **kw)
+        return _fake_run
+
+    monkeypatch.setattr(
+        t5p.subprocess,
+        "run",
+        _make_fake_run('{"schema_version": 1, "operation": "product_compare", "equal": false}'),
+    )
     r_false = t5p._run_condition_c_rewrite(
         src_example_dir=ex_dir, brief=brief, source_trial_id="t1", before_video=before_v,
         before_tokens=1000, model_id="claude-sonnet-4-6", nanolize_commit="78fb8667",
@@ -653,6 +709,25 @@ def test_t5_condition_c_fails_closed_without_bwrap_or_on_equal_false(tmp_path: P
         round_id="2026-R1", ssh_host="fakehost",
     )
     assert r_false["status"] == "failed", f"Expected failed on equal=false, got {r_false}"
+    assert "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=False" in r_false["notes"], f"Unexpected notes: {r_false['notes']}"
+    assert len(ssh_calls) >= 2, "Expected SSH remote bwrap compare calls"
+
+    # Case 3: positive control — ssh_host returns rc=0 with {"operation":"product_compare","equal":true} -> MUST pass!
+    ssh_calls.clear()
+    monkeypatch.setattr(
+        t5p.subprocess,
+        "run",
+        _make_fake_run('{"schema_version": 1, "operation": "product_compare", "equal": true}'),
+    )
+    r_true = t5p._run_condition_c_rewrite(
+        src_example_dir=ex_dir, brief=brief, source_trial_id="t1", before_video=before_v,
+        before_tokens=1000, model_id="claude-sonnet-4-6", nanolize_commit="78fb8667",
+        strip_dir=tmp_path / "strips", strip_base_url="https://assets.framebench.ai",
+        round_id="2026-R1", ssh_host="fakehost",
+    )
+    assert r_true["status"] == "ok", f"Expected ok on equal=true, got {r_true}"
+    assert "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True" in r_true["notes"], f"Unexpected notes: {r_true['notes']}"
+    assert len(ssh_calls) >= 2
 
 
 def test_t3d_cli_failure_and_timeout_do_not_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
