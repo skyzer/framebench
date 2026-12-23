@@ -102,6 +102,7 @@ def run_timed_subprocess(
     popen_kwargs: dict[str, Any] = {
         "cwd": cwd,
         "env": env,
+        "stdin": subprocess.DEVNULL,
         "stdout": subprocess.PIPE,
         "stderr": subprocess.PIPE,
     }

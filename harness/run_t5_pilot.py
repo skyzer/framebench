@@ -267,9 +267,13 @@ def _run_condition_c_rewrite(
         else:
             status = "ok"
 
-        # Save clean rewritten example alongside A/B examples
+        # Save clean rewritten example + preview MP4 alongside A/B examples
         if status == "ok":
             _copy_clean_example(work, REPO_ROOT / "examples" / "t5-pilot" / brief["brief_id"] / "cond-c-nanolized")
+            _make_preview_mp4(
+                cand_copy,
+                REPO_ROOT / "web" / "assets" / "videos" / f"t5_pilot_{brief['brief_id']}_cond-c-nanolized_v1.mp4",
+            )
 
         return {
             "source_trial_id": source_trial_id,
@@ -328,6 +332,8 @@ def main() -> int:
             try:
                 if cond_id == "with_nano_code2video":
                     full_prompt = (
+                        "Work strictly in the current empty directory using only Python (numpy, Pillow, scipy) and ffmpeg, "
+                        "and use only relative paths inside the project.\n"
                         "Follow the `nano-code2video` skill instructions below strictly, with ONE explicit benchmark override: "
                         "**use 48000 Hz stereo audio (not 44100 Hz)** to satisfy the brief's exact audio spec.\n\n"
                         "=== nano-code2video/SKILL.md ===\n"
@@ -341,7 +347,8 @@ def main() -> int:
                     )
                 else:
                     full_prompt = (
-                        "Work strictly in the current empty directory using only Python (numpy, Pillow, scipy) and ffmpeg.\n\n"
+                        "Work strictly in the current empty directory using only Python (numpy, Pillow, scipy) and ffmpeg, "
+                        "and use only relative paths inside the project.\n\n"
                         "=== TASK BRIEF ===\n"
                         f"{brief['prompt']}"
                     )
