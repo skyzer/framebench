@@ -318,8 +318,9 @@ def _run_cli_candidate(
             slope = compute_steady_slope(short_f, short_render_stats["median"], long_f, render_only_stats["median"], status="noisy_invalid")
 
         valid_expected = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
-        all_gated = (len(all_evals) == valid_expected) and (valid_expected > 0) and all(e["passed"] for e in all_evals)
-        parity_passed = bool(rep_eval and rep_eval["passed"] and all_gated and det["passed"])
+        all_gated = (len(all_evals) == valid_expected) and (valid_expected > 0)
+        all_passed = all_gated and all(e["passed"] for e in all_evals)
+        parity_passed = bool(rep_eval and rep_eval["passed"] and all_passed and det["passed"])
 
         strip_sha = None
         strip_url = None
@@ -699,8 +700,9 @@ sc.cycles.device = "GPU";
             slope = compute_steady_slope(short_f, short_render_stats["median"], long_f, render_only_stats["median"], status="noisy_invalid")
 
         valid_expected = sum(1 for r in (cold_runs + warm_runs + short_runs) if r["valid"])
-        all_gated = (len(all_evals) == valid_expected) and (valid_expected > 0) and all(e["passed"] for e in all_evals)
-        parity_passed = bool(rep_eval and rep_eval["passed"] and all_gated and det["passed"])
+        all_gated = (len(all_evals) == valid_expected) and (valid_expected > 0)
+        all_passed = all_gated and all(e["passed"] for e in all_evals)
+        parity_passed = bool(rep_eval and rep_eval["passed"] and all_passed and det["passed"])
 
         strip_sha = None
         strip_url = None
