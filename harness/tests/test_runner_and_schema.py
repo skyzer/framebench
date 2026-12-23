@@ -616,11 +616,64 @@ def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> N
     mut_no_bwrap["postprocess_c"]["bwrap_isolated"] = False
     assert wb.validate_track5_pilot_semantics(mut_no_bwrap), "bwrap_isolated=False survived Track 5 semantic validation!"
 
-    # Verify web/build.py raises ValueError end-to-end on all three Track 5 pilot mutations
+    # Fable 5.2 round-4 adversarial Track 5 mutations (exact verification grammar + unchanged token arithmetic)
+    mut_missing_oracle = json.loads(json.dumps(pilot_base))
+    for r in mut_missing_oracle["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["notes"] = "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True"
+    mut_mixed_oracle = json.loads(json.dumps(pilot_base))
+    for r in mut_mixed_oracle["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["notes"] = "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True; oracle_failures=[]; oracle_failures=['audio_check_failed']"
+    mut_rc_conflict = json.loads(json.dumps(pilot_base))
+    for r in mut_rc_conflict["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["notes"] = "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True; oracle_failures=[]; bwrap_unshare_net_nanolize_product_compare_rc=1"
+    mut_unch_missing_oracle = json.loads(json.dumps(pilot_base))
+    for r in mut_unch_missing_oracle["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["status"] = "unchanged"
+            r["after_cl100k_tokens"] = r["before_cl100k_tokens"]
+            r["token_delta_pct"] = 0.0
+            r["notes"] = "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True"
+    mut_unch_bad_delta = json.loads(json.dumps(pilot_base))
+    for r in mut_unch_bad_delta["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["status"] = "unchanged"
+            r["after_cl100k_tokens"] = r["before_cl100k_tokens"]
+            r["token_delta_pct"] = -15.0
+    mut_unch_missing_after = json.loads(json.dumps(pilot_base))
+    for r in mut_unch_missing_after["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["status"] = "unchanged"
+            r["after_cl100k_tokens"] = None
+            r["token_delta_pct"] = None
+    mut_unch_shrink = json.loads(json.dumps(pilot_base))
+    for r in mut_unch_shrink["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["status"] = "unchanged"  # after < before contradicts unchanged status
+
+    # Positive control for valid unchanged record
+    valid_unch = json.loads(json.dumps(pilot_base))
+    for r in valid_unch["postprocess_c"]["runs"]:
+        if r["status"] == "ok":
+            r["status"] = "unchanged"
+            r["after_cl100k_tokens"] = r["before_cl100k_tokens"]
+            r["token_delta_pct"] = 0.0
+    assert wb.validate_track5_pilot_semantics(valid_unch) == []
+
+    # Verify web/build.py raises ValueError end-to-end on all ten Track 5 pilot mutations
     for tag, mutated in (
         ("wrong_src", mut_wrong_src),
         ("no_equal", mut_no_equal),
         ("no_bwrap", mut_no_bwrap),
+        ("missing_oracle", mut_missing_oracle),
+        ("mixed_oracle", mut_mixed_oracle),
+        ("rc_conflict", mut_rc_conflict),
+        ("unch_missing_oracle", mut_unch_missing_oracle),
+        ("unch_bad_delta", mut_unch_bad_delta),
+        ("unch_missing_after", mut_unch_missing_after),
+        ("unch_shrink", mut_unch_shrink),
     ):
         pdir = tmp_path / f"pilot_check_{tag}"
         (pdir / "results" / "2026-R1").mkdir(parents=True)
