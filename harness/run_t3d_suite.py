@@ -332,7 +332,12 @@ def _run_cli_candidate(
 
         if fatal is not None:
             status = fatal
-            fail_reason = f"fatal_{fatal}"
+            if "reload_digest_mismatch" in last_ba_err:
+                fail_reason = "baku_invalid_state_reload_digest_mismatch:SceneCompositorEffect.system_properties"
+            elif last_ba_err:
+                fail_reason = f"fatal_{fatal}:baku_cli_error"
+            else:
+                fail_reason = f"fatal_{fatal}"
         elif not parity_passed:
             status = "parity_fail"
             fail_reason = "failed_calibrated_t3d_parity_or_determinism"
@@ -497,8 +502,11 @@ sc.cycles.device = "GPU";
         rt_dir.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
         env["BAKU_RUNTIME_DIR"] = str(rt_dir)
+        env["BAKU_GPU_SLOTS"] = "0"
+        env["BAKU_GPU_MIN_FREE_MIB"] = "0"
+        env["BAKU_TASKS"] = "false"
         setup_file = tmp / "setup_t3d.js"
-        setup_file.write_text(setup_js, encoding="utf-8")
+        setup_file.write_text(setup_js + "\nreturn { ok: true };\n", encoding="utf-8")
 
         peak_daemon_rss = 0.0
         peak_vram: float | None = None
@@ -528,8 +536,10 @@ sc.cycles.device = "GPU";
         det_mp4_b: Path | None = None
         warm_sess = "fb-t3d-warm"
 
+        last_ba_err = ""
         try:
             def _cold_fn(idx: int) -> dict[str, Any]:
+                nonlocal last_ba_err
                 sess = f"fb-t3d-cold-{idx}"
                 odir = tmp / f"cold_{idx}"
                 odir.mkdir(parents=True, exist_ok=True)
@@ -539,14 +549,25 @@ sc.cycles.device = "GPU";
                 timed_out = False
                 try:
                     for step_args in (
-                        ["session.open", "--file", str(blend_path)],
-                        ["config.set", "--cycles_device", backend, "--apply_engine", "false"],
-                        ["script.exec", "--file", str(setup_file)],
-                        ["render.sequence", "--start", str(fstart), "--end", str(fstart + long_f - 1), "--out_dir", str(odir)],
+                        ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"],
+                        ["session.open", "--path", str(blend_path.resolve())],
+                        ["script.run", "--path", str(setup_file)],
+                        [
+                            "render.sequence",
+                            "--out_dir", str(odir),
+                            "--frame_start", str(fstart),
+                            "--frame_end", str(fstart + long_f - 1),
+                            "--chunk_size", str(long_f),
+                            "--samples", str(samples),
+                            "--width", str(spec["width"]),
+                            "--height", str(spec["height"]),
+                            "--device", "GPU",
+                        ],
                     ):
                         p = _run_ba(sess, step_args, env, timeout_s=600.0)
                         if p.returncode != 0:
                             rc = p.returncode
+                            last_ba_err = ((p.stdout or "") + " " + (p.stderr or "")).strip()[:280]
                             break
                 except subprocess.TimeoutExpired:
                     timed_out = True
@@ -586,14 +607,25 @@ sc.cycles.device = "GPU";
             if fatal is None:
                 try:
                     for step_args in (
-                        ["session.open", "--file", str(blend_path)],
-                        ["config.set", "--cycles_device", backend, "--apply_engine", "false"],
-                        ["script.exec", "--file", str(setup_file)],
-                        ["render.sequence", "--start", str(fstart), "--end", str(fstart + short_f - 1), "--out_dir", str(tmp / "warmup")],
+                        ["config.set", "--cycles_device", backend, "--apply_engine", "false", "--gpu_slots", "0", "--gpu_min_free_mib", "0"],
+                        ["session.open", "--path", str(blend_path.resolve())],
+                        ["script.run", "--path", str(setup_file)],
+                        [
+                            "render.sequence",
+                            "--out_dir", str(tmp / "warmup"),
+                            "--frame_start", str(fstart),
+                            "--frame_end", str(fstart + short_f - 1),
+                            "--chunk_size", str(short_f),
+                            "--samples", str(samples),
+                            "--width", str(spec["width"]),
+                            "--height", str(spec["height"]),
+                            "--device", "GPU",
+                        ],
                     ):
                         p = _run_ba(warm_sess, step_args, env, timeout_s=600.0)
                         if p.returncode != 0:
                             fatal = "dnf"
+                            last_ba_err = ((p.stdout or "") + " " + (p.stderr or "")).strip()[:280]
                             break
                 except subprocess.TimeoutExpired:
                     fatal = "timeout"
@@ -603,7 +635,17 @@ sc.cycles.device = "GPU";
                 odir = tmp / f"warm_{idx}"
                 odir.mkdir(parents=True, exist_ok=True)
                 res = run_timed_subprocess(
-                    [ba_bin, "--session", warm_sess, "render.sequence", "--start", str(fstart), "--end", str(fstart + long_f - 1), "--out_dir", str(odir)],
+                    [
+                        ba_bin, "--session", warm_sess, "render.sequence",
+                        "--out_dir", str(odir),
+                        "--frame_start", str(fstart),
+                        "--frame_end", str(fstart + long_f - 1),
+                        "--chunk_size", str(long_f),
+                        "--samples", str(samples),
+                        "--width", str(spec["width"]),
+                        "--height", str(spec["height"]),
+                        "--device", "GPU",
+                    ],
                     env=env, timeout_s=600.0,
                 )
                 enc_s = 0.0
@@ -643,7 +685,17 @@ sc.cycles.device = "GPU";
                 odir = tmp / f"short_{idx}"
                 odir.mkdir(parents=True, exist_ok=True)
                 res = run_timed_subprocess(
-                    [ba_bin, "--session", warm_sess, "render.sequence", "--start", str(fstart), "--end", str(fstart + short_f - 1), "--out_dir", str(odir)],
+                    [
+                        ba_bin, "--session", warm_sess, "render.sequence",
+                        "--out_dir", str(odir),
+                        "--frame_start", str(fstart),
+                        "--frame_end", str(fstart + short_f - 1),
+                        "--chunk_size", str(short_f),
+                        "--samples", str(samples),
+                        "--width", str(spec["width"]),
+                        "--height", str(spec["height"]),
+                        "--device", "GPU",
+                    ],
                     env=env, timeout_s=600.0,
                 )
                 enc_s = 0.0
@@ -714,7 +766,12 @@ sc.cycles.device = "GPU";
 
         if fatal is not None:
             status = fatal
-            fail_reason = f"fatal_{fatal}"
+            if "reload_digest_mismatch" in last_ba_err:
+                fail_reason = "baku_invalid_state_reload_digest_mismatch:SceneCompositorEffect.system_properties"
+            elif last_ba_err:
+                fail_reason = f"fatal_{fatal}:baku_cli_error"
+            else:
+                fail_reason = f"fatal_{fatal}"
         elif not parity_passed:
             status = "parity_fail"
             fail_reason = "failed_calibrated_t3d_parity_or_determinism"
