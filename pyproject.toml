@@ -1,18 +1,20 @@
 [project]
 name = "framebench"
-version = "0.3.0"
+version = "0.3.1"
 description = "Open, vendor-neutral benchmark harness for deterministic video, motion, CAD, and 3D rendering engines."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
     "jsonschema>=4.23.0",
+    "moderngl>=5.13.0",
     "numpy>=2.0.0",
     "pillow>=11.0.0",
     "pyyaml>=6.0.2",
     "rtree>=1.3.0",
     "scikit-image>=0.24.0",
     "scipy>=1.14.0",
+    "tiktoken>=0.12.0",
     "trimesh>=4.5.0",
     "uharfbuzz>=0.50.0",
 ]

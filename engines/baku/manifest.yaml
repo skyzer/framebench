@@ -8,6 +8,7 @@ upstream_ref: "https://github.com/anomalyco/baku"
 release_date_utc: "2026-12-01T00:00:00Z"
 tracks:
   - t3-c-galleon-ocean-world
+  - t3-d-relay-station
 variants:
   - id: optix-pt-undenoised-warm-daemon-64spp
     flags: ["in-process-blender-5.3-daemon", "--cycles_device=OPTIX", "--samples=64", "AgX-Punchy", "denoise=off", "chunk_size=18"]

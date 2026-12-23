@@ -111,9 +111,33 @@ def verify_remote_strips() -> tuple[int, list[str]]:
         url = p.get("strip_url")
         sha = p.get("strip_sha256")
         if url:
-            tasks.append((r["path"], url, sha or ""))
+            if not sha:
+                errors.append(f"{r['path']}: missing strip_sha256 for {url}")
+            else:
+                tasks.append((r["path"], url, sha))
         elif r.get("outcome", {}).get("status") not in ("dnf", "timeout"):
             errors.append(f"{r['path']}: missing strip_url on non-crash receipt")
+
+    # Verify Track 5 unranked pilot audit strips when present (strictly isolated from deterministic results)
+    t5 = data.get("track5_pilot")
+    if isinstance(t5, dict):
+        for tr in t5.get("authoring_ab", {}).get("trials", []):
+            url, sha = tr.get("strip_url"), tr.get("strip_sha256")
+            if url:
+                if not sha:
+                    errors.append(f"track5_pilot/{tr.get('trial_id')}: missing strip_sha256 for {url}")
+                else:
+                    tasks.append((f"track5_pilot/{tr.get('trial_id')}", url, sha))
+            elif tr.get("passed_oracle"):
+                errors.append(f"track5_pilot/{tr.get('trial_id')}: missing strip_url on passing pilot trial")
+        for pr in t5.get("postprocess_c", {}).get("runs", []):
+            url, sha = pr.get("strip_url"), pr.get("strip_sha256")
+            if url:
+                if not sha:
+                    errors.append(f"track5_pilot/post/{pr.get('source_trial_id')}: missing strip_sha256 for {url}")
+                else:
+                    tasks.append((f"track5_pilot/post/{pr.get('source_trial_id')}", url, sha))
+
     with ThreadPoolExecutor(max_workers=8) as pool:
         for err in pool.map(_check_one_strip, tasks):
             if err:

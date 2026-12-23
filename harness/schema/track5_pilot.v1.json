@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://framebench.ai/schemas/track5_pilot.v1.json",
+  "title": "FrameBench Track 5 Unranked Methods Pilot Receipt v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pilot_id",
+    "round_id",
+    "rfc_ref",
+    "pilot_status",
+    "disclaimer",
+    "harness_version",
+    "harness_commit",
+    "timestamp_utc",
+    "environment",
+    "brief_corpus",
+    "authoring_ab",
+    "postprocess_c"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "pilot_id": { "type": "string", "minLength": 2 },
+    "round_id": { "type": "string", "pattern": "^[0-9]{4}-R[0-9]+$" },
+    "rfc_ref": { "const": "RFC-001" },
+    "pilot_status": { "const": "unranked_methods_pilot" },
+    "disclaimer": { "type": "string", "minLength": 20 },
+    "harness_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "harness_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "timestamp_utc": { "type": "string", "format": "date-time" },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_cli", "agent_cli_version", "model_id", "skill_repo", "skill_commit", "skill_spdx", "offline_enforced", "target_stack", "host_os", "host_arch"],
+      "properties": {
+        "agent_cli": { "type": "string" },
+        "agent_cli_version": { "type": "string" },
+        "model_id": { "type": "string" },
+        "skill_repo": { "type": "string", "format": "uri" },
+        "skill_commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "skill_spdx": { "type": "string" },
+        "offline_enforced": { "type": "boolean" },
+        "target_stack": { "type": "string" },
+        "host_os": { "type": "string" },
+        "host_arch": { "enum": ["x86_64", "arm64"] }
+      }
+    },
+    "brief_corpus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seed_sha256", "retired_from_official_t5", "brief_count", "briefs"],
+      "properties": {
+        "seed_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "retired_from_official_t5": { "const": true },
+        "brief_count": { "type": "integer", "minimum": 1 },
+        "briefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["brief_id", "title", "width", "height", "fps", "duration_s", "audio_sample_rate_hz", "oracle_checks"],
+            "properties": {
+              "brief_id": { "type": "string" },
+              "title": { "type": "string" },
+              "width": { "type": "integer" },
+              "height": { "type": "integer" },
+              "fps": { "type": "integer" },
+              "duration_s": { "type": "number" },
+              "audio_sample_rate_hz": { "type": "integer" },
+              "oracle_checks": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "authoring_ab": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_randomized", "conditions", "trials"],
+      "properties": {
+        "order_randomized": { "type": "boolean" },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "condition_id", "label", "trials_total", "trials_passed",
+              "pass_rate_wilson_95", "median_wall_s", "median_source_cl100k_tokens",
+              "median_agent_total_tokens", "median_usd"
+            ],
+            "properties": {
+              "condition_id": { "type": "string" },
+              "label": { "type": "string" },
+              "trials_total": { "type": "integer", "minimum": 1 },
+              "trials_passed": { "type": "integer", "minimum": 0 },
+              "pass_rate_wilson_95": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number", "minimum": 0, "maximum": 1 }
+              },
+              "median_wall_s": { "type": ["number", "null"] },
+              "median_source_cl100k_tokens": { "type": ["number", "null"] },
+              "median_agent_total_tokens": { "type": ["number", "null"] },
+              "median_usd": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "trials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "trial_id", "brief_id", "condition_id", "execution_order",
+              "passed_oracle", "oracle_failures", "determinism_ssim",
+              "wall_s", "render_s", "source_files", "source_lines", "source_cl100k_tokens",
+              "agent_turns", "agent_input_tokens", "agent_output_tokens",
+              "agent_cache_read_tokens", "agent_cache_create_tokens", "estimated_usd",
+              "output_sha256", "strip_sha256", "strip_url", "example_path", "preview_video"
+            ],
+            "properties": {
+              "trial_id": { "type": "string" },
+              "brief_id": { "type": "string" },
+              "condition_id": { "type": "string" },
+              "execution_order": { "type": "integer", "minimum": 1 },
+              "passed_oracle": { "type": "boolean" },
+              "oracle_failures": { "type": "array", "items": { "type": "string" } },
+              "determinism_ssim": { "type": ["number", "null"] },
+              "wall_s": { "type": "number", "minimum": 0 },
+              "render_s": { "type": ["number", "null"], "minimum": 0 },
+              "source_files": { "type": "integer", "minimum": 0 },
+              "source_lines": { "type": "integer", "minimum": 0 },
+              "source_cl100k_tokens": { "type": "integer", "minimum": 0 },
+              "agent_turns": { "type": ["integer", "null"], "minimum": 0 },
+              "agent_input_tokens": { "type": ["integer", "null"], "minimum": 0 },
+              "agent_output_tokens": { "type": ["integer", "null"], "minimum": 0 },
+              "agent_cache_read_tokens": { "type": ["integer", "null"], "minimum": 0 },
+              "agent_cache_create_tokens": { "type": ["integer", "null"], "minimum": 0 },
+              "estimated_usd": { "type": ["number", "null"], "minimum": 0 },
+              "output_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "strip_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "strip_url": { "type": ["string", "null"], "format": "uri" },
+              "example_path": { "type": ["string", "null"] },
+              "preview_video": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "postprocess_c": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "tool_version", "tool_commit", "acceptance_mode", "bwrap_isolated", "runs"],
+      "properties": {
+        "tool_name": { "type": "string" },
+        "tool_version": { "type": "string" },
+        "tool_commit": { "type": "string" },
+        "acceptance_mode": { "type": "string" },
+        "bwrap_isolated": { "type": "boolean" },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_trial_id", "brief_id", "status", "before_cl100k_tokens",
+              "after_cl100k_tokens", "token_delta_pct", "wall_s", "estimated_usd",
+              "independent_oracle_passed", "visual_ssim_vs_before", "audio_identical",
+              "notes", "strip_sha256", "strip_url"
+            ],
+            "properties": {
+              "source_trial_id": { "type": "string" },
+              "brief_id": { "type": "string" },
+              "status": { "enum": ["ok", "unchanged", "failed", "skipped"] },
+              "before_cl100k_tokens": { "type": "integer", "minimum": 0 },
+              "after_cl100k_tokens": { "type": ["integer", "null"], "minimum": 0 },
+              "token_delta_pct": { "type": ["number", "null"] },
+              "wall_s": { "type": "number", "minimum": 0 },
+              "estimated_usd": { "type": ["number", "null"], "minimum": 0 },
+              "independent_oracle_passed": { "type": "boolean" },
+              "visual_ssim_vs_before": { "type": ["number", "null"] },
+              "audio_identical": { "type": ["boolean", "null"] },
+              "notes": { "type": "string" },
+              "strip_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "strip_url": { "type": ["string", "null"], "format": "uri" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

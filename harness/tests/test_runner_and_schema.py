@@ -474,3 +474,103 @@ def test_every_result_receipt_has_matching_engine_manifest() -> None:
         spec_id = d["spec_id"]
         assert ename in manifests, f"Missing engines/{ename}/manifest.yaml for {rp}"
         assert spec_id in manifests[ename].get("tracks", []), f"Spec {spec_id} not declared in engines/{ename}/manifest.yaml"
+
+
+def test_process_group_timeout_kills_grandchild_holding_stdout() -> None:
+    """Fable 5.2 P0 fix: timeout must kill full process group so leaked grandchildren cannot hang communicate()."""
+    import sys
+    import time
+    from harness.runner import run_timed_subprocess
+
+    t0 = time.perf_counter()
+    res = run_timed_subprocess(
+        [sys.executable, "-c", "import subprocess, time; subprocess.Popen(['sleep', '60']); time.sleep(60)"],
+        timeout_s=0.4,
+    )
+    dt = time.perf_counter() - t0
+    assert res["timed_out"] is True
+    assert dt < 4.0, f"Grandchild leaked stdout pipe and delayed timeout return ({dt:.2f}s)"
+
+
+def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> None:
+    """Fable 5.2 check: schema-valid but semantically contradictory PASS receipts must be rejected."""
+    bad_ok = _sample_result()
+    bad_ok["parity"]["passed"] = False
+    bad_ok["outcome"]["status"] = "ok"
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(bad_ok, tmp_path)
+
+    empty_metrics = _sample_result()
+    empty_metrics["parity"]["metrics"] = []
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(empty_metrics, tmp_path)
+
+
+def test_scrubber_covers_js_ts_jsonl_and_host_aliases(tmp_path: Path) -> None:
+    """Fable 5.2 check: scrubber must scan .mjs/.cjs/.ts/.jsonl and catch private host aliases."""
+    f = tmp_path / "runner.mjs"
+    f.write_text('const host = "' + "mac-" + "studio-256" + '";\n', encoding="utf-8")
+    findings = scan_paths([f])
+    assert any("private_host_alias" in x for x in findings)
+
+
+def test_track5_pilot_schema_and_build_isolation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fable 5.2 P0 fix: Track 5 pilots validate strictly under track5_pilot.v1.json and stay out of results/."""
+    import jsonschema
+    import web.build as wb
+
+    schema = json.loads((REPO_ROOT / "harness" / "schema" / "track5_pilot.v1.json").read_text(encoding="utf-8"))
+    sample_pilot = {
+        "schema_version": "1.0",
+        "pilot_id": "t5-pilot-test",
+        "round_id": "2026-R1",
+        "rfc_ref": "RFC-001",
+        "pilot_status": "unranked_methods_pilot",
+        "disclaimer": "Unranked RFC-001 methods pilot (N=3 retired briefs; no winners).",
+        "harness_version": "0.3.1",
+        "harness_commit": "a" * 40,
+        "timestamp_utc": "2026-12-23T16:00:00Z",
+        "environment": {
+            "agent_cli": "claude",
+            "agent_cli_version": "2.1.0",
+            "model_id": "claude-sonnet-4-6",
+            "skill_repo": "https://github.com/NVlabs/nanolize",
+            "skill_commit": "78fb8667",
+            "skill_spdx": "Apache-2.0",
+            "offline_enforced": True,
+            "target_stack": "python2d_numpy_pillow_ffmpeg",
+            "host_os": "macos",
+            "host_arch": "arm64",
+        },
+        "brief_corpus": {
+            "seed_sha256": "b" * 64,
+            "retired_from_official_t5": True,
+            "brief_count": 1,
+            "briefs": [{
+                "brief_id": "b1", "title": "T", "width": 1280, "height": 720,
+                "fps": 30, "duration_s": 8.0, "audio_sample_rate_hz": 48000,
+                "oracle_checks": ["exact_1280x720_30fps_240f"],
+            }],
+        },
+        "authoring_ab": {"order_randomized": True, "conditions": [], "trials": []},
+        "postprocess_c": {
+            "tool_name": "nanolize", "tool_version": "1.1", "tool_commit": "78fb8667",
+            "acceptance_mode": "visual_plus_independent_oracle", "bwrap_isolated": True, "runs": [],
+        },
+    }
+    jsonschema.Draft202012Validator(schema).validate(sample_pilot)
+
+    pilots_dir = tmp_path / "pilots" / "2026-R1" / "track5"
+    pilots_dir.mkdir(parents=True)
+    (pilots_dir / "pilot.json").write_text(json.dumps(sample_pilot), encoding="utf-8")
+    (tmp_path / "results").mkdir(parents=True)
+    out_json = tmp_path / "data.json"
+    monkeypatch.setattr(wb, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(wb, "RESULTS_ROOT", tmp_path / "results")
+    monkeypatch.setattr(wb, "PILOTS_ROOT", tmp_path / "pilots")
+    monkeypatch.setattr(wb, "OUT_JSON", out_json)
+    payload = wb.build_web_data()
+    assert payload["total_results"] == 0
+    assert payload["official_count"] == 0
+    assert payload["draft_count"] == 0
+    assert payload["track5_pilot"]["pilot_id"] == "t5-pilot-test"

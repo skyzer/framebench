@@ -120,6 +120,51 @@ def _run_engine_once(
     hyperframes_bin: str | None = None,
     purge_cold_cache: bool = False,
 ) -> dict[str, Any]:
+    if engine_key in ("moderngl", "moderngl-egl"):
+        import platform as _plat
+        import moderngl as _mgl
+
+        mgl_ver = getattr(_mgl, "__version__", "5.13.0")
+        is_egl = (engine_key == "moderngl-egl") or (_plat.system().lower() == "linux")
+        variant = "glsl330-egl-canonical-x264" if is_egl else "glsl330-opengl-canonical-x264"
+        backend_flag = "egl" if is_egl else "auto"
+        gl_flags = [
+            "--backend", backend_flag, "glsl=330", "separable-gaussian-sigma12",
+            "harfbuzz-atlas", "crf=18", "preset=medium", "bt709",
+        ]
+        try:
+            ctx = _mgl.create_standalone_context(backend="egl") if is_egl else _mgl.create_standalone_context()
+            try:
+                renderer_s = str(ctx.info.get("GL_RENDERER", "")).strip()
+                ver_s = str(ctx.info.get("GL_VERSION", "")).strip()
+                if renderer_s:
+                    gl_flags.append(f"gl_renderer={renderer_s}")
+                if ver_s:
+                    gl_flags.append(f"gl_version={ver_s}")
+            finally:
+                ctx.release()
+        except Exception:
+            pass
+        return {
+            "meta": {
+                "name": "moderngl",
+                "variant": variant,
+                "version": mgl_ver,
+                "latest_upstream_version": mgl_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/moderngl/moderngl",
+                "release_date_utc": None,
+                "spdx": "MIT",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": gl_flags,
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(REPO_ROOT / "uv.lock") if (REPO_ROOT / "uv.lock").exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": round(_dir_size_mb(Path(_mgl.__file__).resolve().parent), 2),
+            "build_s": 0.0,
+        }
     if engine_key == "ffmpeg-floor":
         assert ref_mkv_for_floor is not None
         if mode == "ffv1":
@@ -268,6 +313,30 @@ def _run_engine_once(
         if out_path.exists():
             out_path.unlink()
         return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
+
+    if engine_key in ("moderngl", "moderngl-egl"):
+        backend = "egl" if engine_key == "moderngl-egl" else "auto"
+        cmd = [
+            sys.executable,
+            str(REPO_ROOT / "engines" / "moderngl" / "render_t1a.py"),
+            "--spec",
+            str(spec_path),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--frames",
+            str(num_frames),
+            "--mode",
+            mode,
+            "--backend",
+            backend,
+            "--out",
+            str(out_path),
+        ]
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
 
     raise ValueError(f"Unsupported engine_key: {engine_key}")
 
@@ -424,6 +493,51 @@ def _engine_metadata(
             },
             "install_size_mb": _dir_size_mb(hf_root / "node_modules"),
             "build_s": round(build_s, 3),
+        }
+    if engine_key in ("moderngl", "moderngl-egl"):
+        import platform as _plat
+        import moderngl as _mgl
+
+        mgl_ver = getattr(_mgl, "__version__", "5.13.0")
+        is_egl = (engine_key == "moderngl-egl") or (_plat.system().lower() == "linux")
+        variant = "glsl330-egl-canonical-x264" if is_egl else "glsl330-opengl-canonical-x264"
+        backend_flag = "egl" if is_egl else "auto"
+        gl_flags = [
+            "--backend", backend_flag, "glsl=330", "separable-gaussian-sigma12",
+            "harfbuzz-atlas", "crf=18", "preset=medium", "bt709",
+        ]
+        try:
+            ctx = _mgl.create_standalone_context(backend="egl") if is_egl else _mgl.create_standalone_context()
+            try:
+                renderer_s = str(ctx.info.get("GL_RENDERER", "")).strip()
+                ver_s = str(ctx.info.get("GL_VERSION", "")).strip()
+                if renderer_s:
+                    gl_flags.append(f"gl_renderer={renderer_s}")
+                if ver_s:
+                    gl_flags.append(f"gl_version={ver_s}")
+            finally:
+                ctx.release()
+        except Exception:
+            pass
+        return {
+            "meta": {
+                "name": "moderngl",
+                "variant": variant,
+                "version": mgl_ver,
+                "latest_upstream_version": mgl_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/moderngl/moderngl",
+                "release_date_utc": None,
+                "spdx": "MIT",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": gl_flags,
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(REPO_ROOT / "uv.lock") if (REPO_ROOT / "uv.lock").exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": round(_dir_size_mb(Path(_mgl.__file__).resolve().parent), 2),
+            "build_s": 0.0,
         }
     if engine_key == "ffmpeg-floor":
         ff_ver = run_timed_subprocess(["ffmpeg", "-version"])["stdout"].splitlines()[0].split()[2]

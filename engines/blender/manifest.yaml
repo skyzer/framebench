@@ -12,8 +12,13 @@ tracks:
   - t3-a-pbr-studio-still
   - t3-b-pbr-orbit-anim
   - t3-c-galleon-ocean-world
+  - t3-d-relay-station
 variants:
   - id: cycles-optix-pt-undenoised
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-source-built"]
+  - id: cycles-cuda-pt-undenoised
     flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-source-built"]
@@ -25,4 +30,24 @@ variants:
     flags: ["-b", "--factory-startup", "--python-exit-code", "1"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-source-built"]
+  - id: optix-pt-undenoised-64spp
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1", "--backend", "OPTIX", "--samples", "64"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: cuda-pt-undenoised-64spp
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1", "--backend", "CUDA", "--samples", "64"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: metal-pt-undenoised-64spp
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1", "--backend", "METAL", "--samples", "64"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: optix-pt-undenoised-b45-upstream-64spp
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1", "--backend", "OPTIX", "--samples", "64", "subtrack=pt-undenoised-b45-upstream"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: cuda-pt-undenoised-b45-upstream-64spp
+    flags: ["-b", "--factory-startup", "--python-exit-code", "1", "--backend", "CUDA", "--samples", "64", "subtrack=pt-undenoised-b45-upstream"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
 cache_paths: []

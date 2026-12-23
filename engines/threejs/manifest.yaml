@@ -13,4 +13,8 @@ variants:
     flags: ["--use-gl=angle", "--use-angle=metal", "WebGLRenderer", "PCFShadowMap", "2048px", "AgX", "rt=off", "no-reflection-pass"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: webgl2-nanolize-pipe
+    flags: ["--use-gl=angle", "--use-angle=metal", "--js-flags=--expose-gc", "gl.readPixels", "ping-pong-blob-http-ffv1", "WebGLRenderer", "PCFShadowMap", "2048px", "AgX", "rt=off", "no-reflection-pass"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
 cache_paths: []

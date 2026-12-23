@@ -83,4 +83,5 @@ Every benchmark track commits a reproducible `assets.sha256` manifest pinning lo
 - `specs/t2-b-turbofan-cad-assembly/assets.sha256` (19-assembly CNC Turbofan `.pipe` + `turbofan_bpy.py`)
 - `specs/t3-b-pbr-orbit-anim/assets.sha256` (legacy T3-B spec + `scene.glb`)
 - `specs/t3-c-galleon-ocean-world/assets.sha256` (`spec.json` + external `galleon_ocean_world.blend`)
+- `specs/t3-d-relay-station/assets.sha256` (`spec.json` only; upstream `NVlabs/nanolize` orphan branch `code2video-relay-station@3c743669` is built locally from upstream and **not redistributed** on GitHub or Cloudflare R2 pending an explicit branch `LICENSE` file; see `docs/rfcs/RFC-003-t3d-relay-station.md`)
 - `specs/t4-b-cinema-encode-pareto/assets.sha256` (`spec.json` + pinned `vmaf_v0.6.1neg.json` + external `t4_galleon_120f.y4m`)

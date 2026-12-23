@@ -1,0 +1,73 @@
+{
+  "spec_id": "t3-d-relay-station",
+  "spec_version": "1.0.0",
+  "title": "Relay Station Shot 1 \u2014 Heavy Procedural Cycles Compatibility Gate (NVIDIA NVlabs/nanolize)",
+  "reference_type": "cycles-compatibility-gate",
+  "reference_note": "Derivative fixed-sample (64 spp undenoised) benchmark on unmodified upstream scene_s1.blend from NVlabs/nanolize@3c743669 (orphan branch code2video-relay-station; not redistributed pending explicit branch LICENSE). Active volume shader links = 0 (depth-sheet + compositor mist).",
+  "upstream": {
+    "repo_url": "https://github.com/NVlabs/nanolize.git",
+    "branch": "code2video-relay-station",
+    "commit": "3c743669e5d5a731c4eb3297314f3c770e5bdd1b",
+    "build_command": "./run_all.sh build && ./run_all.sh lock",
+    "redistributed": false,
+    "license_status": "repo_main_apache_2_0_orphan_branch_no_license_file",
+    "canonical_blend_sha256": "40b81f36112e5b7951da8be4240aa07a92de0d934b97747dbf8ee5178a9e7b95",
+    "scene_stats_f60": {
+      "objects": 1564,
+      "meshes": 1333,
+      "vertices": 2816942,
+      "node_trees": 726,
+      "nodes": 17324,
+      "evaluated_depsgraph_instances": 85638,
+      "active_volume_shader_links": 0
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "frame_start": 55,
+  "long_frames": 12,
+  "short_frames": 4,
+  "samples": 64,
+  "ref_samples": 192,
+  "max_static_run": 1,
+  "require_audio": false,
+  "determinism_threshold_stochastic": 0.985,
+  "text_roi_boxes": [
+    [
+      680,
+      560,
+      1280,
+      860
+    ]
+  ],
+  "accent_roi_boxes": [
+    [
+      220,
+      270,
+      520,
+      440
+    ],
+    [
+      680,
+      560,
+      1280,
+      860
+    ],
+    [
+      1560,
+      720,
+      1780,
+      880
+    ]
+  ],
+  "thresholds": {
+    "luma_ssim_non_text_median": 0.63794,
+    "luma_ssim_non_text_min": 0.91543,
+    "luma_ssim_text_roi_median": 0.9087,
+    "luma_ssim_text_roi_min": 0.78965,
+    "chroma_ssim_non_text_median": 0.94646,
+    "accent_delta_e2000_median": 9.0973
+  },
+  "calibration_status": "frozen_cross_engine"
+}

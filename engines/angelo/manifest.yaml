@@ -8,6 +8,7 @@ upstream_ref: "https://github.com/angelo-3d/angelo/releases/tag/v3.0.0"
 release_date_utc: "2026-12-01T00:00:00Z"
 tracks:
   - t3-c-galleon-ocean-world
+  - t3-d-relay-station
 variants:
   - id: optix-pt-undenoised-64spp
     flags: ["--backend", "OPTIX", "--samples", "64", "AgX-Punchy", "denoise=off", "fork_base_blender=5.3.1"]

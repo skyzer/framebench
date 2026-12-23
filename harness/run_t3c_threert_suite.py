@@ -930,12 +930,14 @@ def run_t3c_threert_suite(
             )
 
         # --- Engine 5: Vanilla Three.js r187 WebGL2 (Playwright Chromium Metal, no reflection pass) ---
+        wgl2_ref_ffv1: Path | None = None
         if "threejs-webgl2" in engines_to_run:
             serve_root, b_s = _build_threejs_bundle()
             pw_pkg = REPO_ROOT / "engines" / "playwright-canvas" / "package.json"
             webgl2_runner = THREEJS_SRC_DIR / "render_t3c_webgl2.mjs"
 
             def _run_webgl2(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None, list[str]]:
+                nonlocal wgl2_ref_ffv1
                 odir = tmp / f"wgl2_{tag}"
                 cmd = ["node", str(webgl2_runner), str(serve_root), str(odir), str(frames), str(pw_pkg)]
                 res = run_timed_subprocess(cmd, timeout_s=300, env=env)
@@ -945,6 +947,8 @@ def run_t3c_threert_suite(
                 if res["returncode"] == 0 and not res["timed_out"]:
                     try:
                         _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
+                        if frames == long_frames and wgl2_ref_ffv1 is None:
+                            wgl2_ref_ffv1 = mkv
                         enc_res = encode_canonical_x264(mkv, mp4)
                     except subprocess.TimeoutExpired:
                         res["timed_out"] = True
@@ -978,6 +982,65 @@ def run_t3c_threert_suite(
                 run_fn=_run_webgl2,
             )
 
+        # --- Engine 6: Three.js r187 WebGL2 with NVlabs/nanolize capture.cjs transport (gl.readPixels -> Blob HTTP POST -> FFV1 pipe) ---
+        if "threejs-nanolize-pipe" in engines_to_run:
+            serve_root, b_s = _build_threejs_bundle()
+            pw_pkg = REPO_ROOT / "engines" / "playwright-canvas" / "package.json"
+            pipe_runner = THREEJS_SRC_DIR / "render_t3c_nanolize_pipe.mjs"
+            pre_encode_eq_ssim: float | None = None
+
+            def _run_webgl2_pipe(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None, list[str]]:
+                nonlocal pre_encode_eq_ssim
+                mkv = tmp / f"wgl2pipe_{tag}.mkv"
+                mp4 = tmp / f"wgl2pipe_{tag}.mp4"
+                cmd = ["node", str(pipe_runner), str(serve_root), str(mkv), str(frames), str(pw_pkg), str(fps)]
+                res = run_timed_subprocess(cmd, timeout_s=300, env=env)
+                enc_res: dict[str, Any] | None = None
+                extra_f: list[str] = []
+                if res["returncode"] == 0 and not res["timed_out"]:
+                    if frames == long_frames and wgl2_ref_ffv1 is not None and wgl2_ref_ffv1.exists() and pre_encode_eq_ssim is None:
+                        eq = compute_video_determinism(wgl2_ref_ffv1, mkv, threshold=0.999)
+                        pre_encode_eq_ssim = float(eq["value"])
+                    try:
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
+                if pre_encode_eq_ssim is not None:
+                    extra_f.append(f"pre_encode_ssim_vs_screenshot={pre_encode_eq_ssim:.5f}")
+                return res, mkv, mp4, enc_res, extra_f
+
+            _record_engine(
+                engine_name="threejs",
+                variant="webgl2-nanolize-pipe",
+                subtrack="raster-realtime",
+                version=meta["three_version"],
+                commit=None,
+                release_date="2026-12-01T00:00:00Z",
+                upstream_ref="https://threejs.org/",
+                spdx="MIT",
+                flags=[
+                    "--use-gl=angle", "--use-angle=metal", "--js-flags=--expose-gc",
+                    "gl.readPixels", "ping-pong-blob-http-ffv1", "gc_cadence=6f",
+                    "WebGLRenderer", "PCFShadowMap", "2048px", "AgX", "rt=off", "no-reflection-pass",
+                ],
+                build_s=b_s,
+                quality_param_name="shadow_map_px",
+                quality_param_val=2048.0,
+                strip_slug="t3c_threejs_nanolize_pipe_metal",
+                run_fn=_run_webgl2_pipe,
+            )
+
     return written
 
 
@@ -992,7 +1055,7 @@ def main() -> int:
         "--engines",
         nargs="+",
         default=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2"],
-        choices=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2"],
+        choices=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2", "threejs-nanolize-pipe"],
     )
     ap.add_argument("--tier", default="tier-workstation-apple-silicon")
     ap.add_argument("--telemetry", default="bare_metal_sensors", choices=["cloud_canary", "bare_metal_sensors"])

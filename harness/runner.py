@@ -6,6 +6,7 @@ import json
 import math
 import os
 import platform
+import signal
 import statistics
 import subprocess
 import threading
@@ -98,7 +99,15 @@ def run_timed_subprocess(
     peak_rss_mb = 0.0
     stop_event = threading.Event()
     t0 = time.perf_counter_ns()
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    popen_kwargs: dict[str, Any] = {
+        "cwd": cwd,
+        "env": env,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+    }
+    if os.name == "posix":
+        popen_kwargs["start_new_session"] = True
+    proc = subprocess.Popen(cmd, **popen_kwargs)
 
     def _poll_rss() -> None:
         nonlocal peak_rss_mb
@@ -114,8 +123,30 @@ def run_timed_subprocess(
         stdout_b, stderr_b = proc.communicate(timeout=timeout_s)
         timed_out = False
     except subprocess.TimeoutExpired:
-        proc.kill()
-        stdout_b, stderr_b = proc.communicate()
+        if os.name == "posix":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                proc.kill()
+        else:
+            proc.kill()
+        try:
+            stdout_b, stderr_b = proc.communicate(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            # Close inherited pipes so a leaked grandchild cannot stall the harness indefinitely.
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                pass
+            stdout_b, stderr_b = b"", b""
         timed_out = True
     finally:
         elapsed_s = (time.perf_counter_ns() - t0) / 1e9
@@ -451,14 +482,50 @@ def result_artifact_path(results_root: Path, result: dict[str, Any]) -> Path:
     return results_root / result["round_id"] / result["run"]["tier_id"] / result["spec_id"] / result["spec_subtrack"] / fname
 
 
+def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
+    """Check cross-field semantic invariants beyond structural JSON schema validation."""
+    errs: list[str] = []
+    outcome = result.get("outcome", {})
+    status = outcome.get("status")
+    parity = result.get("parity", {})
+    timings = result.get("timings", {})
+
+    if status == "ok":
+        if not parity.get("passed"):
+            errs.append("outcome.status=='ok' requires parity.passed==True")
+        if not parity.get("all_timed_runs_gated"):
+            errs.append("outcome.status=='ok' requires parity.all_timed_runs_gated==True")
+        if not parity.get("metrics"):
+            errs.append("outcome.status=='ok' requires non-empty parity.metrics")
+        if not parity.get("determinism", {}).get("passed"):
+            errs.append("outcome.status=='ok' requires parity.determinism.passed==True")
+        if not parity.get("strip_sha256") or not parity.get("strip_url"):
+            errs.append("outcome.status=='ok' requires non-null strip_sha256 and strip_url")
+        warm = timings.get("warm_iter_s")
+        cold = timings.get("cold_render_s")
+        if warm is not None and warm.get("status") != "ok":
+            errs.append("outcome.status=='ok' requires timings.warm_iter_s.status=='ok'")
+        if cold is not None and cold.get("status") != "ok":
+            errs.append("outcome.status=='ok' requires timings.cold_render_s.status=='ok'")
+        if warm is None and cold is None:
+            errs.append("outcome.status=='ok' requires at least one valid timing distribution")
+    elif status == "parity_fail":
+        if parity.get("passed") and parity.get("all_timed_runs_gated") and parity.get("determinism", {}).get("passed"):
+            errs.append("outcome.status=='parity_fail' contradicts passing parity + determinism + all_timed_runs_gated")
+    return errs
+
+
 def validate_and_write_result(result: dict[str, Any], results_root: Path) -> Path:
-    """Validate strictly against result.v1.json schema, scrub for PII leaks, and write atomically."""
+    """Validate strictly against result.v1.json schema + semantic invariants, scrub PII, and write atomically."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     validator = jsonschema.Draft202012Validator(schema)
     errors = sorted(validator.iter_errors(result), key=lambda e: list(e.path))
     if errors:
         msg = "; ".join(f"{'.'.join(str(p) for p in e.path)}: {e.message}" for e in errors[:5])
         raise ValueError(f"Result failed result.v1.json validation: {msg}")
+    sem_errors = validate_semantic_invariants(result)
+    if sem_errors:
+        raise ValueError(f"Result failed semantic invariants: {'; '.join(sem_errors)}")
 
     out_path = result_artifact_path(results_root, result)
     out_path.parent.mkdir(parents=True, exist_ok=True)

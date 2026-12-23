@@ -300,6 +300,9 @@ def compute_track1_metrics(
         if not cand_meta["has_audio"]:
             container_errors.append("missing audio stream")
         else:
+            exp_sr = int(spec.get("audio_sample_rate_hz", 48000))
+            if cand_meta.get("audio_sample_rate") and int(cand_meta["audio_sample_rate"]) != exp_sr:
+                container_errors.append(f"audio_sample_rate {cand_meta['audio_sample_rate']} != {exp_sr}")
             lufs, tp = measure_integrated_lufs(candidate_path)
             if lufs is None or abs(lufs - (-14.0)) > 1.0:
                 container_errors.append(f"loudness {lufs} LUFS outside -14.0 +/- 1.0")

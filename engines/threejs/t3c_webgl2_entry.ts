@@ -9,6 +9,7 @@ declare global {
   interface Window {
     __ready?: boolean;
     __err?: string;
+    __gl?: WebGLRenderingContext | WebGL2RenderingContext;
     __renderFrame?: (frameIdx: number, totalFrames: number) => void;
   }
 }
@@ -35,6 +36,7 @@ async function main() {
     { configureShadowFrustum: true }
   );
 
+  window.__gl = renderer.getContext();
   window.__renderFrame = (frameIdx: number, totalFrames: number) => {
     applyGalleonPose(rig, frameIdx, totalFrames);
     renderer.render(rig.scene, rig.camera);

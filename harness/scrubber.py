@@ -13,10 +13,11 @@ PATTERNS = [
     ("tailscale_host", re.compile(r"\.ts\.net\b", re.IGNORECASE)),
     ("mac_address", re.compile(r"\b(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b")),
     ("token_leak", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._-]{20,})\b")),
+    ("private_host_alias", re.compile(r"\b(?:a-gpu-6000|mac-studio-256|megamozg)\b", re.IGNORECASE)),
 ]
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
-TEXT_SUFFIXES = {".json", ".md", ".yml", ".yaml", ".py", ".html", ".css", ".js", ".txt"}
+TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".yml", ".yaml", ".py", ".html", ".css", ".js", ".mjs", ".cjs", ".ts", ".txt", ".sh", ".log"}
 
 
 def scan_text(text: str, source_label: str = "<memory>") -> list[str]:

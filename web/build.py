@@ -9,8 +9,30 @@ import jsonschema
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_ROOT = REPO_ROOT / "results"
+PILOTS_ROOT = REPO_ROOT / "pilots"
 SCHEMA_PATH = REPO_ROOT / "harness" / "schema" / "result.v1.json"
+TRACK5_PILOT_SCHEMA_PATH = REPO_ROOT / "harness" / "schema" / "track5_pilot.v1.json"
 OUT_JSON = REPO_ROOT / "web" / "data.json"
+
+
+def _load_track5_pilot(target_round: str) -> dict | None:
+    pilot_dir = PILOTS_ROOT / target_round / "track5"
+    if not pilot_dir.exists():
+        return None
+    files = sorted(p for p in pilot_dir.glob("*.json") if not p.name.startswith("."))
+    if not files:
+        return None
+    schema = json.loads(TRACK5_PILOT_SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    # Validate every committed pilot artifact; surface the latest by filename.
+    latest: dict | None = None
+    for p in files:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        validator.validate(data)
+        data = dict(data)
+        data["path"] = str(p.relative_to(REPO_ROOT))
+        latest = data
+    return latest
 
 
 def build_web_data() -> dict:
@@ -61,6 +83,7 @@ def build_web_data() -> dict:
         and e["run"].get("provenance") != "maintainer-run"
     ]
     disputed_entries = [e for e in entries if e["publication_state"] == "disputed"]
+    track5_pilot = _load_track5_pilot(target_round)
     payload = {
         "schema_version": "1.0",
         "round_id": target_round,
@@ -74,6 +97,7 @@ def build_web_data() -> dict:
         "draft_results": draft_entries,
         "community_results": community_entries,
         "results": entries,
+        "track5_pilot": track5_pilot,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return payload

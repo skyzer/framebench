@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+name: moderngl
+version: "5.13.0"
+latest_upstream_version: "5.13.0"
+spdx: MIT
+adapter_author: maintainer
+upstream_ref: "https://github.com/moderngl/moderngl"
+release_date_utc: "2026-12-01T00:00:00Z"
+tracks:
+  - t1-a-explainer-core
+variants:
+  - id: glsl330-opengl-canonical-x264
+    flags: ["--backend", "auto", "glsl=330", "separable-gaussian-sigma12", "harfbuzz-atlas", "x264-medium-crf18-bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+  - id: glsl330-egl-canonical-x264
+    flags: ["--backend", "egl", "glsl=330", "separable-gaussian-sigma12", "harfbuzz-atlas", "x264-medium-crf18-bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths: []
