@@ -613,7 +613,8 @@ def render_t1a_moderngl(
             ff.stdin.close()
         except OSError:
             pass
-        _, err = ff.communicate()
+        err = ff.stderr.read() if ff.stderr is not None else b""
+        ff.wait()
         ctx.release()
     if ff.returncode != 0:
         raise RuntimeError(f"FFmpeg failed (rc={ff.returncode}): {err.decode('utf-8', errors='replace')}")
