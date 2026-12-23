@@ -63,7 +63,8 @@ def _median_or_none(vals: list[float | int | None]) -> float | None:
 
 def _claude_version() -> str:
     try:
-        return subprocess.check_output(["claude", "--version"], text=True).strip().splitlines()[0]
+        base = subprocess.check_output(["claude", "--version"], text=True).strip().splitlines()[0]
+        return f"{base} (effort=low, setting-sources=none)"
     except Exception:
         return "unknown"
 
@@ -72,13 +73,15 @@ def _run_claude_trial(
     prompt: str,
     work_dir: Path,
     model_id: str,
-    timeout_s: float = 360.0,
+    timeout_s: float = 600.0,
 ) -> dict[str, Any]:
     empty_mcp = work_dir.parent / f"empty_mcp_{work_dir.name}.json"
     empty_mcp.write_text('{"mcpServers":{}}\n', encoding="utf-8")
     cmd = [
         "claude", "-p",
         "--model", model_id,
+        "--effort", "low",
+        "--setting-sources", "",
         "--output-format", "json",
         "--permission-mode", "bypassPermissions",
         "--strict-mcp-config",
@@ -178,7 +181,7 @@ def _run_condition_c_rewrite(
             "3. Run `bash render.sh` after editing and confirm `out/final.mp4` builds cleanly with zero errors.\n"
             "4. Delete any temporary files before finishing."
         )
-        agent_res = _run_claude_trial(prompt, work, model_id=model_id, timeout_s=300.0)
+        agent_res = _run_claude_trial(prompt, work, model_id=model_id, timeout_s=480.0)
         wall_s = round(time.perf_counter() - t0, 3)
 
         after_metrics = count_project_source_metrics(work)
@@ -353,7 +356,7 @@ def main() -> int:
                         f"{brief['prompt']}"
                     )
 
-                agent_res = _run_claude_trial(full_prompt, work, model_id=args.model, timeout_s=360.0)
+                agent_res = _run_claude_trial(full_prompt, work, model_id=args.model, timeout_s=600.0)
                 src_m = count_project_source_metrics(work)
 
                 # Independent clean render + repeat render for determinism
