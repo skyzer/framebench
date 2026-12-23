@@ -1,31 +1,12 @@
 #!/usr/bin/env bash
+# Procedural conveyor pipeline animation — 1280x720 30fps 8s stereo 48kHz
 set -euo pipefail
-
-cd "$(dirname "$0")"
-
-echo "=== Procedural Pipeline Video Renderer ==="
-mkdir -p out frames
-
-echo "[1/3] Generating frames (240 @ 1280x720)..."
-python3 -I generate_frames.py
-
-echo "[2/3] Generating audio (8 s, 48 kHz stereo)..."
-python3 -I generate_audio.py
-
-echo "[3/3] Encoding out/final.mp4 ..."
-ffmpeg -y \
-    -framerate 30 \
-    -i frames/frame_%04d.png \
-    -i audio.wav \
-    -c:v libx264 \
-    -pix_fmt yuv420p \
-    -c:a aac \
-    -b:a 192k \
-    -ar 48000 \
-    -ac 2 \
-    -shortest \
-    out/final.mp4
-
-echo ""
-echo "=== Done ==="
-ls -lh out/final.mp4
+cd "$(dirname "$0")" && mkdir -p out build
+python3 audio.py
+python3 render.py | ffmpeg -y \
+  -f rawvideo -pix_fmt rgb24 -s 1280x720 -r 30 -i - \
+  -i build/audio.wav \
+  -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
+  -c:a aac -b:a 192k \
+  out/final.mp4
+rm -r build

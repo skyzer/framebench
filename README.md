@@ -15,7 +15,7 @@
 ## Core Principles
 
 1. **Same-Scene Apples-to-Apples Only:** Engines are ranked strictly within the same `(round_id, spec_id, spec_subtrack, spec_version, harness_integrity_rev, tier_id, provenance, encode_profile_id)` tuple (`web/index.html` checks `major.minor`, e.g. `0.3`).
-2. **Independent Non-Ranked References:** No ranked engine generates its own ground truth (Track 1: Pillow + NumPy + HarfBuzz `2×` SSAA lossless FFV1; Track 2: CGAL exact kernel; Track 3: dual undenoised Mitsuba 3 + pbrt-v4).
+2. **Independent Non-Ranked References (Target Official Standard):** No officially ranked engine generates its own ground truth (Track 1 active now: Pillow + NumPy + HarfBuzz `2×` SSAA lossless FFV1; Milestone 3 official targets: Track 2 CGAL exact kernel, Track 3 dual undenoised Mitsuba 3 + pbrt-v4). Active `2026-R1` draft Track 2 & Track 3 compatibility gates are explicitly labeled below.
 3. **Every Timed Output Parity-Gated:** Cold fresh containers (`--network=none`), procedurally mutated warm agent edits, two-length steady-state slope runs, and raw render-only runs must all pass automated pixel/geometric parity before ranking.
 4. **Cloud-Default & Statistical Ties:** Default rankings execute across `>= 3` fresh cloud instances with pre/post micro-canary noise gates (`<= 2.5%` drift, `<= 0.5%` CPU steal, `CV <= 10%`). Overlapping interquartile ranges render explicitly as statistical ties.
 5. **Deterministic Scope:** Generative pixel-diffusion video models are excluded from core deterministic tracks.

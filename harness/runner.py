@@ -483,6 +483,22 @@ def result_artifact_path(results_root: Path, result: dict[str, Any]) -> Path:
     return results_root / result["round_id"] / result["run"]["tier_id"] / result["spec_id"] / result["spec_subtrack"] / fname
 
 
+def _metric_value_passes(name: str, val: float, th: float) -> bool:
+    lname = name.lower()
+    if any(k in lname for k in ("delta_e", "err", "hausdorff", "chamfer", "max_dup")):
+        return val <= th + 1e-9
+    return val >= th - 1e-9
+
+
+def _det_value_passes(metric: str, val: float, th: float) -> bool:
+    lm = (metric or "").lower()
+    if lm == "sha256_exact":
+        return abs(val - 1.0) <= 1e-9
+    if any(k in lm for k in ("chamfer", "hausdorff", "err", "delta_e")):
+        return val <= th + 1e-9
+    return val >= th - 1e-9
+
+
 def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
     """Check cross-field semantic invariants beyond structural JSON schema validation."""
     errs: list[str] = []
@@ -491,27 +507,63 @@ def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
     parity = result.get("parity", {})
     timings = result.get("timings", {})
 
+    # 1. Recompute every timing distribution median & validate run counts when status == "ok"
+    for key in ("cold_render_s", "canonical_encode_s", "cold_total_s", "warm_iter_s", "render_only_s"):
+        dist = timings.get(key)
+        if not isinstance(dist, dict):
+            continue
+        if dist.get("status") == "ok":
+            valid_vals = [float(r["value_s"]) for r in dist.get("runs", []) if r.get("valid")]
+            if not valid_vals:
+                errs.append(f"timings.{key}.status=='ok' has zero valid runs")
+            else:
+                recomp_med = float(statistics.median(valid_vals))
+                if abs(recomp_med - float(dist.get("median", -1.0))) > 1e-3:
+                    errs.append(f"timings.{key}.median={dist.get('median')} disagrees with valid-run median {recomp_med:.5f}")
+
+    # 2. Verify every parity metric's passed=True agrees with its value/threshold (fail-closed)
+    metrics = parity.get("metrics") or []
+    all_metrics_pass = bool(metrics)
+    for m in metrics:
+        expected_ok = _metric_value_passes(m["name"], float(m["value"]), float(m["threshold"]))
+        if bool(m.get("passed")) and not expected_ok:
+            errs.append(f"parity.metrics[{m['name']}].passed=True contradicts value={m['value']} vs threshold={m['threshold']}")
+        if not bool(m.get("passed")) or not expected_ok:
+            all_metrics_pass = False
+
+    # 3. Verify determinism passed=True agrees with value/threshold (fail-closed: passed=False may reflect topology/volume checks)
+    det = parity.get("determinism") or {}
+    det_metric = str(det.get("metric") or "")
+    det_val = float(det.get("value", 0.0))
+    det_th = float(det.get("threshold", 0.0))
+    det_expected = _det_value_passes(det_metric, det_val, det_th)
+    if bool(det.get("passed")) and not det_expected:
+        errs.append(f"parity.determinism.passed=True contradicts {det_metric}={det_val} vs threshold={det_th}")
+
     if status == "ok":
         if not parity.get("passed"):
             errs.append("outcome.status=='ok' requires parity.passed==True")
         if not parity.get("all_timed_runs_gated"):
             errs.append("outcome.status=='ok' requires parity.all_timed_runs_gated==True")
-        if not parity.get("metrics"):
+        if not metrics:
             errs.append("outcome.status=='ok' requires non-empty parity.metrics")
-        if not parity.get("determinism", {}).get("passed"):
+        elif not all_metrics_pass:
+            errs.append("outcome.status=='ok' contradicts failing parity.metrics entry")
+        if not det.get("passed") or not det_expected:
             errs.append("outcome.status=='ok' requires parity.determinism.passed==True")
         if not parity.get("strip_sha256") or not parity.get("strip_url"):
             errs.append("outcome.status=='ok' requires non-null strip_sha256 and strip_url")
         warm = timings.get("warm_iter_s")
         cold = timings.get("cold_render_s")
-        if warm is not None and warm.get("status") != "ok":
-            errs.append("outcome.status=='ok' requires timings.warm_iter_s.status=='ok'")
-        if cold is not None and cold.get("status") != "ok":
-            errs.append("outcome.status=='ok' requires timings.cold_render_s.status=='ok'")
+        cold_tot = timings.get("cold_total_s")
+        ro = timings.get("render_only_s")
+        for label, dist in (("warm_iter_s", warm), ("cold_render_s", cold), ("cold_total_s", cold_tot), ("render_only_s", ro)):
+            if dist is not None and dist.get("status") != "ok":
+                errs.append(f"outcome.status=='ok' requires timings.{label}.status=='ok'")
         if warm is None and cold is None:
             errs.append("outcome.status=='ok' requires at least one valid timing distribution")
     elif status == "parity_fail":
-        if parity.get("passed") and parity.get("all_timed_runs_gated") and parity.get("determinism", {}).get("passed"):
+        if parity.get("passed") and parity.get("all_timed_runs_gated") and det.get("passed") and all_metrics_pass:
             errs.append("outcome.status=='parity_fail' contradicts passing parity + determinism + all_timed_runs_gated")
     return errs
 

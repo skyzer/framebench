@@ -7,15 +7,15 @@
   "disclaimer": "Unranked RFC-001 methods pilot (N=3 retired briefs per condition; 95% Wilson CI spans 44%-100% even at 3/3). Not statistically powered for rankings or winners; full N>=20 held-out Track 5 round is queued for multi-agent code2video harnesses.",
   "harness_version": "0.3.1",
   "harness_commit": "e508a1e4ad087429951eca2da5620b115d9da484",
-  "timestamp_utc": "2026-12-23T17:54:50Z",
+  "timestamp_utc": "2026-12-23T21:30:53Z",
   "environment": {
     "agent_cli": "claude",
-    "agent_cli_version": "2.1.337 (Claude Code) (effort=low, setting-sources=none)",
+    "agent_cli_version": "2.1.337 (Claude Code) (effort=low, setting-sources=none, disallowedTools=WebSearch/WebFetch)",
     "model_id": "claude-sonnet-4-6",
     "skill_repo": "https://github.com/NVlabs/nanolize",
     "skill_commit": "78fb8667",
     "skill_spdx": "Apache-2.0",
-    "offline_enforced": true,
+    "offline_enforced": false,
     "target_stack": "python2d_numpy_pillow_ffmpeg",
     "host_os": "macos",
     "host_arch": "arm64"
@@ -85,10 +85,10 @@
         "condition_id": "baseline_no_skill",
         "label": "Condition A: Baseline (No Skill)",
         "trials_total": 3,
-        "trials_passed": 2,
+        "trials_passed": 0,
         "pass_rate_wilson_95": [
-          0.2077,
-          0.9385
+          0.0,
+          0.5615
         ],
         "median_wall_s": 120.373,
         "median_source_cl100k_tokens": 3548.0,
@@ -197,8 +197,10 @@
         "brief_id": "t5p-02-wave-interferometer",
         "condition_id": "baseline_no_skill",
         "execution_order": 4,
-        "passed_oracle": true,
-        "oracle_failures": [],
+        "passed_oracle": false,
+        "oracle_failures": [
+          "audio_check_failed:{'ok': False, 'channels': 2, 'sample_rate': 48000, 'peak_dbfs': -0.481, 'rms_dbfs': -12.56, 'audio_dur_s': 8.0, 'cue_rms_dbfs': {'4.0s': -9.64}}"
+        ],
         "determinism_ssim": 1.0,
         "wall_s": 86.176,
         "render_s": 7.248,
@@ -247,8 +249,10 @@
         "brief_id": "t5p-03-throughput-lattice",
         "condition_id": "baseline_no_skill",
         "execution_order": 6,
-        "passed_oracle": true,
-        "oracle_failures": [],
+        "passed_oracle": false,
+        "oracle_failures": [
+          "audio_check_failed:{'ok': False, 'channels': 2, 'sample_rate': 48000, 'peak_dbfs': -0.48, 'rms_dbfs': -26.52, 'audio_dur_s': 8.0, 'cue_rms_dbfs': {'2.0s': -30.18, '6.0s': -25.95}}"
+        ],
         "determinism_ssim": 1.0,
         "wall_s": 350.093,
         "render_s": 16.686,
@@ -270,43 +274,45 @@
     ]
   },
   "postprocess_c": {
-    "tool_name": "nanolize",
+    "tool_name": "claude-sonnet-4-6 rewrite + nanolize product-compare",
     "tool_version": "1.1",
     "tool_commit": "78fb8667",
-    "acceptance_mode": "visual_plus_independent_oracle",
+    "acceptance_mode": "bwrap_nanolize_product_compare_plus_strict_oracle",
     "bwrap_isolated": true,
     "runs": [
       {
-        "source_trial_id": "t5p-02-wave-interferometer__baseline_no_skill",
+        "source_trial_id": "t5p-02-wave-interferometer__with_nano_code2video",
         "brief_id": "t5p-02-wave-interferometer",
-        "status": "ok",
-        "before_cl100k_tokens": 2789,
-        "after_cl100k_tokens": 2008,
-        "token_delta_pct": -28.0,
-        "wall_s": 64.486,
-        "estimated_usd": 0.19593,
+        "status": "failed",
+        "before_cl100k_tokens": 2553,
+        "after_cl100k_tokens": 2200,
+        "token_delta_pct": -13.83,
+        "wall_s": 82.676,
+        "estimated_usd": 0.22341,
         "independent_oracle_passed": true,
-        "visual_ssim_vs_before": 1.0,
+        "visual_ssim_vs_before": 0.9961,
         "audio_identical": true,
-        "notes": "bwrap+nanolize_product_compare_rc=0; oracle_failures=[]",
-        "strip_sha256": "28bf1273c390ede4fde8088d29eaa49aa21c2da95e8a72c2626c4ed3ef56be04",
-        "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-02-wave-interferometer.png"
+        "after_output_sha256": "6f4c21ee63d3036f586ad7bcbc755187b6772e4614bf519ef1186e338507e235",
+        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=1 verdict=None err=['}']; oracle_failures=[]",
+        "strip_sha256": "84e2180083ba69f3bdc042989f87f836b39c73ea7d0ff8d15980a59baf3f7379",
+        "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-02-wave-interferometer_v2.png"
       },
       {
-        "source_trial_id": "t5p-03-throughput-lattice__baseline_no_skill",
+        "source_trial_id": "t5p-03-throughput-lattice__with_nano_code2video",
         "brief_id": "t5p-03-throughput-lattice",
         "status": "ok",
-        "before_cl100k_tokens": 3548,
-        "after_cl100k_tokens": 2765,
-        "token_delta_pct": -22.07,
-        "wall_s": 102.212,
-        "estimated_usd": 0.2526,
+        "before_cl100k_tokens": 2381,
+        "after_cl100k_tokens": 2183,
+        "token_delta_pct": -8.32,
+        "wall_s": 71.84,
+        "estimated_usd": 0.20992,
         "independent_oracle_passed": true,
         "visual_ssim_vs_before": 1.0,
         "audio_identical": true,
-        "notes": "bwrap+nanolize_product_compare_rc=0; oracle_failures=[]",
-        "strip_sha256": "d8dde45b393e4ec9cfdf1e790a7982294de2e897348367b23a478083e1d68f31",
-        "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-03-throughput-lattice.png"
+        "after_output_sha256": "e5f6c70c8dfdb7ca5df7e02ce2f75ccaaa571905fce3f283136e17b294303f62",
+        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=0 verdict=None; oracle_failures=[]",
+        "strip_sha256": "acb0f7dfae9e9ff7137fd049daff5e09e8e2b16d70f8dd01138c853c19e89170",
+        "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-03-throughput-lattice_v2.png"
       }
     ]
   }

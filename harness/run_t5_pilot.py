@@ -206,6 +206,7 @@ def _run_condition_c_rewrite(
                 "independent_oracle_passed": False,
                 "visual_ssim_vs_before": None,
                 "audio_identical": False,
+                "after_output_sha256": None,
                 "notes": f"postprocess render failed rc={r1['returncode']}",
                 "strip_sha256": None,
                 "strip_url": None,
@@ -239,31 +240,49 @@ def _run_condition_c_rewrite(
         except Exception:
             aud_same = False
 
-        # Verify real nanolize CLI product-fingerprint / product-compare on Linux host (with bwrap) when configured
-        bwrap_note = "local_oracle"
+        # Verify real nanolize product-fingerprint & product-compare INSIDE Linux bwrap (--unshare-net, no error suppression)
+        bwrap_ok = False
+        bwrap_note = "no_bwrap_host"
         if ssh_host:
             remote_dir = f"/tmp/fb_nanolize_verify_{brief['brief_id']}"
             try:
                 subprocess.run(["ssh", "-o", "ConnectTimeout=5", ssh_host, f"rm -rf {remote_dir} && mkdir -p {remote_dir}"], check=True)
                 subprocess.run(["scp", "-q", str(before_video), f"{ssh_host}:{remote_dir}/before.mp4"], check=True)
                 subprocess.run(["scp", "-q", str(cand_copy), f"{ssh_host}:{remote_dir}/after.mp4"], check=True)
-                chk = subprocess.run(
-                    [
-                        "ssh", "-o", "ConnectTimeout=5", ssh_host,
-                        f'export PATH="$HOME/.local/bin:$PATH"; bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp true && '
-                        f'nanolize product-fingerprint {remote_dir}/before.mp4 > {remote_dir}/fp_before.json && '
-                        f'nanolize product-fingerprint {remote_dir}/after.mp4 > {remote_dir}/fp_after.json && '
-                        f'nanolize product-compare {remote_dir}/fp_before.json {remote_dir}/fp_after.json --accept visual || true',
-                    ],
-                    capture_output=True, text=True, timeout=60,
+                # Execute BOTH product-fingerprint calls and product-compare inside bwrap --unshare-net
+                bwrap_cmd = (
+                    f'bwrap --unshare-net --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --bind {remote_dir} {remote_dir} '
+                    f'--setenv PATH "$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" '
+                    f'bash -lc "set -euo pipefail; '
+                    f'nanolize product-fingerprint --output {remote_dir}/fp_before.json {remote_dir}/before.mp4 >/dev/null; '
+                    f'nanolize product-fingerprint --output {remote_dir}/fp_after.json {remote_dir}/after.mp4 >/dev/null; '
+                    f'nanolize product-compare --json {remote_dir}/fp_before.json {remote_dir}/fp_after.json"'
                 )
-                bwrap_note = f"bwrap+nanolize_product_compare_rc={chk.returncode}"
+                chk = subprocess.run(
+                    ["ssh", "-o", "ConnectTimeout=5", ssh_host, bwrap_cmd],
+                    capture_output=True, text=True, timeout=90,
+                )
+                cmp_verdict = None
+                if chk.returncode == 0 and chk.stdout.strip():
+                    try:
+                        cmp_json = json.loads(chk.stdout)
+                        cmp_verdict = cmp_json.get("verdict") or cmp_json.get("status") or cmp_json.get("accepted")
+                    except Exception:
+                        cmp_verdict = "parse_err"
+                bwrap_ok = (chk.returncode == 0) and (cmp_verdict not in ("fail", "rejected", False, "parse_err"))
+                bwrap_note = f"bwrap_unshare_net_nanolize_product_compare_rc={chk.returncode} verdict={cmp_verdict}"
+                if not bwrap_ok:
+                    err_tail = (chk.stderr or chk.stdout or "").strip().splitlines()[-1:]
+                    bwrap_note += f" err={err_tail}"
                 subprocess.run(["ssh", "-o", "ConnectTimeout=5", ssh_host, f"rm -rf {remote_dir}"], check=False)
             except Exception as exc:
+                bwrap_ok = False
                 bwrap_note = f"nanolize_remote_check_err:{type(exc).__name__}"
 
         delta_pct = round((after_tokens - before_tokens) / max(before_tokens, 1) * 100.0, 2)
-        if not oracle["passed"]:
+        after_sha = sha256_file(cand_copy)
+        equiv_ok = bool(oracle["passed"]) and (vis_ssim >= 0.999) and bool(aud_same) and (bwrap_ok if ssh_host else True)
+        if not equiv_ok:
             status = "failed"
         elif after_tokens >= before_tokens:
             status = "unchanged"
@@ -290,6 +309,7 @@ def _run_condition_c_rewrite(
             "independent_oracle_passed": bool(oracle["passed"]),
             "visual_ssim_vs_before": round(vis_ssim, 5),
             "audio_identical": aud_same,
+            "after_output_sha256": after_sha,
             "notes": f"{bwrap_note}; oracle_failures={oracle['failures']}",
             "strip_sha256": oracle["strip_sha256"],
             "strip_url": f"{strip_base_url.rstrip('/')}/{rel_strip}" if oracle["strip_sha256"] else None,
@@ -497,7 +517,7 @@ def main() -> int:
             "skill_repo": "https://github.com/NVlabs/nanolize",
             "skill_commit": args.skill_commit,
             "skill_spdx": "Apache-2.0",
-            "offline_enforced": True,
+            "offline_enforced": False,
             "target_stack": "python2d_numpy_pillow_ffmpeg",
             "host_os": "macos" if platform.system().lower() == "darwin" else "linux",
             "host_arch": "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64",
@@ -526,11 +546,11 @@ def main() -> int:
             "trials": trials,
         },
         "postprocess_c": {
-            "tool_name": "nanolize",
+            "tool_name": "claude-sonnet-4-6 rewrite + nanolize product-compare",
             "tool_version": "1.1",
             "tool_commit": args.skill_commit,
-            "acceptance_mode": "visual_plus_independent_oracle",
-            "bwrap_isolated": bool(args.nanolize_ssh_host),
+            "acceptance_mode": "bwrap_nanolize_product_compare_plus_strict_oracle",
+            "bwrap_isolated": bool(args.nanolize_ssh_host and post_runs and all("bwrap_unshare_net_nanolize_product_compare_rc=0" in r.get("notes", "") for r in post_runs if r["status"] == "ok")),
             "runs": post_runs,
         },
     }

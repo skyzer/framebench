@@ -69,11 +69,25 @@ def _check_color_rule(patch: np.ndarray, rule: str) -> tuple[bool, str]:
     return ok, f"rule={rule} frac={frac:.3f} top50_rgb={mean_rgb}"
 
 
-def _probe_audio_stats(video_path: Path) -> dict[str, Any]:
+def _probe_audio_stats(video_path: Path, cue_times_s: list[float] | None = None) -> dict[str, Any]:
+    fp = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels,sample_rate", "-of", "json", str(video_path)],
+        capture_output=True, text=True,
+    )
+    if fp.returncode != 0:
+        return {"ok": False, "error": "audio_ffprobe_failed"}
+    streams = json.loads(fp.stdout or "{}").get("streams") or []
+    if not streams:
+        return {"ok": False, "error": "no_audio_stream"}
+    native_ch = int(streams[0].get("channels") or 0)
+    native_sr = int(streams[0].get("sample_rate") or 0)
+    if native_ch != 2 or native_sr != 48000:
+        return {"ok": False, "error": f"audio_format_mismatch:ch={native_ch},sr={native_sr}"}
+
     p = subprocess.run(
         [
             "ffmpeg", "-v", "error", "-i", str(video_path),
-            "-map", "0:a:0", "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "2", "-ar", "48000", "pipe:1",
+            "-map", "0:a:0", "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
         ],
         capture_output=True,
     )
@@ -86,13 +100,31 @@ def _probe_audio_stats(video_path: Path) -> dict[str, Any]:
     rms = float(np.sqrt(np.mean(pcm * pcm)))
     peak_dbfs = 20.0 * math.log10(max(peak, 1e-12))
     rms_dbfs = 20.0 * math.log10(max(rms, 1e-12))
-    dur_s = (pcm.size / 2) / 48000.0
-    ok = (peak_dbfs <= -0.05) and (-38.0 <= rms_dbfs <= -3.0)
+    dur_s = (pcm.size / native_ch) / float(native_sr)
+
+    # Check brief audio cue windows are non-silent (RMS > -55 dBFS within +/-0.4s of cue)
+    cue_ok = True
+    cue_rms: dict[str, float] = {}
+    stereo = pcm.reshape(-1, native_ch)
+    for t_s in (cue_times_s or []):
+        i0 = max(0, int((t_s - 0.4) * native_sr))
+        i1 = min(stereo.shape[0], int((t_s + 0.4) * native_sr))
+        seg = stereo[i0:i1]
+        c_rms = 20.0 * math.log10(max(float(np.sqrt(np.mean(seg * seg))) if seg.size else 0.0, 1e-12))
+        cue_rms[f"{t_s:.1f}s"] = round(c_rms, 2)
+        if c_rms <= -55.0:
+            cue_ok = False
+
+    # Strictly enforce brief spec: peak <= -0.5 dBFS, RMS in [-32.0, -8.0] dBFS
+    ok = (peak_dbfs <= -0.5) and (-32.0 <= rms_dbfs <= -8.0) and cue_ok
     return {
         "ok": ok,
-        "peak_dbfs": round(peak_dbfs, 2),
+        "channels": native_ch,
+        "sample_rate": native_sr,
+        "peak_dbfs": round(peak_dbfs, 3),
         "rms_dbfs": round(rms_dbfs, 2),
         "audio_dur_s": round(dur_s, 3),
+        "cue_rms_dbfs": cue_rms,
     }
 
 
@@ -101,6 +133,7 @@ def verify_pilot_video(
     brief: dict[str, Any],
     repeat_video_path: Path | None = None,
     strip_out: Path | None = None,
+    require_repeat: bool = True,
 ) -> dict[str, Any]:
     failures: list[str] = []
     if not video_path.exists() or video_path.stat().st_size == 0:
@@ -120,19 +153,19 @@ def verify_pilot_video(
 
     if meta["width"] != exp_w or meta["height"] != exp_h:
         failures.append(f"resolution {meta['width']}x{meta['height']} != {exp_w}x{exp_h}")
-    if abs(meta["fps"] - exp_fps) > 0.1:
+    if abs(meta["fps"] - exp_fps) > 0.05:
         failures.append(f"fps {meta['fps']} != {exp_fps}")
-    if abs(meta["nb_frames"] - exp_frames) > 2:
+    if int(meta["nb_frames"]) != exp_frames:
         failures.append(f"frames {meta['nb_frames']} != {exp_frames}")
     if not meta["has_audio"]:
         failures.append("missing_audio_stream")
     elif meta.get("audio_sample_rate") and int(meta["audio_sample_rate"]) != exp_sr:
         failures.append(f"audio_sr {meta['audio_sample_rate']} != {exp_sr}")
 
-    aud = _probe_audio_stats(video_path) if meta["has_audio"] else {"ok": False, "error": "no_audio"}
+    aud = _probe_audio_stats(video_path, brief.get("oracle", {}).get("audio_cue_times_s")) if meta["has_audio"] else {"ok": False, "error": "no_audio"}
     if not aud.get("ok"):
         failures.append(f"audio_check_failed:{aud}")
-    elif abs(aud["audio_dur_s"] - float(brief["duration_s"])) > 0.15:
+    elif abs(aud["audio_dur_s"] - float(brief["duration_s"])) > 0.10:
         failures.append(f"audio_duration {aud['audio_dur_s']}s != {brief['duration_s']}s")
 
     # Decode frames once to verify brief-specific visual anchors + continuous motion
@@ -164,8 +197,8 @@ def verify_pilot_video(
                     cur_dup = 1
             prev_crop = crop
 
-    if decoded_n < exp_frames - 2:
-        failures.append(f"truncated_decode:{decoded_n}/{exp_frames}")
+    if decoded_n != exp_frames:
+        failures.append(f"decoded_frames_mismatch:{decoded_n}!={exp_frames}")
 
     if t_bg in sampled:
         x0, y0, x1, y1 = oracle["bg_probe"]["box"]
@@ -198,6 +231,8 @@ def verify_pilot_video(
         det_ssim = float(det["value"])
         if not det["passed"]:
             failures.append(f"determinism_fail:ssim={det_ssim:.5f}")
+    elif require_repeat:
+        failures.append("missing_repeat_determinism_render")
 
     strip_sha = None
     if strip_out is not None and decoded_n >= 12:

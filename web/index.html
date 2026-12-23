@@ -2207,10 +2207,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   const harnessIntegrityRev = r => String(r?.harness_version || "0.0").split(".").slice(0, 2).join(".");
   function canCompareTuple(cand, ref) {
     if (!cand || !ref) return false;
+    const sameEncodeProfile = String(cand.spec_id || "").startsWith("t4-")
+      || cand.run.encode_profile_id === ref.run.encode_profile_id;
     return cand.round_id === ref.round_id
       && cand.run.tier_id === ref.run.tier_id
       && cand.run.provenance === ref.run.provenance
-      && cand.run.encode_profile_id === ref.run.encode_profile_id
+      && sameEncodeProfile
       && cand.spec_id === ref.spec_id
       && cand.spec_subtrack === ref.spec_subtrack
       && cand.spec_version === ref.spec_version
@@ -3650,9 +3652,14 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       },
       {
         tool: "FFmpeg",
-        ver: scopeAll
-          ? (ALL.some(r => r.engine.name === "ffmpeg" && r.engine.version.includes("8.")) ? "8.1 / 9.1 · LGPL/GPL" : "9.1 · LGPL/GPL")
-          : (activeMachine === "tier-workstation-nvidia" ? "8.1 · GPL" : "9.1 · LGPL/GPL"),
+        ver: (() => {
+          const nvVers = Array.from(new Set(ALL.filter(r => r.engine.name === "ffmpeg" && r.run.tier_id === "tier-workstation-nvidia").map(r => fmtVer(r.engine.version).split("-")[0]))).sort();
+          const m5Vers = Array.from(new Set(ALL.filter(r => r.engine.name === "ffmpeg" && r.run.tier_id === "tier-workstation-apple-silicon").map(r => fmtVer(r.engine.version).split("-")[0]))).sort();
+          if (scopeAll) return `${Array.from(new Set([...nvVers, ...m5Vers])).join(" / ") || "8.1 / 9.1"} · LGPL/GPL`;
+          return activeMachine === "tier-workstation-nvidia"
+            ? `${nvVers.join(" / ") || "8.1"} · GPL`
+            : `${m5Vers.join(" / ") || "9.1"} · LGPL/GPL`;
+        })(),
         steps: "1 of 4*",
         stepsTitle: "1 full pipeline step (Step 4 Encode) plus encode-only reference on Step 2",
         cells: {
@@ -3981,7 +3988,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const bobPtD = items.find(r => r.engine.name === "bob" && r.engine.variant.includes("pt-denoised"));
     const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
     const pt64 = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
-    const wgl = items.find(r => r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal") || items.find(r => r.engine.name === "threejs");
+    const wgl = items.find(r => r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal") || null;
     const eeM = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
 
     const wipeBadgeText = (r, nameLbl) => {
@@ -4382,7 +4389,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const bobD = items.find(r => r.engine.name === "bob" && r.engine.variant.includes("pt-denoised"));
       const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
       const pt64 = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
-      const wgl = items.find(r => r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal") || items.find(r => r.engine.name === "threejs");
+      const wgl = items.find(r => r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal") || null;
       const ee = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
       const cySsim = getMetric(cyBest, "luma_ssim_non_text_median");
       const cyRoi = getMetric(cyBest, "luma_ssim_text_roi_median");
@@ -4426,12 +4433,15 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           const bakuDetail = bakuBest
             ? (bakuOc.code === "ok"
               ? `<strong>Baku 0.7.5</strong> keeps the 2.82M-vert scene hot in memory in its separate warm-daemon subtrack (<strong>${fmtS(warmMedianOf(bakuBest))}</strong>, PASS).`
-              : `<strong>Baku 0.7.5</strong> (warm daemon) returned <strong>${bakuOc.pill}</strong> (${escHtml(bakuBest.outcome?.failure_reason || "daemon error")}): Blender 5.3's removed Blender 4.5 compositor node triggers Baku's strict scene-reload digest check.`)
+              : `<strong>Baku 0.7.5</strong> (warm daemon) returned <strong>${bakuOc.pill}</strong> (${escHtml(bakuBest.outcome?.failure_reason || "daemon error")}; exit 5 during scene reload, see <code>specs/t3-d-relay-station/DIAGNOSTICS.md</code>).`)
             : "";
           const detNote = (cyOc.code === "parity_fail" && cyBest.parity?.determinism?.passed === false)
-            ? ` Unmodified <code>scene_s1.blend</code> flips between two discrete states across fresh launches (<code>0.0000</code> MAD within state, <code>0.9449</code> MAD across states -> 12-frame determinism SSIM <strong>${fmtOpt(cyBest.parity?.determinism?.value, 3)}</strong> &lt; 0.985 identically on OptiX, CUDA, and Metal, reproducing upstream's snow-state drift); candidates pass all 6 pixel metrics (Station ROI ${fmtOpt(cyRoi, 3)}) but remain honestly unranked whenever the zero-retry determinism pair lands in opposite states.`
+            ? ` On unmodified <code>scene_s1.blend</code>, separate diagnostic repeats logged in <code>specs/t3-d-relay-station/DIAGNOSTICS.md</code> observed two discrete output states across fresh launches (12-frame determinism SSIM <strong>${fmtOpt(cyBest.parity?.determinism?.value, 3)}</strong> &lt; 0.985 on opposite-state pairs, reproducing upstream's snow-state drift); candidates pass all 6 pixel metrics (Station ROI ${fmtOpt(cyRoi, 3)}) but remain unranked whenever the determinism pair lands in opposite states.`
             : "";
-          hoodFastName = `${cOc.code === "ok" ? (isDaemon ? "⚡" : "▲") : "✕"} ${engineDisplayName(cand)} (${cOc.pill})`;
+          const cGlyph = cOc.code === "ok"
+            ? (isDaemon ? "⚡" : (cRs.kind === "fast" ? "▲" : "✓"))
+            : "✕";
+          hoodFastName = `${cGlyph} ${engineDisplayName(cand)} (${cOc.pill})`;
           hoodFastPills = [
             { ico: "globe", title: "2.82M-Vert Relay Station", sub: isDaemon ? "Persistent Blender 5.3 daemon subtrack" : "Cold CLI per trial · Blender 5.3.1 fork", cls: "" },
             { ico: "raytrace", title: "64 spp Fixed Undenoised", sub: `${Math.round(cand.resources?.peak_rss_mb || 0)} MB RSS · det ${fmtOpt(cand.parity?.determinism?.value, 3)}`, cls: cOc.code === "ok" ? "fast" : "fail" },
@@ -4557,32 +4567,38 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     }
 
     if (mode.dynamicEncodeHood && ref && warmMedianOf(ref) != null) {
-      const hw = comparablePassed[0] || ref;
+      const hw = comparablePassed.find(x => /nvenc|videotoolbox/.test(x.engine.variant)) || null;
       const av1 = comparablePassed.find(x => x.engine.variant.includes("libsvtav1"));
       const xBps = getBitrateMbps(ref), xVmaf = getVmaf(ref), xT = warmMedianOf(ref);
-      const hwBps = getBitrateMbps(hw), hwVmaf = getVmaf(hw), hwT = warmMedianOf(hw);
-      const hwPct = xBps ? Math.round(((hwBps - xBps) / xBps) * 100) : 0;
-      const hwRs = ratioStatus(hw, ref);
-      const hwRatioTxt = formatRatioInline(hwRs);
-      const hwGlyph = hwRs.kind === "fast" ? "▲" : (hwRs.kind === "slow" ? "▼" : (hwRs.kind === "ref" ? "◆" : "≈"));
       const isCinema = (mode.specIdOverride || step.specId) === "t4-b-cinema-encode-pareto";
       hoodRefName = `◆ ${engineDisplayName(ref)}`;
-      hoodFastName = `${hwGlyph} ${engineDisplayName(hw)}`;
       hoodRefPills = [
         { ico: "input", title: isCinema ? "120f Galleon Cinema Y4M" : "180f Stress Y4M", sub: isCinema ? "1080p30 rigging + waves + 35mm grain" : "Synthetic foliage + caustics + grain", cls: "" },
         { ico: "cpu", title: "Software x264 medium", sub: "CRF binary-searched on CPU", cls: "" },
         { ico: "codec", title: `${fmtS(xT)} · ${xBps.toFixed(1)} Mbps`, sub: `VMAF-NEG ${xVmaf.toFixed(2)} ✓ (1.0× ref)`, cls: "" }
       ];
-      hoodFastPills = [
-        { ico: "input", title: isCinema ? "120f Galleon Cinema Y4M" : "180f Stress Y4M", sub: "Exact same 1080p30 BT.709 frames", cls: "" },
-        { ico: "zap", title: mode.tier === "tier-workstation-nvidia" ? "NVIDIA Blackwell NVENC" : "Apple Media Engine ASIC", sub: "Fixed-function hardware encoder", cls: "fast" },
-        { ico: "codec", title: `${fmtS(hwT)} · ${hwPct > 5 ? "⚑ " : ""}${hwBps.toFixed(1)} Mbps`, sub: `${hwRatioTxt} · ${hwPct >= 0 ? "+" : ""}${hwPct}% bitrate`, cls: hwPct > 5 ? "hot" : "fast" }
-      ];
-      const av1Rs = av1 ? ratioStatus(av1, ref) : null;
-      const av1Txt = av1 && av1Rs
-        ? ` <strong>SVT-AV1 p6</strong> finishes in ${fmtS(warmMedianOf(av1))} (${av1Rs.label}) at ${getBitrateMbps(av1).toFixed(1)} Mbps.`
-        : "";
-      hoodWhyHtml = `<strong>Speed vs. compression trade-off (VMAF-NEG 95.0 ± 0.5 band):</strong> ${engineDisplayName(hw)} hits VMAF-NEG ${hwVmaf.toFixed(2)} in ${fmtS(hwT)} (<strong>${hwRatioTxt}</strong> vs. libx264 medium) at ${hwBps.toFixed(1)} Mbps (${hwPct >= 0 ? `+${hwPct}%` : `${Math.abs(hwPct)}% smaller`} vs x264's ${xBps.toFixed(1)} Mbps).${av1Txt}`;
+      if (hw) {
+        const hwBps = getBitrateMbps(hw), hwVmaf = getVmaf(hw), hwT = warmMedianOf(hw);
+        const hwPct = xBps ? Math.round(((hwBps - xBps) / xBps) * 100) : 0;
+        const hwRs = ratioStatus(hw, ref);
+        const hwRatioTxt = formatRatioInline(hwRs);
+        const hwGlyph = hwRs.kind === "fast" ? "▲" : (hwRs.kind === "slow" ? "▼" : (hwRs.kind === "ref" ? "◆" : "≈"));
+        hoodFastName = `${hwGlyph} ${engineDisplayName(hw)}`;
+        hoodFastPills = [
+          { ico: "input", title: isCinema ? "120f Galleon Cinema Y4M" : "180f Stress Y4M", sub: "Exact same 1080p30 BT.709 frames", cls: "" },
+          { ico: "zap", title: mode.tier === "tier-workstation-nvidia" ? "NVIDIA Blackwell NVENC" : "Apple Media Engine ASIC", sub: "Fixed-function hardware encoder", cls: "fast" },
+          { ico: "codec", title: `${fmtS(hwT)} · ${hwPct > 5 ? "⚑ " : ""}${hwBps.toFixed(1)} Mbps`, sub: `${hwRatioTxt} · ${hwPct >= 0 ? "+" : ""}${hwPct}% bitrate`, cls: hwPct > 5 ? "hot" : "fast" }
+        ];
+        const av1Rs = av1 ? ratioStatus(av1, ref) : null;
+        const av1Txt = av1 && av1Rs
+          ? ` <strong>SVT-AV1 p6</strong> finishes in ${fmtS(warmMedianOf(av1))} (${av1Rs.label}) at ${getBitrateMbps(av1).toFixed(1)} Mbps.`
+          : "";
+        hoodWhyHtml = `<strong>Speed vs. compression trade-off (VMAF-NEG 95.0 ± 0.5 band):</strong> ${engineDisplayName(hw)} hits VMAF-NEG ${hwVmaf.toFixed(2)} in ${fmtS(hwT)} (<strong>${hwRatioTxt}</strong> vs. libx264 medium) at ${hwBps.toFixed(1)} Mbps (${hwPct >= 0 ? `+${hwPct}%` : `${Math.abs(hwPct)}% smaller`} vs x264's ${xBps.toFixed(1)} Mbps).${av1Txt}`;
+      } else {
+        hoodFastName = "";
+        hoodFastPills = [];
+        hoodWhyHtml = `<strong>Software reference only:</strong> No passing hardware encoder matched the VMAF-NEG 95.0 ± 0.5 band in this configuration.`;
+      }
     }
 
     const renderHoodRow = (label, pills) => `
@@ -4614,8 +4630,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     // Part 4: Comparison Table
     const activeSpec = mode.specIdOverride || step.specId;
     const isTfCad = activeSpec === "t2-b-turbofan-cad-assembly";
-    document.getElementById("stage-baseline-banner").innerHTML =
-      `Baseline: <strong>◆ 1.0× ${mode.refLabel}</strong> · ${mode.machineLabel}`;
+    const refOk = Boolean(ref && classifyOutcome(ref).code === "ok");
+    document.getElementById("stage-baseline-banner").innerHTML = !ref
+      ? `Baseline: <strong>not published yet (${escHtml(mode.refLabel)})</strong> · rows listed unranked · ${mode.machineLabel}`
+      : (refOk
+        ? `Baseline: <strong>◆ 1.0× ${mode.refLabel}</strong> · ${mode.machineLabel}`
+        : `Reference: <strong>✕ ${escHtml(engineDisplayName(ref))} (${classifyOutcome(ref).pill})</strong> · unranked (no × ratios awarded) · ${mode.machineLabel}`);
     document.getElementById("stage-clock-note").textContent = step.id === "cad"
       ? (isTfCad
         ? "Clock note: \"Warm Wall\" = median of 5 repeat sweeps (each sweep builds 10 complete 19-assembly Turbofan .glb engines); \"10 Cold CLIs\" = 10 fresh CLI launches inside each sweep."
@@ -5740,7 +5760,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     </div>
     <div class="method-item">
       <h3>${icon("filetext", "ico-muted")}3. Open harness, verifiable audit log</h3>
-      <p>Every number compiles directly from schema-validated JSON receipts and harness-rendered 4×3 PNG strips in <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener" style="color:var(--accent)">skyzer/framebench</a> (MIT / CC0). Open the <strong>Audit Log</strong> anytime to inspect raw flags, hashes, and strips.</p>
+      <p>Every number compiles directly from schema-validated JSON receipts and harness-rendered 4×3 PNG strips in <a href="https://github.com/skyzer/framebench" target="_blank" rel="noopener" style="color:var(--accent)">skyzer/framebench</a> (harness MIT, owned scene assets CC0; see <code>ASSETS.md</code> &amp; <code>RFC-003</code> for per-asset licensing and non-redistribution rules). Open the <strong>Audit Log</strong> anytime to inspect raw flags, hashes, and strips.</p>
     </div>
   `;
 
@@ -5894,18 +5914,22 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           <div class="pilot-card">
             <div class="pilot-card-head">
               <span class="pilot-card-title">${escHtml(title)}</span>
-              <span class="pill ${ok ? "pill-fast" : "pill-fail"}">${ok ? `PASS · ${fmtPct(extraCondC.token_delta_pct)} tokens` : escHtml(extraCondC.status)}</span>
+              <span class="pill ${ok ? "pill-fast" : "pill-fail"}">${ok ? `PASS · ${fmtPct(extraCondC.token_delta_pct)} tokens` : `REJECTED (${escHtml(extraCondC.status)})`}</span>
             </div>
             <div class="pilot-video-box">
-              <video src="${previewUrl}" controls loop muted playsinline preload="metadata"></video>
+              ${ok
+                ? `<video src="${previewUrl}" controls loop muted playsinline preload="metadata"></video>`
+                : (extraCondC.strip_url
+                  ? `<img src="${extraCondC.strip_url}" alt="Rejected Condition C 4×3 audit strip" style="width:100%;height:100%;object-fit:contain">`
+                  : `<div style="display:grid;place-items:center;height:100%;color:#94a3b8;font-family:var(--mono);font-size:11px">Rejected candidate not saved</div>`)}
             </div>
             <div class="pilot-card-meta">
               Source: <strong>${fmtTok(extraCondC.before_cl100k_tokens)} → ${fmtTok(extraCondC.after_cl100k_tokens)}</strong> cl100k tokens (${fmtPct(extraCondC.token_delta_pct)})<br>
               Parity: SSIM vs before <strong>${fmtOpt(extraCondC.visual_ssim_vs_before, 4)}</strong> · Audio bit-identical: <strong>${extraCondC.audio_identical ? "yes" : "no"}</strong><br>
-              Rewrite: ${fmtS(extraCondC.wall_s)} · ${fmtUsd(extraCondC.estimated_usd)} · bwrap + nanolize product-compare verified
+              Claude rewrite: ${fmtS(extraCondC.wall_s)} · ${fmtUsd(extraCondC.estimated_usd)} · ${ok ? "bwrap --unshare-net + nanolize product-compare rc=0" : "rejected by bwrap nanolize product-compare (rc=1)"}
             </div>
             <div class="pilot-card-links">
-              <a href="${REPO_BLOB}examples/t5-pilot/${curBrief.brief_id}/cond-c-nanolized" target="_blank" rel="noopener">Source on GitHub ↗</a>
+              ${ok ? `<a href="${REPO_BLOB}examples/t5-pilot/${curBrief.brief_id}/cond-c-nanolized" target="_blank" rel="noopener">Source on GitHub ↗</a>` : ""}
               ${extraCondC.strip_url ? `<a href="${extraCondC.strip_url}" target="_blank" rel="noopener">4×3 Audit Strip ↗</a>` : ""}
             </div>
           </div>`;
@@ -5937,7 +5961,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         <div>
           <h2 id="t5-heading">Track 5 (RFC-001) Unranked Methods Pilot</h2>
           <p class="pilot-sub">
-            Controlled offline authoring pilot evaluating <strong>${escHtml(env.model_id || "claude-sonnet-4-6")}</strong> (${escHtml(env.agent_cli_version || "")}) on ${briefs.length} retired held-out procedural Python 2D video briefs (1280×720, 30 fps, 8.0s, 48 kHz stereo audio), comparing baseline authoring vs. NVIDIA <strong>NVlabs/nanolize</strong> (<code>nano-code2video</code>, Apache-2.0) plus a separate behavior-preserving <code>nanolize</code> code-simplification pass.
+            Controlled authoring pilot evaluating <strong>${escHtml(env.model_id || "claude-sonnet-4-6")}</strong> (${escHtml(env.agent_cli_version || "")}; WebSearch/WebFetch tools disabled, not OS container network-isolated) on ${briefs.length} retired held-out procedural Python 2D video briefs (1280×720, 30 fps, 8.0s, 48 kHz stereo audio), comparing baseline authoring vs. NVIDIA <strong>NVlabs/nanolize</strong> (<code>nano-code2video</code>, Apache-2.0) plus a separate Claude code-simplification pass verified via <code>bwrap --unshare-net</code> + <code>nanolize product-compare</code>.
           </p>
         </div>
         <span class="dataset-pill">RFC-001 · Unranked Pilot (N=${briefs.length})</span>
@@ -5977,12 +6001,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         </div>
 
         <div>
-          <div class="pilot-subhead">${icon("zap", "ico-sm")}2. Condition C: Post-Processing Rewrite (nanolize)</div>
+          <div class="pilot-subhead">${icon("zap", "ico-sm")}2. Condition C: Claude Rewrite + nanolize Verify</div>
           <div class="matrix-scroll">
             <table class="compare-tbl">
               <thead>
                 <tr>
-                  <th>Passing Baseline Project</th>
+                  <th>Passing Input Project</th>
                   <th class="num-col">Source Token Delta</th>
                   <th class="num-col">Visual / Audio Parity</th>
                   <th class="num-col">Cost</th>
@@ -6016,7 +6040,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       <div class="pilot-video-grid">
         ${renderTrialCard("Condition A · Baseline (No Skill)", trialA, null)}
         ${renderTrialCard("Condition B · + nano-code2video Skill", trialB, null)}
-        ${runC ? renderTrialCard("Condition C · nanolize Rewrite of A", null, runC) : ""}
+        ${runC ? renderTrialCard(`Condition C · Claude Rewrite (${String(runC.source_trial_id || "").includes("with_nano") ? "of B" : "of A"}) + nanolize Verify`, null, runC) : ""}
       </div>
     `;
 

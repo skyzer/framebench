@@ -505,6 +505,111 @@ def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> N
     with pytest.raises(ValueError, match="semantic invariants"):
         validate_and_write_result(empty_metrics, tmp_path)
 
+    # Fable 5.2 final-audit mutation regressions: all 4 must be rejected by both writer and web/build.py
+    import web.build as wb
+
+    # 1. Failed individual metric inside PASS receipt
+    m1 = _sample_result()
+    m1["parity"]["metrics"][0]["passed"] = False
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m1, tmp_path)
+
+    # 2. Determinism value below threshold with passed=True
+    m2 = _sample_result()
+    m2["parity"]["determinism"]["value"] = 0.2
+    m2["parity"]["determinism"]["passed"] = True
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m2, tmp_path)
+
+    # 3. Noisy render_only_s inside PASS receipt
+    m3 = _sample_result()
+    m3["timings"]["render_only_s"] = dict(m3["timings"]["cold_render_s"], status="noisy_invalid")
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m3, tmp_path)
+
+    # 4. Fabricated median disagreeing with valid runs
+    m4 = _sample_result()
+    m4["timings"]["warm_iter_s"] = dict(m4["timings"]["cold_render_s"], median=0.01)
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m4, tmp_path)
+
+    # 5. web/build.py must also reject a semantically invalid receipt placed directly in results/
+    bad_dir = tmp_path / "build_check"
+    (bad_dir / "results" / "2026-R1").mkdir(parents=True)
+    (bad_dir / "pilots").mkdir(parents=True)
+    (bad_dir / "results" / "2026-R1" / "bad.json").write_text(json.dumps(m2), encoding="utf-8")
+    old_root, old_res, old_pil, old_out = wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON
+    try:
+        wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = bad_dir, bad_dir / "results", bad_dir / "pilots", bad_dir / "data.json"
+        with pytest.raises(ValueError, match="failed semantic validation"):
+            wb.build_web_data()
+    finally:
+        wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = old_root, old_res, old_pil, old_out
+
+
+def test_t3d_cli_failure_and_timeout_do_not_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fable 5.2 P0 regression: T3-D CLI nonzero exits and timeouts must write clean DNF/timeout receipts without NameError."""
+    import harness.run_t3d_suite as t3d
+
+    spec = json.loads((REPO_ROOT / "specs" / "t3-d-relay-station" / "spec.json").read_text(encoding="utf-8"))
+    fake_blend = tmp_path / "scene_s1.blend"
+    fake_blend.write_bytes(b"FAKEBLEND")
+    fake_ref = tmp_path / "ref.mkv"
+    fake_ref.write_bytes(b"FAKEREF")
+
+    monkeypatch.setattr(t3d, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(t3d, "_blender_version", lambda _bin: "5.2.2")
+
+    for mode_name, sim_res, exp_status in (
+        ("nonzero", {"returncode": 1, "timed_out": False, "elapsed_s": 0.5, "peak_rss_mb": 100.0, "stderr": "boom", "stdout": ""}, "dnf"),
+        ("timeout", {"returncode": 124, "timed_out": True, "elapsed_s": 600.0, "peak_rss_mb": 100.0, "stderr": "timeout", "stdout": ""}, "timeout"),
+    ):
+        monkeypatch.setattr(t3d, "run_timed_subprocess", lambda *a, _r=sim_res, **kw: dict(_r))
+        out_p = t3d._run_cli_candidate(
+            spec=spec, blend_path=fake_blend, ref_long=fake_ref, ref_short=fake_ref, ref_sha="a" * 64,
+            bin_path="/usr/bin/false", backend="OPTIX", engine_name="blender", engine_version="5.2.2",
+            upstream_ref="https://www.blender.org/download/", spdx="GPL-3.0-or-later", subtrack="pt-undenoised",
+            tier_id="tier-workstation-nvidia", telemetry_mode="bare_metal_sensors", round_id="2026-R1",
+            strip_dir=tmp_path / "strips", strip_base_url="https://assets.framebench.ai", tenancy="local",
+            gpu_model="Test GPU", gpu_driver="595.0", commit_sha="b" * 40,
+            n_cold=1, n_warm=1, n_short=1, extra_flags=[], strip_slug=f"t3d_{mode_name}",
+        )
+        data = json.loads(out_p.read_text(encoding="utf-8"))
+        assert data["outcome"]["status"] == exp_status
+        assert data["resources"]["peak_vram_mb"] is None
+
+
+def test_t5_verifier_enforces_strict_audio_peak_and_repeat(tmp_path: Path) -> None:
+    """Fable 5.2 P0 regression: Track 5 verifier must reject peak > -0.5 dBFS (e.g. -0.48 dBFS) and missing repeat renders."""
+    import math
+    import subprocess
+    import sys
+    import wave
+    import numpy as np
+
+    sys.path.insert(0, str(REPO_ROOT / "specs" / "t5-agent-ergonomics-pilot"))
+    from verify_video import _probe_audio_stats
+
+    wav_path = tmp_path / "hot.wav"
+    sr = 48000
+    t = np.arange(sr, dtype=np.float32) / sr
+    amp = 10.0 ** (-0.48 / 20.0)  # -0.48 dBFS: exceeds -0.5 dBFS ceiling
+    sig = (amp * np.sin(2.0 * math.pi * 440.0 * t))
+    stereo = np.stack([sig, sig], axis=1)
+    pcm16 = np.clip(stereo * 32767.0, -32768, 32767).astype(np.int16)
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm16.tobytes())
+    mp4_path = tmp_path / "hot.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1:r=30", "-i", str(wav_path), "-c:v", "libx264", "-c:a", "aac", "-b:a", "192k", "-shortest", str(mp4_path)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    aud = _probe_audio_stats(mp4_path)
+    assert aud["ok"] is False, f"Expected peak > -0.5 dBFS to fail, got {aud}"
+
 
 def test_scrubber_covers_js_ts_jsonl_and_host_aliases(tmp_path: Path) -> None:
     """Fable 5.2 check: scrubber must scan .mjs/.cjs/.ts/.jsonl and catch private host aliases."""

@@ -21,9 +21,9 @@ Maintainers MUST disclose any employment, investment, commercial partnership, or
 - **`maintainer-run`:** Executed by FrameBench maintainers on pinned cloud or reference hardware tiers. Official `published` cloud-tier runs execute inside immutable container digests with `--network=none` (`network_isolated: true`); pre-official `draft` runs on local maintainer workstations (Apple Silicon & Linux NVIDIA) explicitly record `network_isolated: false` and `thermal_throttled: null` until containerized cloud tiers come online (see `docs/methodology.md §2.4`).
 - **`community-submitted`:** External PR submissions displayed on a strictly separate tab and never merged into main rankings unless independently reproduced by maintainers.
 - **Publication states:**
-  - `draft` — Development and pre-review runs (excluded from official round rankings).
-  - `published` — Official round entries promoted only after the pre-publication vendor review window closes.
-  - `disputed` — Active methodology or adapter fairness dispute under open review.
+  - `draft`: Development and pre-review runs (excluded from official round rankings).
+  - `published`: Official round entries promoted only after the pre-publication vendor review window closes.
+  - `disputed`: Active methodology or adapter fairness dispute under open review.
 
 ## 3. Pre-Publication Vendor Review Window
 

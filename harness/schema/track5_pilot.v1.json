@@ -169,7 +169,7 @@
               "source_trial_id", "brief_id", "status", "before_cl100k_tokens",
               "after_cl100k_tokens", "token_delta_pct", "wall_s", "estimated_usd",
               "independent_oracle_passed", "visual_ssim_vs_before", "audio_identical",
-              "notes", "strip_sha256", "strip_url"
+              "after_output_sha256", "notes", "strip_sha256", "strip_url"
             ],
             "properties": {
               "source_trial_id": { "type": "string" },
@@ -183,6 +183,7 @@
               "independent_oracle_passed": { "type": "boolean" },
               "visual_ssim_vs_before": { "type": ["number", "null"] },
               "audio_identical": { "type": ["boolean", "null"] },
+              "after_output_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
               "notes": { "type": "string" },
               "strip_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
               "strip_url": { "type": ["string", "null"], "format": "uri" }

@@ -111,8 +111,14 @@ def _ensure_t3d_refs(
     ref_spp = int(spec["ref_samples"])
     fps = int(spec["fps"])
 
-    long_mkv = ref_cache_dir / f"ref_t3d_{ref_tag}_{long_f}f_{ref_spp}spp.mkv"
-    short_mkv = ref_cache_dir / f"ref_t3d_{ref_tag}_{short_f}f_{ref_spp}spp.mkv"
+    import hashlib
+    blend_sha = sha256_file(blend_path)
+    ref_bver = _blender_version(ref_blender_bin)
+    cache_key = hashlib.sha256(
+        f"{blend_sha}|{ref_bver}|{ref_backend}|{ref_spp}|{fstart}|{long_f}|{short_f}".encode("utf-8")
+    ).hexdigest()[:12]
+    long_mkv = ref_cache_dir / f"ref_t3d_{ref_tag}_{cache_key}_{long_f}f_{ref_spp}spp.mkv"
+    short_mkv = ref_cache_dir / f"ref_t3d_{ref_tag}_{cache_key}_{short_f}f_{ref_spp}spp.mkv"
     if long_mkv.exists() and short_mkv.exists():
         return long_mkv, short_mkv
 
@@ -204,9 +210,10 @@ def _run_cli_candidate(
         det_mp4_a: Path | None = None
         det_mp4_b: Path | None = None
         peak_vram: float | None = None
+        last_cli_err = ""
 
         def _invoke_once(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None]:
-            nonlocal peak_vram
+            nonlocal last_cli_err
             odir = tmp / f"png_{tag}"
             cmd = [
                 bin_path, "-b", "--factory-startup", "--python-exit-code", "1",
@@ -220,9 +227,8 @@ def _run_cli_candidate(
                 "--frames", str(frames),
             ]
             res = run_timed_subprocess(cmd, timeout_s=600.0)
-            v_mb = _sample_gpu_vram_mb(tier_id)
-            if v_mb is not None:
-                peak_vram = max(peak_vram or 0.0, v_mb)
+            if res["returncode"] != 0 or res["timed_out"]:
+                last_cli_err = (res.get("stderr") or res.get("stdout") or "").strip()[-400:]
             mkv = tmp / f"{tag}.mkv"
             mp4 = tmp / f"{tag}.mp4"
             enc: dict[str, Any] | None = None
@@ -332,12 +338,7 @@ def _run_cli_candidate(
 
         if fatal is not None:
             status = fatal
-            if "reload_digest_mismatch" in last_ba_err:
-                fail_reason = "baku_invalid_state_reload_digest_mismatch:SceneCompositorEffect.system_properties"
-            elif last_ba_err:
-                fail_reason = f"fatal_{fatal}:baku_cli_error"
-            else:
-                fail_reason = f"fatal_{fatal}"
+            fail_reason = f"fatal_{fatal}:cli_error" if last_cli_err else f"fatal_{fatal}"
         elif not parity_passed:
             status = "parity_fail"
             fail_reason = "failed_calibrated_t3d_parity_or_determinism"
@@ -766,8 +767,10 @@ sc.cycles.device = "GPU";
 
         if fatal is not None:
             status = fatal
-            if "reload_digest_mismatch" in last_ba_err:
+            if "reload_digest_mismatch" in last_ba_err and "SceneCompositorEffect.system_properties" in last_ba_err:
                 fail_reason = "baku_invalid_state_reload_digest_mismatch:SceneCompositorEffect.system_properties"
+            elif "reload_digest_mismatch" in last_ba_err:
+                fail_reason = "baku_invalid_state_reload_digest_mismatch"
             elif last_ba_err:
                 fail_reason = f"fatal_{fatal}:baku_cli_error"
             else:

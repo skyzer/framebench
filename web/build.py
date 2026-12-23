@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import jsonschema
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from harness.runner import validate_semantic_invariants
+
 RESULTS_ROOT = REPO_ROOT / "results"
 PILOTS_ROOT = REPO_ROOT / "pilots"
 SCHEMA_PATH = REPO_ROOT / "harness" / "schema" / "result.v1.json"
@@ -44,6 +49,9 @@ def build_web_data() -> dict:
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         validator.validate(data)
+        sem_errs = validate_semantic_invariants(data)
+        if sem_errs:
+            raise ValueError(f"Receipt {path.relative_to(REPO_ROOT)} failed semantic validation: {'; '.join(sem_errs)}")
         entries.append(
             {
                 "path": str(path.relative_to(REPO_ROOT)),
