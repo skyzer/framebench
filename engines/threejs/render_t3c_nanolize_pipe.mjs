@@ -108,6 +108,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (parsed.pathname === "/favicon.ico") {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
   const clean = decodeURIComponent(parsed.pathname);
   const rel = clean === "/" ? "index.html" : clean.replace(/^\/+/, "");
   const fp = path.join(rootDir, rel);
