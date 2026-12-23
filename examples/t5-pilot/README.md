@@ -24,11 +24,13 @@ Browsable, runnable source outputs from the **`2026-R1` Track 5 Unranked Methods
 
 ## Running Any Example Locally
 
-Run `bash render.sh` from inside the desired example directory (each project writes `out/final.mp4`):
+Run `bash render.sh` from inside the desired example directory using the repository's pinned `uv` virtual environment (`Pillow` / `NumPy` versions affect exact rasterization hashes):
 
 ```bash
+uv sync
+REPO_VENV="$(pwd)/.venv/bin"
 cd examples/t5-pilot/t5p-03-throughput-lattice/cond-b-nano-skill
-bash render.sh
+PATH="$REPO_VENV:$PATH" bash render.sh
 ```
 
-Playable web previews (`960x540`, `30fps`, `48 kHz` AAC) are stored under `web/assets/videos/t5_pilot_*.mp4` and displayed in the **Track 5 Pilot** section at `https://framebench.ai/#track5-pilot`.
+Each project writes `out/final.mp4`. Playable web previews (`960x540`, `30fps`, `48 kHz` AAC) are stored under `web/assets/videos/t5_pilot_*.mp4` and displayed in the **Track 5 Pilot** section at `https://framebench.ai/#track5-pilot`.

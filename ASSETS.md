@@ -57,7 +57,7 @@ Lightweight H.264 looping preview clips derived directly from FrameBench's own `
 | `web/assets/videos/t5_pilot_t5p-02-wave-interferometer_cond-b-nano-skill_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-02` Condition B `+ nano-code2video` preview) | `960×540` | `MIT` | `c4666eeb65f64076ed10e14c3d6975c3f2a9f10f24de7038a97845f9ec4e1809` |
 | `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-a-baseline_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition A baseline preview) | `960×540` | `MIT` | `b952b49e16b1261669977393206c7bdc28850f73a54dd4e30a819fcce26c4753` |
 | `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-b-nano-skill_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition B `+ nano-code2video` preview) | `960×540` | `MIT` | `a17ebb7f4298443791fe1526999f9428c62f37e41862cf651b890c384393397e` |
-| `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-c-nanolized_v1.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition C Claude rewrite of B + `bwrap` `nanolize product-compare` preview) | `960×540` | `MIT` | `a17ebb7f4298443791fe1526999f9428c62f37e41862cf651b890c384393397e` |
+| `web/assets/videos/t5_pilot_t5p-03-throughput-lattice_cond-c-nanolized_v2.mp4` | Track 5 RFC-001 Pilot (`t5p-03` Condition C Claude rewrite of B + `bwrap` `nanolize product-compare` preview) | `960×540` | `MIT` | `a17ebb7f4298443791fe1526999f9428c62f37e41862cf651b890c384393397e` |
 
 ## Canonical SIL OFL 1.1 Fonts (`specs/t1-a-explainer-core/fonts/`)
 

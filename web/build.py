@@ -20,6 +20,48 @@ TRACK5_PILOT_SCHEMA_PATH = REPO_ROOT / "harness" / "schema" / "track5_pilot.v1.j
 OUT_JSON = REPO_ROOT / "web" / "data.json"
 
 
+def validate_track5_pilot_semantics(data: dict) -> list[str]:
+    """Check semantic invariants on Track 5 pilot receipts so forged/failed rows cannot pass as ok."""
+    errs: list[str] = []
+    ab = data.get("authoring_ab") or {}
+    trials = ab.get("trials") or []
+    for t in trials:
+        if t.get("passed_oracle"):
+            if t.get("oracle_failures"):
+                errs.append(f"trial {t.get('trial_id')} passed_oracle=True has non-empty oracle_failures")
+            det = t.get("determinism_ssim")
+            if det is None or float(det) < 0.999:
+                errs.append(f"trial {t.get('trial_id')} passed_oracle=True has determinism_ssim={det} < 0.999")
+    for c in ab.get("conditions") or []:
+        cid = c.get("condition_id")
+        ct = [t for t in trials if t.get("condition_id") == cid]
+        if len(ct) != c.get("trials_total"):
+            errs.append(f"condition {cid} trials_total={c.get('trials_total')} != {len(ct)}")
+        exp_pass = sum(1 for t in ct if t.get("passed_oracle"))
+        if exp_pass != c.get("trials_passed"):
+            errs.append(f"condition {cid} trials_passed={c.get('trials_passed')} != {exp_pass}")
+    post = data.get("postprocess_c") or {}
+    for r in post.get("runs") or []:
+        if r.get("status") == "ok":
+            if not r.get("independent_oracle_passed"):
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires independent_oracle_passed=True")
+            ssim = r.get("visual_ssim_vs_before")
+            if ssim is None or float(ssim) < 0.999:
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires visual_ssim_vs_before >= 0.999 (got {ssim})")
+            if r.get("audio_identical") is not True:
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires audio_identical=True")
+            if r.get("after_cl100k_tokens") is None or int(r["after_cl100k_tokens"]) >= int(r["before_cl100k_tokens"]):
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires token reduction")
+            if not r.get("after_output_sha256"):
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires after_output_sha256")
+            notes = str(r.get("notes") or "")
+            if "bwrap_unshare_net_nanolize_product_compare_rc=0" not in notes:
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok requires bwrap_unshare_net_nanolize_product_compare_rc=0 in notes")
+            if "equal=False" in notes or "verdict=False" in notes:
+                errs.append(f"postprocess_c {r.get('source_trial_id')} ok contradicts failing compare verdict in notes")
+    return errs
+
+
 def _load_track5_pilot(target_round: str) -> dict | None:
     pilot_dir = PILOTS_ROOT / target_round / "track5"
     if not pilot_dir.exists():
@@ -34,6 +76,9 @@ def _load_track5_pilot(target_round: str) -> dict | None:
     for p in files:
         data = json.loads(p.read_text(encoding="utf-8"))
         validator.validate(data)
+        sem_errs = validate_track5_pilot_semantics(data)
+        if sem_errs:
+            raise ValueError(f"Track 5 pilot {p.relative_to(REPO_ROOT)} failed semantic validation: {'; '.join(sem_errs)}")
         data = dict(data)
         data["path"] = str(p.relative_to(REPO_ROOT))
         latest = data

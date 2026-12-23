@@ -262,15 +262,17 @@ def _run_condition_c_rewrite(
                     ["ssh", "-o", "ConnectTimeout=5", ssh_host, bwrap_cmd],
                     capture_output=True, text=True, timeout=90,
                 )
-                cmp_verdict = None
+                cmp_equal = False
+                cmp_op = None
                 if chk.returncode == 0 and chk.stdout.strip():
                     try:
                         cmp_json = json.loads(chk.stdout)
-                        cmp_verdict = cmp_json.get("verdict") or cmp_json.get("status") or cmp_json.get("accepted")
+                        cmp_op = cmp_json.get("operation")
+                        cmp_equal = (cmp_op == "product_compare") and (cmp_json.get("equal") is True)
                     except Exception:
-                        cmp_verdict = "parse_err"
-                bwrap_ok = (chk.returncode == 0) and (cmp_verdict not in ("fail", "rejected", False, "parse_err"))
-                bwrap_note = f"bwrap_unshare_net_nanolize_product_compare_rc={chk.returncode} verdict={cmp_verdict}"
+                        cmp_equal = False
+                bwrap_ok = (chk.returncode == 0) and cmp_equal
+                bwrap_note = f"bwrap_unshare_net_nanolize_product_compare_rc={chk.returncode} equal={cmp_equal}"
                 if not bwrap_ok:
                     err_tail = (chk.stderr or chk.stdout or "").strip().splitlines()[-1:]
                     bwrap_note += f" err={err_tail}"
@@ -281,7 +283,8 @@ def _run_condition_c_rewrite(
 
         delta_pct = round((after_tokens - before_tokens) / max(before_tokens, 1) * 100.0, 2)
         after_sha = sha256_file(cand_copy)
-        equiv_ok = bool(oracle["passed"]) and (vis_ssim >= 0.999) and bool(aud_same) and (bwrap_ok if ssh_host else True)
+        # Strictly fail-closed: ALWAYS require bwrap_ok (never succeed without verified bwrap nanolize compare!)
+        equiv_ok = bool(oracle["passed"]) and (vis_ssim >= 0.999) and bool(aud_same) and bool(bwrap_ok)
         if not equiv_ok:
             status = "failed"
         elif after_tokens >= before_tokens:
@@ -289,12 +292,12 @@ def _run_condition_c_rewrite(
         else:
             status = "ok"
 
-        # Save clean rewritten example + preview MP4 alongside A/B examples
+        # Save clean rewritten example + versioned _v2 preview MP4 alongside A/B examples
         if status == "ok":
             _copy_clean_example(work, REPO_ROOT / "examples" / "t5-pilot" / brief["brief_id"] / "cond-c-nanolized")
             _make_preview_mp4(
                 cand_copy,
-                REPO_ROOT / "web" / "assets" / "videos" / f"t5_pilot_{brief['brief_id']}_cond-c-nanolized_v1.mp4",
+                REPO_ROOT / "web" / "assets" / "videos" / f"t5_pilot_{brief['brief_id']}_cond-c-nanolized_v2.mp4",
             )
 
         return {
@@ -344,7 +347,10 @@ def main() -> int:
             schedule.append((brief, cond))
 
     trials: list[dict[str, Any]] = []
-    passing_baseline_artifacts: list[tuple[dict[str, Any], str, Path, Path, int]] = []
+    passing_artifacts_by_cond: dict[str, list[tuple[dict[str, Any], str, Path, Path, int]]] = {
+        "baseline_no_skill": [],
+        "with_nano_code2video": [],
+    }
     tmp_hold = Path(tempfile.mkdtemp(prefix="fb_t5_hold_"))
 
     try:
@@ -444,14 +450,15 @@ def main() -> int:
                     f"wall={trial_rec['wall_s']}s usd={trial_rec['estimated_usd']} failures={trial_rec['oracle_failures']}",
                     flush=True,
                 )
-                if cond_id == "baseline_no_skill" and oracle["passed"] and run1_mp4.exists():
-                    passing_baseline_artifacts.append((brief, trial_id, REPO_ROOT / ex_rel, run1_mp4, src_m["source_cl100k_tokens"]))
+                if oracle["passed"] and run1_mp4.exists():
+                    passing_artifacts_by_cond[cond_id].append((brief, trial_id, REPO_ROOT / ex_rel, run1_mp4, src_m["source_cl100k_tokens"]))
             finally:
                 shutil.rmtree(work, ignore_errors=True)
 
-        # Conditional Post-Processing Condition C on passing baseline outputs (up to 2 briefs)
+        # Conditional Post-Processing Condition C on strictly passing outputs (preferring passing baseline A, else passing skill B, up to 2 briefs)
+        cond_c_queue = passing_artifacts_by_cond["baseline_no_skill"] or passing_artifacts_by_cond["with_nano_code2video"]
         post_runs: list[dict[str, Any]] = []
-        for brief, src_tid, ex_dir, before_mp4, before_toks in passing_baseline_artifacts[:2]:
+        for brief, src_tid, ex_dir, before_mp4, before_toks in cond_c_queue[:2]:
             print(f"\n[T5 Pilot Cond C] Rewriting {src_tid} ({before_toks} cl100k tokens)...", flush=True)
             post_runs.append(
                 _run_condition_c_rewrite(

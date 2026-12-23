@@ -64,13 +64,17 @@ def _sample_result() -> dict:
             "build_s": 0.76,
             "cold_render_s": {
                 "status": "ok",
-                "runs": [{"instance_idx": 0, "run_idx": 0, "value_s": 1.24, "valid": True, "invalid_reason": None, "canary_drift_pct": 0.2, "steal_pct": 0.0}],
+                "runs": [
+                    {"instance_idx": 0, "run_idx": 0, "value_s": 1.22, "valid": True, "invalid_reason": None, "canary_drift_pct": 0.2, "steal_pct": 0.0},
+                    {"instance_idx": 0, "run_idx": 1, "value_s": 1.24, "valid": True, "invalid_reason": None, "canary_drift_pct": 0.2, "steal_pct": 0.0},
+                    {"instance_idx": 0, "run_idx": 2, "value_s": 1.26, "valid": True, "invalid_reason": None, "canary_drift_pct": 0.2, "steal_pct": 0.0},
+                ],
                 "median": 1.24,
-                "p25": 1.2,
-                "p75": 1.28,
-                "min": 1.19,
-                "max": 1.31,
-                "cv_pct": 2.1,
+                "p25": 1.23,
+                "p75": 1.25,
+                "min": 1.22,
+                "max": 1.26,
+                "cv_pct": 1.6129,
                 "inter_instance_cv_pct": 1.4,
             },
             "canonical_encode_s": None,
@@ -91,7 +95,14 @@ def _sample_result() -> dict:
             "frame_coverage": "all_600_frames",
             "determinism": {"metric": "ssim", "value": 1.0, "threshold": 0.999, "passed": True},
             "max_dup_run": 1,
-            "metrics": [{"name": "luma_ssim_non_text_median", "value": 0.986, "threshold": 0.95, "passed": True}],
+            "metrics": [
+                {"name": "luma_ssim_non_text_median", "value": 0.993, "threshold": 0.97164, "passed": True},
+                {"name": "luma_ssim_non_text_min", "value": 0.991, "threshold": 0.96900, "passed": True},
+                {"name": "luma_ssim_text_roi_median", "value": 0.989, "threshold": 0.92199, "passed": True},
+                {"name": "luma_ssim_text_roi_min", "value": 0.985, "threshold": 0.89200, "passed": True},
+                {"name": "chroma_ssim_non_text_median", "value": 0.995, "threshold": 0.96100, "passed": True},
+                {"name": "accent_delta_e2000_median", "value": 0.73, "threshold": 12.3700, "passed": True},
+            ],
             "output_sha256": "f" * 64,
             "strip_sha256": "1" * 64,
             "strip_url": "https://assets.framebench.ai/2026-R1/strip.png",
@@ -533,11 +544,42 @@ def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> N
     with pytest.raises(ValueError, match="semantic invariants"):
         validate_and_write_result(m4, tmp_path)
 
-    # 5. web/build.py must also reject a semantically invalid receipt placed directly in results/
+    # 5. Fable 5.2 round-2 mutations: one_sample, missing_five_metrics, loosen_gate, fake_slope, bad_cv
+    m_one = _sample_result()
+    m_one["timings"]["cold_render_s"]["runs"] = m_one["timings"]["cold_render_s"]["runs"][:1]
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_one, tmp_path)
+
+    m_miss = _sample_result()
+    m_miss["parity"]["metrics"] = m_miss["parity"]["metrics"][:1]
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_miss, tmp_path)
+
+    m_loose_det = _sample_result()
+    m_loose_det["parity"]["determinism"]["threshold"] = 0.5
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_loose_det, tmp_path)
+
+    m_loose_m = _sample_result()
+    m_loose_m["parity"]["metrics"][0]["threshold"] = 0.5
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_loose_m, tmp_path)
+
+    m_slope = _sample_result()
+    m_slope["timings"]["steady_slope"]["steady_fps"] = 999999.0
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_slope, tmp_path)
+
+    m_cv = _sample_result()
+    m_cv["timings"]["cold_render_s"]["cv_pct"] = 99.0
+    with pytest.raises(ValueError, match="semantic invariants"):
+        validate_and_write_result(m_cv, tmp_path)
+
+    # 6. web/build.py must also reject semantically invalid receipts AND forged Track 5 Condition C status flips
     bad_dir = tmp_path / "build_check"
     (bad_dir / "results" / "2026-R1").mkdir(parents=True)
     (bad_dir / "pilots").mkdir(parents=True)
-    (bad_dir / "results" / "2026-R1" / "bad.json").write_text(json.dumps(m2), encoding="utf-8")
+    (bad_dir / "results" / "2026-R1" / "bad.json").write_text(json.dumps(m_cv), encoding="utf-8")
     old_root, old_res, old_pil, old_out = wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON
     try:
         wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = bad_dir, bad_dir / "results", bad_dir / "pilots", bad_dir / "data.json"
@@ -545,6 +587,72 @@ def test_semantic_receipt_validator_blocks_contradictory_ok(tmp_path: Path) -> N
             wb.build_web_data()
     finally:
         wb.REPO_ROOT, wb.RESULTS_ROOT, wb.PILOTS_ROOT, wb.OUT_JSON = old_root, old_res, old_pil, old_out
+
+    # Forged Track 5 Wave C status flip (failed -> ok despite rc=1 and SSIM 0.9961) must be rejected by web/build.py
+    forged_pilot = json.loads((REPO_ROOT / "pilots" / "2026-R1" / "track5").glob("*.json").__next__().read_text(encoding="utf-8"))
+    for r in forged_pilot["postprocess_c"]["runs"]:
+        if r["status"] == "failed":
+            r["status"] = "ok"
+    assert wb.validate_track5_pilot_semantics(forged_pilot), "Forged failed->ok Condition C survived validate_track5_pilot_semantics!"
+
+
+def test_t5_condition_c_fails_closed_without_bwrap_or_on_equal_false(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fable 5.2 P0 regression: Condition C must NEVER return ok without ssh_host or when nanolize reports equal=false."""
+    import harness.run_t5_pilot as t5p
+
+    ex_dir = tmp_path / "ex"
+    ex_dir.mkdir()
+    (ex_dir / "render.sh").write_text("#!/usr/bin/env bash\nmkdir -p out\ntouch out/final.mp4\n", encoding="utf-8")
+    before_v = tmp_path / "before.mp4"
+    before_v.write_bytes(b"MP4DATA")
+    brief = {"brief_id": "b_test"}
+
+    monkeypatch.setattr(t5p, "_run_claude_trial", lambda *a, **kw: {"total_cost_usd": 0.01})
+    monkeypatch.setattr(t5p, "count_project_source_metrics", lambda _w: {"source_files": 1, "source_lines": 10, "source_cl100k_tokens": 500})
+    monkeypatch.setattr(t5p, "run_timed_subprocess", lambda *a, **kw: {"returncode": 0, "timed_out": False, "elapsed_s": 0.1})
+    monkeypatch.setattr(t5p, "verify_pilot_video", lambda *a, **kw: {"passed": True, "failures": [], "strip_sha256": "a" * 64})
+    monkeypatch.setattr(t5p, "compute_video_determinism", lambda *a, **kw: {"value": 1.0, "passed": True})
+    monkeypatch.setattr(t5p, "sha256_file", lambda _p: "b" * 64)
+
+    class _FakePcm:
+        returncode = 0
+        stdout = b"PCM"
+        stderr = b""
+
+    # Case 1: ssh_host=None -> MUST fail closed!
+    orig_run = t5p.subprocess.run
+    monkeypatch.setattr(t5p.subprocess, "run", lambda cmd, **kw: _FakePcm() if cmd[0] == "ffmpeg" else orig_run(cmd, **kw))
+    r_none = t5p._run_condition_c_rewrite(
+        src_example_dir=ex_dir, brief=brief, source_trial_id="t1", before_video=before_v,
+        before_tokens=1000, model_id="claude-sonnet-4-6", nanolize_commit="78fb8667",
+        strip_dir=tmp_path / "strips", strip_base_url="https://assets.framebench.ai",
+        round_id="2026-R1", ssh_host=None,
+    )
+    assert r_none["status"] == "failed", f"Expected failed without ssh_host, got {r_none}"
+
+    # Case 2: ssh_host returns rc=0 with {"operation":"product_compare","equal":false} -> MUST fail closed!
+    class _FakeSshFalse:
+        returncode = 0
+        stdout = '{"schema_version": 1, "operation": "product_compare", "equal": false}'
+        stderr = ""
+
+    def _fake_run(cmd, **kw):
+        if cmd[0] == "ffmpeg":
+            return _FakePcm()
+        if cmd[0] == "scp":
+            return _FakePcm()
+        if cmd[0] == "ssh":
+            return _FakeSshFalse()
+        return orig_run(cmd, **kw)
+
+    monkeypatch.setattr(t5p.subprocess, "run", _fake_run)
+    r_false = t5p._run_condition_c_rewrite(
+        src_example_dir=ex_dir, brief=brief, source_trial_id="t1", before_video=before_v,
+        before_tokens=1000, model_id="claude-sonnet-4-6", nanolize_commit="78fb8667",
+        strip_dir=tmp_path / "strips", strip_base_url="https://assets.framebench.ai",
+        round_id="2026-R1", ssh_host="fakehost",
+    )
+    assert r_false["status"] == "failed", f"Expected failed on equal=false, got {r_false}"
 
 
 def test_t3d_cli_failure_and_timeout_do_not_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

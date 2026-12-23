@@ -4416,10 +4416,10 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           hoodFastName = `✕ ${engineDisplayName(b52Fail)} vs 4.5 LTS Ref (${classifyOutcome(b52Fail).pill})`;
           hoodFastPills = [
             { ico: "globe", title: "Same scene_s1.blend", sub: "Authored in Blender 4.5 LTS", cls: "" },
-            { ico: "alert", title: "CompositorNodeTexture Removed", sub: "FILM_lens_circle becomes NodeUndefined in 5.x", cls: "fail" },
+            { ico: "alert", title: "FILM_lens_circle NodeUndefined", sub: "Blender 5.x compositor compatibility gap (see DIAGNOSTICS.md)", cls: "fail" },
             { ico: "alert", title: `<span class="strike">${fmtS(warmMedianOf(b52Fail))}</span> · ✕ PARITY FAIL`, sub: `Station ROI ${fmtOpt(b52Roi, 3)} · ΔE ${fmtOpt(b52De, 2)}`, cls: "fail" }
           ];
-          hoodWhyHtml = `<strong>Real Blender 4.5 to 5.x compatibility regression caught:</strong> Upstream <code>scene_s1.blend</code> uses <code>CompositorNodeTexture</code> (<code>FILM_lens_circle</code>) for radial vignetting. Blender 5.0 removed that node, turning it into <code>NodeUndefined</code> and shifting frames darker (Station ROI <strong>${fmtOpt(b52Roi, 3)}</strong>, ΔE <strong>${fmtOpt(b52De, 2)}</strong>). Blender 4.5.18 LTS passes cleanly against the 192 spp 4.5 LTS reference, while Blender 5.2.2 is honestly flagged <strong>PARITY FAIL</strong>.`;
+          hoodWhyHtml = `<strong>Blender 4.5 to 5.x compatibility regression observed:</strong> On unmodified <code>scene_s1.blend</code>, static inspection shows <code>FILM_lens_circle</code> resolves as <code>CompositorNodeTexture</code> in Blender 4.5.18 LTS and <code>NodeUndefined</code> in Blender 5.2.2 (hypothesis: node removal shifts frames darker; see <code>specs/t3-d-relay-station/DIAGNOSTICS.md</code>). Against the 192 spp 4.5 LTS reference, Blender 4.5.18 LTS OptiX passes while Blender 5.2.2 OptiX fails pixel gates (Station ROI <strong>${fmtOpt(b52Roi, 3)}</strong> &lt; 0.909, non-text min 0.898 &lt; 0.915; ΔE <strong>${fmtOpt(b52De, 2)}</strong>) and determinism.`;
         } else if (angBest || bakuBest) {
           const angOc = angBest ? classifyOutcome(angBest) : null;
           const bakuOc = bakuBest ? classifyOutcome(bakuBest) : null;
@@ -4920,12 +4920,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
   let cmpRaf = null;
   let cmpTabData = [];
 
-  function findExact(specId, tierId, engineName, variantSubstr, subtrack = null) {
+  function findExact(specId, tierId, engineName, exactVariant = null, subtrack = null) {
     return ALL.find(r =>
       r.spec_id === specId &&
       r.run.tier_id === tierId &&
       r.engine.name === engineName &&
-      (!variantSubstr || r.engine.variant.includes(variantSubstr)) &&
+      (!exactVariant || r.engine.variant === exactVariant) &&
       (!subtrack || r.spec_subtrack === subtrack)
     ) || null;
   }
@@ -4978,9 +4978,9 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     }
 
     // Tab 2: 2D Motion (T1-A v1.1.0 — fframes vs Vork 2D & fframes vs Playwright on Apple M5 Ultra; strictly via ratioStatus)
-    const ffT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "fframes", "skia-cpu");
-    const vkT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "vork");
-    const pwT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "playwright-canvas");
+    const ffT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "fframes", "skia-cpu-canonical-x264");
+    const vkT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "vork", "2d-native-canonical-x264");
+    const pwT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "playwright-canvas", "chromium-cdp-canonical-x264");
     const ffPwRs = ratioStatus(ffT1, pwT1);
     if (ffT1 && pwT1 && ffPwRs.ratio != null) {
       const ffT = fmtS(warmMedianOf(ffT1));
@@ -5061,15 +5061,15 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
 
     // Tab 3: 3D Render (strict same-tier receipt matching — zero cross-machine fallbacks!)
     const pbrSpec = "t3-c-galleon-ocean-world";
-    const cyNvOpt = findExact(pbrSpec, "tier-workstation-nvidia", "blender", "optix");
-    const vkNvPtU = findExact(pbrSpec, "tier-workstation-nvidia", "vork", "pt-undenoised");
-    const cyM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "metal");
-    const eeM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "eevee");
+    const cyNvOpt = findExact(pbrSpec, "tier-workstation-nvidia", "blender", "optix-pt-undenoised-64spp");
+    const vkNvPtU = findExact(pbrSpec, "tier-workstation-nvidia", "vork", "vulkan-pt-undenoised-64spp");
+    const cyM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "metal-pt-undenoised-64spp");
+    const eeM5 = findExact(pbrSpec, "tier-workstation-apple-silicon", "blender", "eevee-raster-realtime-64spp");
     const trtHybU = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "hybrid-rt-ultra");
     const trtHybB = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "hybrid-rt-balanced");
     const trtPath64 = findExact(pbrSpec, "tier-workstation-apple-silicon", "threert", "path-traced-denoised-64spp");
-    const bobPtU = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "pt-undenoised");
-    const bobPtD = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "pt-denoised");
+    const bobPtU = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "metal-pr84-pt-undenoised-64spp");
+    const bobPtD = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "metal-pr84-pt-denoised-64spp");
     const tjsWgl = findExact(pbrSpec, "tier-workstation-apple-silicon", "threejs", "webgl2-chromium-metal");
 
     const pbrSubTabs = [];
@@ -5302,8 +5302,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     }
 
     // Tab 4: Video Encode (AV1 NVENC vs libx264 on RTX PRO 6000 PC — strictly receipt-derived, zero hardcoded file sizes!)
-    const av1 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "av1_nvenc");
-    const x264 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "libx264");
+    const av1 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "av1_nvenc-p5-vmaf95");
+    const x264 = findExact("t4-b-cinema-encode-pareto", "tier-workstation-nvidia", "ffmpeg", "libx264-medium-vmaf95");
     const encCmpRs = ratioStatus(av1, x264);
     if (av1 && x264 && encCmpRs.ratio != null) {
       const av1T = fmtS(warmMedianOf(av1));
@@ -5908,7 +5908,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const renderTrialCard = (title, trial, extraCondC) => {
       if (!trial && !extraCondC) return "";
       if (extraCondC) {
-        const previewUrl = `./assets/videos/t5_pilot_${curBrief.brief_id}_cond-c-nanolized_v1.mp4`;
+        const previewUrl = `./assets/videos/t5_pilot_${curBrief.brief_id}_cond-c-nanolized_v2.mp4`;
         const ok = extraCondC.status === "ok" && extraCondC.independent_oracle_passed;
         return `
           <div class="pilot-card">

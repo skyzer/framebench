@@ -499,6 +499,20 @@ def _det_value_passes(metric: str, val: float, th: float) -> bool:
     return val >= th - 1e-9
 
 
+_SPEC_THRESHOLD_CACHE: dict[str, dict[str, float]] = {}
+
+
+def _load_spec_thresholds(spec_id: str) -> dict[str, float]:
+    if spec_id not in _SPEC_THRESHOLD_CACHE:
+        sp = Path(__file__).resolve().parents[1] / "specs" / spec_id / "spec.json"
+        if sp.exists():
+            data = json.loads(sp.read_text(encoding="utf-8"))
+            _SPEC_THRESHOLD_CACHE[spec_id] = {k: float(v) for k, v in (data.get("thresholds") or {}).items()}
+        else:
+            _SPEC_THRESHOLD_CACHE[spec_id] = {}
+    return _SPEC_THRESHOLD_CACHE[spec_id]
+
+
 def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
     """Check cross-field semantic invariants beyond structural JSON schema validation."""
     errs: list[str] = []
@@ -506,23 +520,49 @@ def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
     status = outcome.get("status")
     parity = result.get("parity", {})
     timings = result.get("timings", {})
+    spec_id = str(result.get("spec_id") or "")
 
-    # 1. Recompute every timing distribution median & validate run counts when status == "ok"
+    # 1. Recompute every timing distribution median, sample count, and CV when status == "ok"
     for key in ("cold_render_s", "canonical_encode_s", "cold_total_s", "warm_iter_s", "render_only_s"):
         dist = timings.get(key)
         if not isinstance(dist, dict):
             continue
         if dist.get("status") == "ok":
             valid_vals = [float(r["value_s"]) for r in dist.get("runs", []) if r.get("valid")]
-            if not valid_vals:
-                errs.append(f"timings.{key}.status=='ok' has zero valid runs")
+            if len(valid_vals) < 3:
+                errs.append(f"timings.{key}.status=='ok' requires >= 3 valid runs (found {len(valid_vals)})")
             else:
                 recomp_med = float(statistics.median(valid_vals))
                 if abs(recomp_med - float(dist.get("median", -1.0))) > 1e-3:
                     errs.append(f"timings.{key}.median={dist.get('median')} disagrees with valid-run median {recomp_med:.5f}")
+                mean_v = float(statistics.mean(valid_vals))
+                recomp_cv = (float(statistics.stdev(valid_vals)) / mean_v * 100.0) if mean_v > 0 else 0.0
+                rec_cv = float(dist.get("cv_pct", 0.0))
+                if abs(recomp_cv - rec_cv) > 0.5:
+                    errs.append(f"timings.{key}.cv_pct={rec_cv} disagrees with valid-run CV {recomp_cv:.3f}%")
+                if rec_cv > 10.0 + 1e-6 or recomp_cv > 10.0 + 1e-6:
+                    errs.append(f"timings.{key}.status=='ok' exceeds 10% CV noise gate (cv={rec_cv}%, recomp={recomp_cv:.3f}%)")
+
+    # 1b. Recompute steady_slope when present and status == "ok"
+    sl = timings.get("steady_slope")
+    if isinstance(sl, dict) and sl.get("status") == "ok":
+        df = int(sl.get("long_frames", 0)) - int(sl.get("short_frames", 0))
+        dt = float(sl.get("long_median_s", 0.0)) - float(sl.get("short_median_s", 0.0))
+        if df <= 0 or dt <= 0:
+            errs.append(f"timings.steady_slope invalid delta (df={df}, dt={dt})")
+        else:
+            exp_spf = dt / df
+            exp_fps = 1.0 / exp_spf
+            rec_spf = float(sl.get("steady_spf", 0.0))
+            rec_fps = float(sl.get("steady_fps", 0.0))
+            if abs(rec_spf - exp_spf) > max(1e-4, 0.02 * exp_spf):
+                errs.append(f"timings.steady_slope.steady_spf={rec_spf} disagrees with {exp_spf:.6f}")
+            if abs(rec_fps - exp_fps) > max(0.05, 0.02 * exp_fps):
+                errs.append(f"timings.steady_slope.steady_fps={rec_fps} disagrees with {exp_fps:.3f}")
 
     # 2. Verify every parity metric's passed=True agrees with its value/threshold (fail-closed)
     metrics = parity.get("metrics") or []
+    metric_map = {m["name"]: m for m in metrics}
     all_metrics_pass = bool(metrics)
     for m in metrics:
         expected_ok = _metric_value_passes(m["name"], float(m["value"]), float(m["threshold"]))
@@ -549,6 +589,49 @@ def validate_semantic_invariants(result: dict[str, Any]) -> list[str]:
             errs.append("outcome.status=='ok' requires non-empty parity.metrics")
         elif not all_metrics_pass:
             errs.append("outcome.status=='ok' contradicts failing parity.metrics entry")
+
+        # Required track metric completeness & non-loosened thresholds
+        if spec_id.startswith("t1-") or spec_id.startswith("t3-"):
+            req_m = (
+                "luma_ssim_non_text_median", "luma_ssim_non_text_min",
+                "luma_ssim_text_roi_median", "luma_ssim_text_roi_min",
+                "chroma_ssim_non_text_median", "accent_delta_e2000_median",
+            )
+            missing_m = [k for k in req_m if k not in metric_map]
+            if missing_m:
+                errs.append(f"outcome.status=='ok' missing required {spec_id} metrics: {missing_m}")
+            spec_ths = _load_spec_thresholds(spec_id)
+            for mname, sth in spec_ths.items():
+                if mname in metric_map:
+                    rec_th = float(metric_map[mname]["threshold"])
+                    if "delta_e" in mname:
+                        if rec_th > sth + 1e-4:
+                            errs.append(f"loosened threshold on {mname}: {rec_th} > spec {sth}")
+                    else:
+                        if rec_th < sth - 1e-4:
+                            errs.append(f"loosened threshold on {mname}: {rec_th} < spec {sth}")
+        elif spec_id.startswith("t2-"):
+            req_m = ("connected_components", "parts_watertight", "self_hausdorff99_diag_pct", "self_volume_err_pct")
+            missing_m = [k for k in req_m if k not in metric_map]
+            if missing_m:
+                errs.append(f"outcome.status=='ok' missing required {spec_id} metrics: {missing_m}")
+        elif spec_id.startswith("t4-"):
+            req_m = ("vmaf_neg", "vmaf_neg_abs_err", "vmaf_neg_short_median")
+            missing_m = [k for k in req_m if k not in metric_map]
+            if missing_m:
+                errs.append(f"outcome.status=='ok' missing required {spec_id} metrics: {missing_m}")
+            if "vmaf_neg" in metric_map and float(metric_map["vmaf_neg"]["threshold"]) < 94.5 - 1e-6:
+                errs.append(f"loosened vmaf_neg threshold: {metric_map['vmaf_neg']['threshold']}")
+
+        # Non-loosened determinism threshold
+        if det_metric == "ssim":
+            min_det = 0.985 if spec_id.startswith("t3-") else 0.999
+            if det_th < min_det - 1e-6:
+                errs.append(f"loosened determinism SSIM threshold {det_th} < {min_det}")
+        elif det_metric == "chamfer_diag_pct":
+            if det_th > 1e-6 + 1e-12:
+                errs.append(f"loosened determinism chamfer threshold {det_th} > 1e-6")
+
         if not det.get("passed") or not det_expected:
             errs.append("outcome.status=='ok' requires parity.determinism.passed==True")
         if not parity.get("strip_sha256") or not parity.get("strip_url"):
