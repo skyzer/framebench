@@ -6,8 +6,8 @@
   "pilot_status": "unranked_methods_pilot",
   "disclaimer": "Unranked RFC-001 methods pilot (N=3 retired briefs per condition; 95% Wilson CI spans 44%-100% even at 3/3). Not statistically powered for rankings or winners; full N>=20 held-out Track 5 round is queued for multi-agent code2video harnesses.",
   "harness_version": "0.3.1",
-  "harness_commit": "e508a1e4ad087429951eca2da5620b115d9da484",
-  "timestamp_utc": "2026-12-23T21:30:53Z",
+  "harness_commit": "5dc2247aff47f70c712f41c898fa5b21d1e3004e",
+  "timestamp_utc": "2026-12-23T21:47:03Z",
   "environment": {
     "agent_cli": "claude",
     "agent_cli_version": "2.1.337 (Claude Code) (effort=low, setting-sources=none, disallowedTools=WebSearch/WebFetch)",
@@ -293,7 +293,7 @@
         "visual_ssim_vs_before": 0.9961,
         "audio_identical": true,
         "after_output_sha256": "6f4c21ee63d3036f586ad7bcbc755187b6772e4614bf519ef1186e338507e235",
-        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=1 verdict=None err=['}']; oracle_failures=[]",
+        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=1 equal=False; oracle_failures=[]",
         "strip_sha256": "84e2180083ba69f3bdc042989f87f836b39c73ea7d0ff8d15980a59baf3f7379",
         "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-02-wave-interferometer_v2.png"
       },
@@ -310,7 +310,7 @@
         "visual_ssim_vs_before": 1.0,
         "audio_identical": true,
         "after_output_sha256": "e5f6c70c8dfdb7ca5df7e02ce2f75ccaaa571905fce3f283136e17b294303f62",
-        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=0 verdict=None; oracle_failures=[]",
+        "notes": "bwrap_unshare_net_nanolize_product_compare_rc=0 equal=True; oracle_failures=[]",
         "strip_sha256": "acb0f7dfae9e9ff7137fd049daff5e09e8e2b16d70f8dd01138c853c19e89170",
         "strip_url": "https://assets.framebench.ai/2026-R1/track5-pilot/condc_t5p-03-throughput-lattice_v2.png"
       }

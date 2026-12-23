@@ -1,6 +1,6 @@
 # FrameBench Track 5 Pilot Examples (`RFC-001`, Unranked)
 
-Browsable, runnable source outputs from the **`2026-R1` Track 5 Unranked Methods Pilot** (`pilots/2026-R1/track5/t5_pilot__claude-sonnet-4-6__78fb8667_he508a1e4.json`). Per `RFC-001`, this `N=3` pilot is unranked and awards zero winners or render speedups.
+Browsable, runnable source outputs from the **`2026-R1` Track 5 Unranked Methods Pilot** (`pilots/2026-R1/track5/t5_pilot__claude-sonnet-4-6__78fb8667_h5dc2247a.json`). Per `RFC-001`, this `N=3` pilot is unranked and awards zero winners or render speedups.
 
 ## Protocol Summary
 
