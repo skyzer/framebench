@@ -2039,13 +2039,16 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     cadquery: "https://github.com/CadQuery/cadquery",
     fframes: "https://fframes.studio/",
     moderngl: "https://github.com/moderngl/moderngl",
+    kinetograph: "https://github.com/0xS4N4TG/kinetograph",
     hyperframes: "https://github.com/heygen-com/hyperframes",
     remotion: "https://www.remotion.dev/",
+    givemotion: "https://github.com/givemotion/givemotion",
     playwright: "https://playwright.dev/docs/intro",
     angelo: "https://angelo.studio/releases",
     baku: "https://github.com/anomalyco/baku",
     threert: "https://github.com/meshy-dev/ThreeRT",
     threejs: "https://threejs.org/",
+    crucible: "https://github.com/codepawl/crucible",
     bevy: "https://bevy.org/",
     ffmpeg: "https://ffmpeg.org/ffmpeg.html"
   };
@@ -2118,11 +2121,14 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     "CadQuery": "box",
     "fframes": "vector",
     "ModernGL": "gpu",
+    "Kinetograph": "gpu",
     "HyperFrames": "browser",
     "Remotion": "motion",
+    "givemotion": "browser",
     "Playwright Chromium": "browser",
     "ThreeRT": "raytrace",
     "Three.js (WebGL2)": "globe",
+    "Crucible": "globe",
     "Bevy": "globe",
     "FFmpeg": "codec"
   };
@@ -2292,6 +2298,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     if (n === "playwright-canvas") return "Playwright Chromium";
     if (n === "hyperframes") return "HyperFrames (HTML + Chromium)";
     if (n === "remotion") return "Remotion (React + Chromium)";
+    if (n === "givemotion") return "givemotion (HTML + Chromium)";
+    if (n === "kinetograph") {
+      if (v.includes("html")) return "Kinetograph (Skia GPU · HTML)";
+      if (v.includes("tsx")) return "Kinetograph (Skia GPU · TSX)";
+      return "Kinetograph (Skia GPU)";
+    }
     if (n === "fframes") {
       if (v.includes("skia-cpu")) return "fframes (skia-cpu)";
       if (v.includes("tiny-skia")) return "fframes (tiny-skia)";
@@ -2341,6 +2353,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       if (v.includes("nanolize-pipe")) return "Three.js WebGL2 (nanolize-pipe)";
       return "Three.js WebGL2 (Chromium Metal)";
     }
+    if (n === "crucible") return "Crucible (Glaze WebGL2 · AgX)";
     if (n === "ffmpeg") {
       if (v.includes("encode-floor")) return "FFmpeg (single-proc x264)";
       if (v.includes("videotoolbox")) return "FFmpeg (h264_videotoolbox HW)";
@@ -2535,8 +2548,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           {
             id: "m5-t1",
             label: "Apple M5 Ultra · 600f 1080p30 + AAC (v1.1.0)",
-            sub: "macOS arm64 · fframes (3), Vork 2D, ModernGL + GLSL, HyperFrames, Remotion, Playwright & FFmpeg",
-            help: "<strong>Apple M5 Ultra · T1-A v1.1.0 (6 engines):</strong> Compares fframes (Rust+Skia), Vork 0.9.4 (Rust 2D), ModernGL 5.13.0 (Python + GLSL 330 OpenGL), HyperFrames (HTML+Chromium), Remotion (React+Chromium), and Playwright Chromium rendering the 20-second 1080p30 explainer under canonical libx264 medium CRF 18 encoding with 100% 600-frame parity gating. Note: ModernGL was added under harness v0.3.1 with a fresh random T1-A v1.1.0 mutation seed while preserving all 8 historical v0.3.0 receipts.",
+            sub: "macOS arm64 · fframes (3), Vork 2D, ModernGL, Kinetograph (2), HyperFrames, Remotion, givemotion, Playwright & FFmpeg",
+            help: "<strong>Apple M5 Ultra · T1-A v1.1.0 (8 engines):</strong> Compares fframes (Rust+Skia), Vork 0.9.4 (Rust 2D), ModernGL 5.13.0 (Python + GLSL 330 OpenGL), Kinetograph 0.4.4 (browserless Rust Skia GPU Metal, HTML &amp; TSX), HyperFrames (HTML+Chromium), Remotion (React+Chromium), givemotion 0.1.9 (HTML+pinned Chromium), and Playwright Chromium rendering the 20-second 1080p30 explainer under canonical libx264 medium CRF 18 encoding with 100% 600-frame parity gating. Note: ModernGL (v0.3.1), Kinetograph (v0.3.2), and givemotion (v0.3.2) ran with fresh random T1-A v1.1.0 mutation seeds while preserving all 8 historical v0.3.0 receipts.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
             subtracks: ["1080p-landscape"],
@@ -2595,8 +2608,8 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           {
             id: "m5-t3c",
             label: "Apple M5 Ultra · Galleon World",
-            sub: "macOS arm64 · Cycles Metal, Angelo 3.0, Baku Daemon, Vork 3D Metal, Bob Metal, ThreeRT, Bevy, EEVEE & Three.js (screenshot + nanolize-pipe)",
-            help: "<strong>Apple M5 Ultra · Offline Cycles Compatibility Gate:</strong> Evaluates Blender 5.3.0 Cycles Metal, Angelo 3.0.0 (Blender 5.3.1 fork), Baku v0.7.5 warm daemon (separate subtrack), Vork 0.9.4 Metal, Bob 1.0 Metal RT (PR #84), ThreeRT 0.2.1 (Hybrid &amp; PathTraced), Bevy 0.20.1 headless Metal raster, default EEVEE Next, and Three.js r187 WebGL2 (both Playwright PNG screenshot and NVlabs/nanolize gl.readPixels raw pipe transport) against our converged 192 spp Cycles Metal reference.",
+            sub: "macOS arm64 · Cycles Metal, Angelo 3.0, Baku Daemon, Vork 3D Metal, Bob Metal, ThreeRT, Bevy, EEVEE, Three.js & Crucible Glaze",
+            help: "<strong>Apple M5 Ultra · Offline Cycles Compatibility Gate:</strong> Evaluates Blender 5.3.0 Cycles Metal, Angelo 3.0.0 (Blender 5.3.1 fork), Baku v0.7.5 warm daemon (separate subtrack), Vork 0.9.4 Metal, Bob 1.0 Metal RT (PR #84), ThreeRT 0.2.1 (Hybrid &amp; PathTraced), Bevy 0.20.1 headless Metal raster, default EEVEE Next, Three.js r187 WebGL2 (Playwright PNG screenshot and NVlabs/nanolize gl.readPixels raw pipe transport), and Crucible 0.32.1 (Glaze WebGL2 + AgX view transform) against our converged 192 spp Cycles Metal reference.",
             icon: "cpu",
             tier: "tier-workstation-apple-silicon",
             subtracks: ["pt-undenoised", "pt-undenoised-warm-daemon", "pt-denoised", "hybrid-rt", "raster-realtime"],
@@ -3000,8 +3013,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const mglT1Nv = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === "tier-workstation-nvidia" && r.engine.name === "moderngl");
     const mglT1M5 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "moderngl");
     const vorkT1 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "vork");
+    const kgT1Html = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "kinetograph" && r.engine.variant.includes("html"));
+    const kgT1Tsx = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "kinetograph" && r.engine.variant.includes("tsx"));
+    const kgT1 = kgT1Html || kgT1Tsx;
     const hfT1 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "hyperframes");
     const remT1 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "remotion");
+    const gmT1 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "givemotion");
     const fmT1 = findBest(r => r.spec_id === "t1-a-explainer-core" && r.run.tier_id === motTier && r.engine.name === "ffmpeg");
 
     // Step 3 PBR World
@@ -3030,6 +3047,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const bobM5PtD = findBest(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "bob" && r.engine.variant.includes("pt-denoised"));
     const tjsM5Wgl = findBest(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal");
     const tjsM5Pipe = findBest(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "threejs" && r.engine.variant === "webgl2-nanolize-pipe");
+    const crucM5 = findBest(r => r.spec_id === pbrSpec && r.run.tier_id === "tier-workstation-apple-silicon" && r.engine.name === "crucible");
 
     // Step 4 Encode
     const hasNvEnc = ALL.some(r => r.spec_id === encSpec && r.run.tier_id === "tier-workstation-nvidia");
@@ -3254,8 +3272,10 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const ffT1Rs = ratioStatus(ffT1, pwT1);
     const mglT1Rs = ratioStatus(mglT1, pwT1);
     const vorkT1Rs = ratioStatus(vorkT1, pwT1);
+    const kgT1Rs = ratioStatus(kgT1, pwT1);
     const hfT1Rs = ratioStatus(hfT1, pwT1);
     const remT1Rs = ratioStatus(remT1, pwT1);
+    const gmT1Rs = ratioStatus(gmT1, pwT1);
     const cadHwTag = tierMeta(cadTier).hwTag;
     const cadCellMode = cadTier === "tier-workstation-nvidia" ? "nvidia-cold" : "m5-cold";
     const blenderPbrMode = (!scopeAll && activeMachine === "tier-workstation-apple-silicon")
@@ -3568,6 +3588,21 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         }
       },
       {
+        tool: "Kinetograph",
+        ver: "0.4.4 · Skia GPU · Apache-2.0",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.kinetograph, "Kinetograph renders 2D/React/HTML compositions on Skia GPU, not 3D CAD") },
+          motion: motionCellFor(
+            kgT1,
+            kgT1Rs,
+            kgT1Html && kgT1Tsx ? `HTML · TSX ${fmtS(warmMedianOf(kgT1Tsx))}` : "Skia GPU"
+          ),
+          pbr: { html: naCell(DOCS.kinetograph, "Kinetograph is a browserless 2D/WebGPU motion compositor; Step 3 benchmarks 3D PBR worlds") },
+          encode: { html: naCell(DOCS.kinetograph, "Kinetograph renders frame sequences or invokes FFmpeg for MP4 encoding") }
+        }
+      },
+      {
         tool: "HyperFrames",
         ver: "0.10.58 · Apache-2.0",
         steps: "1 of 4",
@@ -3587,6 +3622,17 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           motion: motionCellFor(remT1, remT1Rs),
           pbr: { html: naCell(DOCS.remotion, "Remotion wraps browser rendering; Step 3 benchmarks standalone 3D engines") },
           encode: { html: naCell(DOCS.remotion, "Remotion invokes FFmpeg for final MP4 encoding") }
+        }
+      },
+      {
+        tool: "givemotion",
+        ver: "0.1.9 · HTML/Chromium · MIT",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.givemotion, "givemotion renders HTML/CSS/Canvas compositions, not 3D CAD") },
+          motion: motionCellFor(gmT1, gmT1Rs),
+          pbr: { html: naCell(DOCS.givemotion, "givemotion renders browser HTML compositions; Step 3 benchmarks 3D PBR worlds") },
+          encode: { html: naCell(DOCS.givemotion, "givemotion writes frames or invokes FFmpeg for MP4 encoding") }
         }
       },
       {
@@ -3632,6 +3678,23 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
                    <span class="cell-sub"><span class="strike">${fmtS(warmMedianOf(tjsM5Wgl))}</span> PNG${tjsM5Pipe && warmMedianOf(tjsM5Pipe) ? ` · <span class="strike">${fmtS(warmMedianOf(tjsM5Pipe))}</span> raw pipe` : ""} · ROI ${fmtOpt(getMetric(tjsM5Wgl, "luma_ssim_text_roi_median"), 3)}</span>`
           } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux run pending", "not on PRO 6000 PC yet") },
           encode: { html: naCell(DOCS.threejs, "Three.js renders frames via headless Chromium; FFmpeg encodes MP4") }
+        }
+      },
+      {
+        tool: "Crucible",
+        ver: "0.32.1 · Glaze WebGL2 · MIT",
+        steps: "1 of 4",
+        cells: {
+          cad: { html: naCell(DOCS.crucible, "Crucible renders procedural and glTF 3D scenes in WebGL2, not CSG CAD kernels") },
+          motion: { html: naCell(DOCS.crucible, "Crucible is a 3D scene/WebGL2 engine; Step 2 benchmarks 2D SVG/Canvas explainers") },
+          pbr: (scopeAll || activeMachine === "tier-workstation-apple-silicon") && crucM5 ? {
+            step: "pbr",
+            mode: "m5-t3c",
+            pair: "cycles-vs-crucible",
+            html: `<div class="cell-main"><span class="pill pill-fail">✕ ${classifyOutcome(crucM5).code === "parity_fail" ? "Cycles gate" : classifyOutcome(crucM5).pill}</span>${scopeAll ? `<span class="hw-tag">M5 Ultra</span>` : ""}</div>
+                   <span class="cell-sub"><span class="strike">${fmtS(warmMedianOf(crucM5))}</span> Glaze AgX · ROI ${fmtOpt(getMetric(crucM5, "luma_ssim_text_roi_median"), 3)}</span>`
+          } : { html: pendCell("Measured on Apple M5 Ultra Metal; Linux run pending", "not on PRO 6000 PC yet") },
+          encode: { html: naCell(DOCS.crucible, "Crucible renders frames via headless Chromium; FFmpeg encodes MP4") }
         }
       },
       {
@@ -3989,6 +4052,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const hybU = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("hybrid-rt-ultra"));
     const pt64 = items.find(r => r.engine.name === "threert" && r.engine.variant.includes("path-traced-denoised-64spp"));
     const wgl = items.find(r => r.engine.name === "threejs" && r.engine.variant === "webgl2-chromium-metal") || null;
+    const crucM = items.find(r => r.engine.name === "crucible") || null;
     const eeM = items.find(r => r.engine.name === "blender" && r.engine.variant.includes("eevee"));
 
     const wipeBadgeText = (r, nameLbl) => {
@@ -4071,6 +4135,16 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         leftCls: wipeLeftCls(cyM), rightCls: "right",
         stripRec: eeM,
         spec: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal vs default EEVEE Next (use_raytracing=False)"
+      }] : []),
+      ...(cyM && crucM ? [{
+        id: "cycles-vs-crucible",
+        label: "Cycles vs Crucible",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_crucible_v1.mp4",
+        left: wipeBadgeText(cyM, "CYCLES"),
+        right: wipeBadgeText(crucM, "CRUCIBLE GLAZE"),
+        leftCls: wipeLeftCls(cyM), rightCls: "right",
+        stripRec: crucM,
+        spec: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal 64 spp vs Crucible 0.32.1 Glaze WebGL2 AgX"
       }] : [])
     ] : [];
     const activeDrawerPair = m5DrawerPairs.find(p => p.id === activeDrawerPbrPair) || m5DrawerPairs[0] || null;
@@ -4977,9 +5051,12 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       });
     }
 
-    // Tab 2: 2D Motion (T1-A v1.1.0 — fframes vs Vork 2D & fframes vs Playwright on Apple M5 Ultra; strictly via ratioStatus)
+    // Tab 2: 2D Motion (T1-A v1.1.0: fframes vs Vork 2D, fframes vs Kinetograph, Kinetograph vs givemotion, fframes vs Playwright on Apple M5 Ultra)
     const ffT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "fframes", "skia-cpu-canonical-x264");
     const vkT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "vork", "2d-native-canonical-x264");
+    const kgHtmlT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "kinetograph", "skia-gpu-html-canonical-x264");
+    const kgTsxT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "kinetograph", "skia-gpu-tsx-canonical-x264");
+    const gmT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "givemotion", "html-chromium-canonical-x264");
     const pwT1 = findExact("t1-a-explainer-core", "tier-workstation-apple-silicon", "playwright-canvas", "chromium-cdp-canonical-x264");
     const ffPwRs = ratioStatus(ffT1, pwT1);
     if (ffT1 && pwT1 && ffPwRs.ratio != null) {
@@ -5019,6 +5096,69 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           links: [
             ...(ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
             ...(vkT1.parity.strip_url ? [{ label: "Vork 2D 4×3 Strip ↗", href: vkT1.parity.strip_url }] : []),
+            { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
+          ]
+        });
+      }
+      const kgPwRs = ratioStatus(kgHtmlT1, pwT1);
+      const ffKgRs = ratioStatus(ffT1, kgHtmlT1);
+      if (kgHtmlT1 && kgPwRs.ratio != null && ffKgRs.ratio != null) {
+        const kgT = fmtS(warmMedianOf(kgHtmlT1));
+        const kgTsxT = kgTsxT1 ? fmtS(warmMedianOf(kgTsxT1)) : null;
+        const kgPwPhrase = formatRatioInline(kgPwRs);
+        const ffKgPhrase = formatRatioInline(ffKgRs);
+        const kgSsim = fmtOpt(getMetric(kgHtmlT1, "luma_ssim_non_text_median"), 3);
+        motSubTabs.push({
+          id: "fframes-vs-kinetograph",
+          label: "fframes vs Kinetograph",
+          video: "./assets/videos/cmp_t1_motion_fframes_vs_kinetograph_v1.mp4",
+          leftBadge: `PASS · FFRAMES ${ffT}`,
+          rightBadge: `PASS · KINETOGRAPH ${kgT}`,
+          leftBadgeCls: "left",
+          rightBadgeCls: "right ref",
+          caption: "Silent 180f (960×540 halves) preview slice from the 600f 1080p30 + AAC T1-A v1.1.0 benchmark · Apple M5 Ultra",
+          title: `Browserless Skia GPU for HTML & React: Kinetograph renders in ${kgT}.`,
+          p1: `Direct comparison on <strong>T1-A v1.1.0</strong> (<strong>Apple M5 Ultra</strong>): left is <strong>fframes ${ffT1.engine.version}</strong> (Rust Skia CPU, <strong>${ffT}</strong>, <strong>${ffPwPhrase}</strong> vs. Playwright); right is <strong>Kinetograph ${kgHtmlT1.engine.version}</strong> (browserless Rust Skia GPU Metal, HTML mode <strong>${kgT}</strong>, <strong>${kgPwPhrase}</strong> vs. Playwright${kgTsxT ? `; TSX/React mode finishes in <strong>${kgTsxT}</strong>` : ""}).`,
+          p2: `Both pass 100% 600-frame parity (Outside-ROI SSIM <strong>${ffSsim}</strong> vs. <strong>${kgSsim}</strong>; gate ≥ ${ssimGate}, determinism 1.0000). Native compiled Rust <code>fframes</code> still leads Kinetograph by <strong>${ffKgPhrase}</strong>, while Kinetograph drops Chromium entirely and outpaces both HyperFrames and Remotion.`,
+          stats: [
+            { label: `fframes ${ffT1.engine.version} (skia-cpu)`, col: "var(--pass)", num: ffT, meta: `${ffPwPhrase} vs Playwright · ${ffKgPhrase} vs Kinetograph · SSIM ${ffSsim} ✓` },
+            { label: `Kinetograph ${kgHtmlT1.engine.version} (Skia GPU HTML)`, col: "var(--accent)", num: kgT, meta: `${kgPwPhrase} vs Playwright${kgTsxT ? ` · TSX ${kgTsxT}` : ""} · SSIM ${kgSsim} ✓` }
+          ],
+          links: [
+            ...(kgHtmlT1.parity.strip_url ? [{ label: "Kinetograph 4×3 Strip ↗", href: kgHtmlT1.parity.strip_url }] : []),
+            ...(ffT1.parity.strip_url ? [{ label: "fframes 4×3 Strip ↗", href: ffT1.parity.strip_url }] : []),
+            { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
+          ]
+        });
+      }
+      const gmPwRs = ratioStatus(gmT1, pwT1);
+      const kgGmRs = ratioStatus(kgHtmlT1, gmT1);
+      if (kgHtmlT1 && gmT1 && gmPwRs.ratio != null && kgGmRs.ratio != null) {
+        const kgT = fmtS(warmMedianOf(kgHtmlT1));
+        const gmT = fmtS(warmMedianOf(gmT1));
+        const kgGmPhrase = formatRatioInline(kgGmRs);
+        const gmPwPhrase = formatRatioInline(gmPwRs);
+        const kgSsim = fmtOpt(getMetric(kgHtmlT1, "luma_ssim_non_text_median"), 3);
+        const gmSsim = fmtOpt(getMetric(gmT1, "luma_ssim_non_text_median"), 3);
+        motSubTabs.push({
+          id: "kinetograph-vs-givemotion",
+          label: "Kinetograph vs givemotion",
+          video: "./assets/videos/cmp_t1_motion_kinetograph_vs_givemotion_v1.mp4",
+          leftBadge: `PASS · KINETOGRAPH ${kgT}`,
+          rightBadge: `PASS · GIVEMOTION ${gmT}`,
+          leftBadgeCls: "left",
+          rightBadgeCls: "right ref",
+          caption: "Silent 180f (960×540 halves) preview slice from the 600f 1080p30 + AAC T1-A v1.1.0 benchmark · Apple M5 Ultra",
+          title: `HTML without a browser vs. HTML in Chromium: ${kgGmPhrase}.`,
+          p1: `Two modern HTML-first programmatic video engines rendering the identical 600-frame <strong>T1-A v1.1.0</strong> explainer on <strong>Apple M5 Ultra</strong>: left is <strong>Kinetograph ${kgHtmlT1.engine.version}</strong> (native Skia GPU Metal, zero browser, <strong>${kgT}</strong>); right is <strong>givemotion ${gmT1.engine.version}</strong> (parallel pinned Chromium workers, <strong>${gmT}</strong>, <strong>${gmPwPhrase}</strong> vs. sequential Playwright).`,
+          p2: `Both pass 100% 600-frame parity (Outside-ROI SSIM <strong>${kgSsim}</strong> vs. <strong>${gmSsim}</strong>, ΔE 0.58, determinism 1.0000). Dropping headless Chromium cuts peak memory by ~5× (${Math.round(kgHtmlT1.resources?.peak_rss_mb || 0)} MB vs. ${Math.round(gmT1.resources?.peak_rss_mb || 0)} MB RSS) and runs <strong>${kgGmPhrase}</strong>.`,
+          stats: [
+            { label: `Kinetograph ${kgHtmlT1.engine.version} (Skia GPU HTML)`, col: "var(--pass)", num: kgT, meta: `${kgGmPhrase} vs givemotion · ${Math.round(kgHtmlT1.resources?.peak_rss_mb || 0)} MB RSS · SSIM ${kgSsim} ✓` },
+            { label: `givemotion ${gmT1.engine.version} (HTML + Chromium)`, col: "var(--accent)", num: gmT, meta: `${gmPwPhrase} vs Playwright · ${Math.round(gmT1.resources?.peak_rss_mb || 0)} MB RSS · SSIM ${gmSsim} ✓` }
+          ],
+          links: [
+            ...(kgHtmlT1.parity.strip_url ? [{ label: "Kinetograph 4×3 Strip ↗", href: kgHtmlT1.parity.strip_url }] : []),
+            ...(gmT1.parity.strip_url ? [{ label: "givemotion 4×3 Strip ↗", href: gmT1.parity.strip_url }] : []),
             { label: "Inspect Step 2 data →", stepId: "motion", modeId: "m5-t1" }
           ]
         });
@@ -5071,6 +5211,7 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
     const bobPtU = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "metal-pr84-pt-undenoised-64spp");
     const bobPtD = findExact(pbrSpec, "tier-workstation-apple-silicon", "bob", "metal-pr84-pt-denoised-64spp");
     const tjsWgl = findExact(pbrSpec, "tier-workstation-apple-silicon", "threejs", "webgl2-chromium-metal");
+    const crucM5Rec = findExact(pbrSpec, "tier-workstation-apple-silicon", "crucible", "glaze-webgl2-metal");
 
     const pbrSubTabs = [];
     if (cyNvOpt && vkNvPtU) {
@@ -5282,6 +5423,40 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           ...(eeM5.parity.strip_url ? [{ label: "EEVEE M5 4×3 Strip ↗", href: eeM5.parity.strip_url, color: "var(--fail)" }] : []),
           ...(cyM5.parity.strip_url ? [{ label: "Cycles M5 4×3 Strip ↗", href: cyM5.parity.strip_url }] : []),
           { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "cycles-vs-eevee" }
+        ]
+      });
+    }
+
+    if (cyM5 && crucM5Rec) {
+      const cyT = fmtS(warmMedianOf(cyM5));
+      const cyRoi = fmtOpt(getMetric(cyM5, "luma_ssim_text_roi_median"), 3);
+      const cyDe = fmtOpt(getMetric(cyM5, "accent_delta_e2000_median"), 2);
+      const cT = fmtS(warmMedianOf(crucM5Rec));
+      const cOut = fmtOpt(getMetric(crucM5Rec, "luma_ssim_non_text_median"), 3);
+      const cRoi = fmtOpt(getMetric(crucM5Rec, "luma_ssim_text_roi_median"), 3);
+      const cDe = fmtOpt(getMetric(crucM5Rec, "accent_delta_e2000_median"), 2);
+      const cRss = Math.round(crucM5Rec.resources?.peak_rss_mb || 0);
+      const cFps = wallFpsOf(crucM5Rec, 18);
+      pbrSubTabs.push({
+        id: "cycles-vs-crucible",
+        label: "Cycles vs Crucible",
+        video: "./assets/videos/cmp_t3_galleon_cycles_vs_crucible_v1.mp4",
+        leftBadge: `${classifyOutcome(cyM5).code === "ok" ? "PASS" : "FAIL"} · CYCLES ${cyT}`,
+        rightBadge: `FAIL · CRUCIBLE ${cT}`,
+        leftBadgeCls: "left",
+        rightBadgeCls: "right",
+        caption: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal 64 spp vs Crucible 0.32.1 Glaze WebGL2 AgX",
+        title: "Glaze WebGL2 + AgX matches vanilla Three.js speed, unranked vs. Cycles.",
+        p1: `Direct comparison on the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>Apple M5 Ultra</strong>): left is <strong>Blender ${cyM5.engine.version} Cycles Metal</strong> (64 spp undenoised, <strong>${cyT}</strong>, PASS); right is <strong>Crucible ${crucM5Rec.engine.version}</strong> (<code>CrucibleRenderer</code> Glaze WebGL2, 4× MSAA, <code>viewTransform: "agx"</code>, <code>exposure: 0.56</code>, exact <code>ShipRoot</code> pivot, <strong><span class="strike">${cT}</span></strong>, ${cFps} wall fps, ${cRss} MB RSS).`,
+        p2: `Crucible scores <strong>Outside-ROI SSIM ${cOut}</strong> with crisp hull geometry, clearcoat ocean, and AgX sunset sky, landing virtually tied with vanilla Three.js r187 WebGL2 on both wall time (${cT} vs. 3.57s) and water reflection ROI (<strong>${cRoi}</strong> vs. 0.754). Like all WebGL2 rasterizers without a ray-traced ocean reflection pass, it misses the Cycles compatibility gate (Water ROI &lt; 0.90, ΔE ${cDe} &gt; 4.0) and remains unranked.`,
+        stats: [
+          { label: "Blender Cycles Metal (64 spp, PASS)", col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
+          { label: `Crucible ${crucM5Rec.engine.version} Glaze WebGL2 (Unranked)`, col: "var(--fail)", num: cT, strike: true, meta: `${cFps} wall fps · Outside-ROI ${cOut} · Water ROI ${cRoi} · ${cRss} MB` }
+        ],
+        links: [
+          ...(crucM5Rec.parity.strip_url ? [{ label: "Crucible Glaze 4×3 Strip ↗", href: crucM5Rec.parity.strip_url }] : []),
+          ...(cyM5.parity.strip_url ? [{ label: "Cycles Metal 4×3 Strip ↗", href: cyM5.parity.strip_url }] : []),
+          { label: "Inspect Step 3 (M5 Ultra) →", stepId: "pbr", modeId: "m5-t3c", pairId: "cycles-vs-crucible" }
         ]
       });
     }
