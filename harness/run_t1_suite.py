@@ -75,15 +75,27 @@ def _find_chromium_executable() -> str | None:
     cache = Path.home() / "Library" / "Caches" / "ms-playwright"
     if cache.exists():
         for pat in (
+            "chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+            "chromium_headless_shell-*/chrome-headless-shell-mac-x64/chrome-headless-shell",
             "chromium-*/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
             "chromium-*/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-            "chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
             "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
         ):
             matches = sorted(cache.glob(pat))
             if matches:
                 return str(matches[-1])
     return None
+
+
+def _chromium_binary_kind(exe: str | None) -> str:
+    if not exe:
+        return "unknown"
+    low = Path(exe).name.lower()
+    if "headless-shell" in low or "headless_shell" in exe.lower():
+        return "headless-shell"
+    if "testing" in exe.lower():
+        return "chrome-for-testing"
+    return "chromium"
 
 
 _CHROMIUM_VERSION_CACHE: dict[str, str | None] = {}
@@ -656,10 +668,13 @@ def _engine_metadata(
             "givemotion",
         )
         g_ver, lock_sha, size_mb = _resolve_npm_pkg_meta(gb, "givemotion")
-        chrome_ver = _probe_chromium_version(_find_chromium_executable())
+        chrome_exe = _find_chromium_executable()
+        chrome_ver = _probe_chromium_version(chrome_exe)
+        chrome_kind = _chromium_binary_kind(chrome_exe)
         gm_flags = ["render", "--format=png", "--no-cache", "--muted", "crf=18", "preset=medium", "bt709"]
         if chrome_ver:
             gm_flags.append(f"chromium={chrome_ver}")
+            gm_flags.append(f"chromium_bin={chrome_kind}")
         return {
             "meta": {
                 "name": "givemotion",

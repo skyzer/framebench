@@ -954,37 +954,56 @@ def test_v032_npm_pkg_meta_resolution_and_missing_raises(tmp_path: Path) -> None
     assert "<HOME>" in sanitized and "<TMP>" in sanitized
 
 
-def test_v032_manifests_and_adapters_consistency() -> None:
-    """Fable 5.2 P1 fix: verify v0.3.2 manifests align with harness variants/dates and JS parses cleanly."""
+def test_v032_manifests_and_adapters_consistency(tmp_path: Path) -> None:
+    """Fable 5.2 P1 fix: verify v0.3.2 manifests align directly with harness metadata, Three.js staging, and JS syntax."""
+    import inspect
     import subprocess
     import yaml
+    from harness.run_t1_suite import _chromium_binary_kind, _engine_metadata
+    import harness.run_t3c_threert_suite as t3c_mod
 
-    expected = {
-        "kinetograph": {
-            "spdx": "Apache-2.0",
-            "release_date_utc": "2026-12-24T02:50:58Z",
-            "variants": {"skia-gpu-tsx-canonical-x264", "skia-gpu-html-canonical-x264"},
-            "js": REPO_ROOT / "engines" / "kinetograph" / "render.mjs",
-        },
-        "givemotion": {
-            "spdx": "MIT",
-            "release_date_utc": "2026-12-16T13:15:21Z",
-            "variants": {"html-chromium-canonical-x264"},
-            "js": REPO_ROOT / "engines" / "givemotion" / "render.mjs",
-        },
-        "crucible": {
-            "spdx": "MIT",
-            "release_date_utc": "2026-12-21T19:49:00Z",
-            "variants": {"glaze-webgl2-metal"},
-            "js": REPO_ROOT / "engines" / "crucible" / "render_t3c_crucible.mjs",
-        },
-    }
-    for name, exp in expected.items():
-        mf = yaml.safe_load((REPO_ROOT / "engines" / name / "manifest.yaml").read_text(encoding="utf-8"))
-        assert mf["name"] == name
-        assert mf["spdx"] == exp["spdx"]
-        assert mf["release_date_utc"] == exp["release_date_utc"]
-        assert {v["id"] for v in mf["variants"]} == exp["variants"]
-        chk = subprocess.run(["node", "--check", str(exp["js"])], capture_output=True, text=True)
-        assert chk.returncode == 0, f"node --check failed on {exp['js']}: {chk.stderr}"
+    # Build fake node_modules/.bin tree so _engine_metadata runs live without host installs
+    tools = tmp_path / "tools"
+    bin_dir = tools / "node_modules" / ".bin"
+    bin_dir.mkdir(parents=True)
+    (tools / "package-lock.json").write_text('{"lockfileVersion": 3}\n', encoding="utf-8")
+    for pkg, ver, entry in (
+        ("kinetograph", "0.4.4", "dist/cli.js"),
+        ("givemotion", "0.1.9", "src/cli.js"),
+    ):
+        pdir = tools / "node_modules" / pkg
+        (pdir / Path(entry).parent).mkdir(parents=True)
+        (pdir / entry).write_text("#!/usr/bin/env node\n", encoding="utf-8")
+        (pdir / "package.json").write_text(json.dumps({"name": pkg, "version": ver}), encoding="utf-8")
+        (bin_dir / pkg).symlink_to(f"../{pkg}/{entry}")
+
+    kg_mf = yaml.safe_load((REPO_ROOT / "engines" / "kinetograph" / "manifest.yaml").read_text(encoding="utf-8"))
+    for eng_key in ("kinetograph", "kinetograph-html"):
+        meta = _engine_metadata(eng_key, kinetograph_bin=str(bin_dir / "kinetograph"))["meta"]
+        mf_v = next(v for v in kg_mf["variants"] if v["id"] == meta["variant"])
+        assert meta["spdx"] == kg_mf["spdx"]
+        assert meta["release_date_utc"] == kg_mf["release_date_utc"]
+        assert meta["flags"] == mf_v["flags"]
+
+    gm_mf = yaml.safe_load((REPO_ROOT / "engines" / "givemotion" / "manifest.yaml").read_text(encoding="utf-8"))
+    gm_meta = _engine_metadata("givemotion", givemotion_bin=str(bin_dir / "givemotion"))["meta"]
+    assert gm_meta["spdx"] == gm_mf["spdx"]
+    assert gm_meta["release_date_utc"] == gm_mf["release_date_utc"]
+    assert gm_meta["variant"] == gm_mf["variants"][0]["id"]
+    for flag in gm_mf["variants"][0]["flags"]:
+        assert flag in gm_meta["flags"]
+
+    # Verify headless-shell classification & Three.js staging guard (Fable 5.2 P1 #3 & #4)
+    assert _chromium_binary_kind("/cache/chromium_headless_shell-1255/chrome-headless-shell") == "headless-shell"
+    assert _chromium_binary_kind("/cache/chromium-1255/Google Chrome for Testing") == "chrome-for-testing"
+    t3c_src = inspect.getsource(t3c_mod.run_t3c_threert_suite)
+    assert '("hybrid-", "path-", "threejs-")' in t3c_src
+
+    for js_path in (
+        REPO_ROOT / "engines" / "kinetograph" / "render.mjs",
+        REPO_ROOT / "engines" / "givemotion" / "render.mjs",
+        REPO_ROOT / "engines" / "crucible" / "render_t3c_crucible.mjs",
+    ):
+        chk = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True)
+        assert chk.returncode == 0, f"node --check failed on {js_path}: {chk.stderr}"
 

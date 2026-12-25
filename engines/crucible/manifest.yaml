@@ -10,7 +10,7 @@ tracks:
   - t3-c-galleon-ocean-world
 variants:
   - id: glaze-webgl2-metal
-    flags: ["--use-gl=angle", "--use-angle=metal", "CrucibleRenderer", "samples=4", "hdr=true", "viewTransform=agx", "exposure=0.56", "loadGltf", "loadHdri", "crf=18", "preset=medium", "bt709"]
+    flags: ["--use-gl=angle", "--use-angle=metal", "CrucibleRenderer", "samples=4", "hdr=true", "exactFrames=true", "viewTransform=agx", "exposure=0.56", "loadGltf", "loadHdri", "crf=18", "preset=medium", "bt709"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]
 cache_paths: []

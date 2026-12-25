@@ -153,14 +153,18 @@ function parseGlbHierarchy(arrayBuffer) {
     ? [Number(shipNode.translation[0]), Number(shipNode.translation[1]), Number(shipNode.translation[2])]
     : [0.0, 0.0, 0.0];
 
-  // Recursively gather all descendant node names under ShipRoot
+  // Recursively gather all descendant node names under ShipRoot and count mesh-bearing ship nodes
   const shipDescendants = new Set();
+  const shipMeshNodes = new Set();
   const stack = [...(shipNode.children || [])];
   while (stack.length > 0) {
     const idx = stack.pop();
     const n = nodes[idx];
     if (!n) continue;
-    if (n.name) shipDescendants.add(n.name);
+    if (n.name) {
+      shipDescendants.add(n.name);
+      if (typeof n.mesh === "number") shipMeshNodes.add(n.name);
+    }
     if (Array.isArray(n.children)) {
       for (const ch of n.children) stack.push(ch);
     }
@@ -168,10 +172,16 @@ function parseGlbHierarchy(arrayBuffer) {
 
   const l0Node = nodes.find((n) => n && n.name === "DeckLantern_0");
   const l1Node = nodes.find((n) => n && n.name === "DeckLantern_1");
-  const l0Local = Array.isArray(l0Node?.translation) ? l0Node.translation.map(Number) : [0.0, 5.8, -9.8];
-  const l1Local = Array.isArray(l1Node?.translation) ? l1Node.translation.map(Number) : [0.0, 4.4, -2.0];
+  if (!l0Node || !Array.isArray(l0Node.translation)) {
+    throw new Error("galleon_ocean_world.glb missing required DeckLantern_0 node translation");
+  }
+  if (!l1Node || !Array.isArray(l1Node.translation)) {
+    throw new Error("galleon_ocean_world.glb missing required DeckLantern_1 node translation");
+  }
+  const l0Local = l0Node.translation.map(Number);
+  const l1Local = l1Node.translation.map(Number);
 
-  return { shipBasePos, shipDescendants, l0Local, l1Local };
+  return { shipBasePos, shipDescendants, shipMeshNodes, l0Local, l1Local };
 }
 
 function countPartTriangles(part) {
@@ -199,21 +209,35 @@ async function main() {
     }),
   ]);
 
-  const { shipBasePos, shipDescendants, l0Local, l1Local } = parseGlbHierarchy(glbBuf);
+  const { shipBasePos, shipDescendants, shipMeshNodes, l0Local, l1Local } = parseGlbHierarchy(glbBuf);
   const [sx, sy, sz] = shipBasePos;
   const invShipRest = mat4Translation(-sx, -sy, -sz);
 
   let oceanCount = 0;
   let shipPartCount = 0;
+  const matchedShipNodes = new Set();
   let totalTriangles = 0;
 
   const baseParts = asset.parts.map((p) => {
-    const nm = String(p.name || "");
+    const rawLabel = String(p.label || "");
+    const rawName = String(p.name || "");
+    const candidates = [rawLabel, rawName].filter(Boolean);
     const matName = String(p.material?.name || "");
-    const isOcean = nm === "OceanSurface" || nm.includes("OceanSurface") || matName.includes("DeepOceanWater");
-    const isShipChild = !isOcean && (shipDescendants.has(nm) || Array.from(shipDescendants).some((d) => nm === d || nm.startsWith(d + ".") || nm.startsWith(d + "_")));
+    const isOcean = candidates.some((c) => c === "OceanSurface" || c.includes("OceanSurface")) || matName.includes("DeepOceanWater");
+    let matchedNode = null;
+    if (!isOcean) {
+      for (const c of candidates) {
+        if (shipDescendants.has(c)) { matchedNode = c; break; }
+        const prefixed = Array.from(shipDescendants).find((d) => c === d || c.startsWith(d + ".") || c.startsWith(d + "_") || c.startsWith(d + "/"));
+        if (prefixed) { matchedNode = prefixed; break; }
+      }
+    }
+    const isShipChild = matchedNode !== null;
     if (isOcean) oceanCount += 1;
-    if (isShipChild) shipPartCount += 1;
+    if (isShipChild) {
+      shipPartCount += 1;
+      matchedShipNodes.add(matchedNode);
+    }
     totalTriangles += countPartTriangles(p);
 
     const clonedMat = isOcean
@@ -241,8 +265,10 @@ async function main() {
   if (oceanCount < 1) {
     throw new Error("galleon_ocean_world.glb missing required OceanSurface mesh");
   }
-  if (shipPartCount < 1) {
-    throw new Error("galleon_ocean_world.glb matched 0 ShipRoot descendant parts");
+  if (matchedShipNodes.size !== shipMeshNodes.size || shipPartCount < shipMeshNodes.size) {
+    throw new Error(
+      \`Fail-closed ShipRoot match failed: expected \${shipMeshNodes.size} mesh nodes (\${Array.from(shipMeshNodes).join(",")}), matched \${matchedShipNodes.size} (\${Array.from(matchedShipNodes).join(",")}) across \${shipPartCount} parts\`
+    );
   }
   if (totalTriangles !== 267416) {
     throw new Error(\`Expected exactly 267416 evaluated triangles in galleon_ocean_world.glb, got \${totalTriangles}\`);
@@ -273,6 +299,9 @@ async function main() {
     world: true,
     hdr: true,
     samples: 4,
+    exactFrames: true,
+    deferProgramLink: false,
+    deferEnvironmentPrefilter: false,
     memoryBudgetMiB: 512,
     viewTransform: "agx",
     environment: baseEnv,
@@ -391,6 +420,9 @@ try {
   await page.waitForFunction(() => Boolean(window.__ready || window.__err), undefined, { timeout: 60000 });
   const err = await page.evaluate(() => window.__err || null);
   if (err) throw new Error(err);
+  const meta = await page.evaluate(() => window.__meta || null);
+  if (!meta) throw new Error("Crucible page missing __meta verification object");
+  console.log("CRUCIBLE_META=" + JSON.stringify(meta));
 
   for (let f = 0; f < frames; f++) {
     await page.evaluate(async ([idx, tot]) => await window.__renderFrame(idx, tot), [f, frames]);

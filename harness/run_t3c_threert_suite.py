@@ -310,8 +310,8 @@ def run_t3c_threert_suite(
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
     blend = _ensure_blend(spec, blend_path)
     glb_path, hdr_path, glb_sha, hdr_sha = _ensure_glb_and_hdri(blender_bin, blend, asset_dir, spec)
-    needs_threert = any(e.startswith(("hybrid-", "path-")) for e in engines_to_run)
-    meta = _threert_meta(threert_root) if needs_threert else {"version": "0.0.0", "commit": None, "release_date_utc": None}
+    needs_threert_stage = any(e.startswith(("hybrid-", "path-", "threejs-")) for e in engines_to_run)
+    meta = _threert_meta(threert_root) if needs_threert_stage else {"version": "0.0.0", "commit": None, "release_date_utc": None, "three_version": "0.0.0"}
     env = _env_with_tools()
     if chrome_exe:
         env["PW_EXE"] = chrome_exe
@@ -324,7 +324,7 @@ def run_t3c_threert_suite(
 
     stage_dir = threert_root / "out" / "fb_bench"
     stage_assets = stage_dir / "assets"
-    if needs_threert:
+    if needs_threert_stage:
         stage_dir.mkdir(parents=True, exist_ok=True)
         for fname in ("galleon_scene.ts", "t3c_hybrid_entry.ts", "t3c_path_entry.ts"):
             shutil.copy2(THREERT_SRC_DIR / fname, stage_dir / fname)
@@ -1090,7 +1090,16 @@ def run_t3c_threert_suite(
                 mkv = tmp / f"crucible_{tag}.mkv"
                 mp4 = tmp / f"crucible_{tag}.mp4"
                 enc_res: dict[str, Any] | None = None
+                extra_f: list[str] = []
                 if res["returncode"] == 0 and not res["timed_out"]:
+                    for line in (res.get("stdout") or "").splitlines():
+                        if line.startswith("CRUCIBLE_META="):
+                            try:
+                                cm = json.loads(line.split("=", 1)[1])
+                                extra_f.append(f"ship_parts={cm.get('shipPartCount')}")
+                                extra_f.append(f"tris={cm.get('totalTriangles')}")
+                            except Exception:
+                                pass
                     try:
                         _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
                         enc_res = encode_canonical_x264(mkv, mp4)
@@ -1107,7 +1116,7 @@ def run_t3c_threert_suite(
                             res["returncode"] = 124
                         elif enc_res["returncode"] != 0:
                             res["returncode"] = enc_res["returncode"] or 1
-                return res, mkv, mp4, enc_res, []
+                return res, mkv, mp4, enc_res, extra_f
 
             _record_engine(
                 engine_name="crucible",
@@ -1120,7 +1129,7 @@ def run_t3c_threert_suite(
                 spdx="MIT",
                 flags=[
                     "--use-gl=angle", "--use-angle=metal", "CrucibleRenderer",
-                    "samples=4", "hdr=true", "viewTransform=agx", "exposure=0.56",
+                    "samples=4", "hdr=true", "exactFrames=true", "viewTransform=agx", "exposure=0.56",
                     "loadGltf", "loadHdri", "crf=18", "preset=medium", "bt709",
                 ],
                 build_s=0.0,
