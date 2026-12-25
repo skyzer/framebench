@@ -5140,6 +5140,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         const gmPwPhrase = formatRatioInline(gmPwRs);
         const kgSsim = fmtOpt(getMetric(kgHtmlT1, "luma_ssim_non_text_median"), 3);
         const gmSsim = fmtOpt(getMetric(gmT1, "luma_ssim_non_text_median"), 3);
+        const kgDe = fmtOpt(getMetric(kgHtmlT1, "accent_delta_e2000_median"), 2);
+        const gmDe = fmtOpt(getMetric(gmT1, "accent_delta_e2000_median"), 2);
+        const kgRss = Math.round(kgHtmlT1.resources?.peak_rss_mb || 0);
+        const gmRss = Math.round(gmT1.resources?.peak_rss_mb || 0);
+        const rssRatio = (kgRss > 0 && gmRss > 0) ? (gmRss / kgRss).toFixed(1) : null;
         motSubTabs.push({
           id: "kinetograph-vs-givemotion",
           label: "Kinetograph vs givemotion",
@@ -5150,11 +5155,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
           rightBadgeCls: "right ref",
           caption: "Silent 180f (960×540 halves) preview slice from the 600f 1080p30 + AAC T1-A v1.1.0 benchmark · Apple M5 Ultra",
           title: `HTML without a browser vs. HTML in Chromium: ${kgGmPhrase}.`,
-          p1: `Two modern HTML-first programmatic video engines rendering the identical 600-frame <strong>T1-A v1.1.0</strong> explainer on <strong>Apple M5 Ultra</strong>: left is <strong>Kinetograph ${kgHtmlT1.engine.version}</strong> (native Skia GPU Metal, zero browser, <strong>${kgT}</strong>); right is <strong>givemotion ${gmT1.engine.version}</strong> (parallel pinned Chromium workers, <strong>${gmT}</strong>, <strong>${gmPwPhrase}</strong> vs. sequential Playwright).`,
-          p2: `Both pass 100% 600-frame parity (Outside-ROI SSIM <strong>${kgSsim}</strong> vs. <strong>${gmSsim}</strong>, ΔE 0.58, determinism 1.0000). Dropping headless Chromium cuts peak memory by ~5× (${Math.round(kgHtmlT1.resources?.peak_rss_mb || 0)} MB vs. ${Math.round(gmT1.resources?.peak_rss_mb || 0)} MB RSS) and runs <strong>${kgGmPhrase}</strong>.`,
+          p1: `Two modern HTML-first programmatic video engines rendering the identical 600-frame <strong>T1-A v1.1.0</strong> explainer on <strong>Apple M5 Ultra</strong>: left is <strong>Kinetograph ${kgHtmlT1.engine.version}</strong> (native Skia GPU Metal, zero browser, <strong>${kgT}</strong>); right is <strong>givemotion ${gmT1.engine.version}</strong> (parallel pinned Chromium headless-shell workers, <strong>${gmT}</strong>, <strong>${gmPwPhrase}</strong> vs. sequential Playwright).`,
+          p2: `Both pass 100% 600-frame parity (Outside-ROI SSIM <strong>${kgSsim}</strong> vs. <strong>${gmSsim}</strong>, ΔE ${kgDe} vs. ${gmDe}, determinism 1.0000). Dropping headless Chromium runs <strong>${kgGmPhrase}</strong> at ${rssRatio ? `<strong>${rssRatio}×</strong> lower peak RSS vs. givemotion (${kgRss} MB vs. ${gmRss} MB)` : `${kgRss} MB vs. ${gmRss} MB RSS`}.`,
           stats: [
-            { label: `Kinetograph ${kgHtmlT1.engine.version} (Skia GPU HTML)`, col: "var(--pass)", num: kgT, meta: `${kgGmPhrase} vs givemotion · ${Math.round(kgHtmlT1.resources?.peak_rss_mb || 0)} MB RSS · SSIM ${kgSsim} ✓` },
-            { label: `givemotion ${gmT1.engine.version} (HTML + Chromium)`, col: "var(--accent)", num: gmT, meta: `${gmPwPhrase} vs Playwright · ${Math.round(gmT1.resources?.peak_rss_mb || 0)} MB RSS · SSIM ${gmSsim} ✓` }
+            { label: `Kinetograph ${kgHtmlT1.engine.version} (Skia GPU HTML)`, col: "var(--pass)", num: kgT, meta: `${kgGmPhrase} vs givemotion · ${kgRss} MB RSS · SSIM ${kgSsim} ✓` },
+            { label: `givemotion ${gmT1.engine.version} (HTML + Chromium)`, col: "var(--accent)", num: gmT, meta: `${gmPwPhrase} vs Playwright · ${gmRss} MB RSS · SSIM ${gmSsim} ✓` }
           ],
           links: [
             ...(kgHtmlT1.parity.strip_url ? [{ label: "Kinetograph 4×3 Strip ↗", href: kgHtmlT1.parity.strip_url }] : []),
@@ -5435,8 +5440,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
       const cOut = fmtOpt(getMetric(crucM5Rec, "luma_ssim_non_text_median"), 3);
       const cRoi = fmtOpt(getMetric(crucM5Rec, "luma_ssim_text_roi_median"), 3);
       const cDe = fmtOpt(getMetric(crucM5Rec, "accent_delta_e2000_median"), 2);
+      const cDet = fmtOpt(crucM5Rec.parity?.determinism?.value, 4);
       const cRss = Math.round(crucM5Rec.resources?.peak_rss_mb || 0);
       const cFps = wallFpsOf(crucM5Rec, 18);
+      const tjsT = tjsWgl ? fmtS(warmMedianOf(tjsWgl)) : "3.57s";
+      const tjsRoi = tjsWgl ? fmtOpt(getMetric(tjsWgl, "luma_ssim_text_roi_median"), 3) : "0.754";
       pbrSubTabs.push({
         id: "cycles-vs-crucible",
         label: "Cycles vs Crucible",
@@ -5447,11 +5455,11 @@ uv run python -m harness.run_t2b_turbofan --tier tier-community --strip-dir /tmp
         rightBadgeCls: "right",
         caption: "Visual preview (60f 24fps, 960×540 halves) · Apple M5 Ultra Cycles Metal 64 spp vs Crucible 0.32.1 Glaze WebGL2 AgX",
         title: "Glaze WebGL2 + AgX matches vanilla Three.js speed, unranked vs. Cycles.",
-        p1: `Direct comparison on the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>Apple M5 Ultra</strong>): left is <strong>Blender ${cyM5.engine.version} Cycles Metal</strong> (64 spp undenoised, <strong>${cyT}</strong>, PASS); right is <strong>Crucible ${crucM5Rec.engine.version}</strong> (<code>CrucibleRenderer</code> Glaze WebGL2, 4× MSAA, <code>viewTransform: "agx"</code>, <code>exposure: 0.56</code>, exact <code>ShipRoot</code> pivot, <strong><span class="strike">${cT}</span></strong>, ${cFps} wall fps, ${cRss} MB RSS).`,
-        p2: `Crucible scores <strong>Outside-ROI SSIM ${cOut}</strong> with crisp hull geometry, clearcoat ocean, and AgX sunset sky, landing virtually tied with vanilla Three.js r187 WebGL2 on both wall time (${cT} vs. 3.57s) and water reflection ROI (<strong>${cRoi}</strong> vs. 0.754). Like all WebGL2 rasterizers without a ray-traced ocean reflection pass, it misses the Cycles compatibility gate (Water ROI &lt; 0.90, ΔE ${cDe} &gt; 4.0) and remains unranked.`,
+        p1: `Direct comparison on the 267,416-triangle <strong>Dutch Galleon Ocean World</strong> (<strong>Apple M5 Ultra</strong>): left is <strong>Blender ${cyM5.engine.version} Cycles Metal</strong> (64 spp undenoised, <strong>${cyT}</strong>, PASS); right is <strong>Crucible ${crucM5Rec.engine.version}</strong> (<code>CrucibleRenderer</code> Glaze WebGL2, 4× MSAA, <code>exactFrames: true</code>, <code>viewTransform: "agx"</code>, <code>exposure: 0.56</code>, exact <code>ShipRoot</code> pivot, <strong><span class="strike">${cT}</span></strong>, ${cFps} wall fps, ${cRss} MB RSS).`,
+        p2: `Crucible achieves bit-exact determinism (<strong>${cDet}</strong>) and <strong>Outside-ROI SSIM ${cOut}</strong> with crisp hull geometry, clearcoat ocean, and AgX sunset sky, landing virtually tied with vanilla Three.js r187 WebGL2 on both wall time (${cT} vs. ${tjsT}) and water reflection ROI (<strong>${cRoi}</strong> vs. ${tjsRoi}). Like all WebGL2 rasterizers without a ray-traced ocean reflection pass, it misses the Cycles compatibility gate (Water ROI &lt; 0.90, ΔE ${cDe} &gt; 4.0) and remains unranked.`,
         stats: [
           { label: "Blender Cycles Metal (64 spp, PASS)", col: "var(--pass)", num: cyT, meta: `Water ROI ${cyRoi} · ΔE ${cyDe} ✓` },
-          { label: `Crucible ${crucM5Rec.engine.version} Glaze WebGL2 (Unranked)`, col: "var(--fail)", num: cT, strike: true, meta: `${cFps} wall fps · Outside-ROI ${cOut} · Water ROI ${cRoi} · ${cRss} MB` }
+          { label: `Crucible ${crucM5Rec.engine.version} Glaze WebGL2 (Unranked)`, col: "var(--fail)", num: cT, strike: true, meta: `${cFps} wall fps · det ${cDet} · Outside-ROI ${cOut} · Water ROI ${cRoi} · ${cRss} MB` }
         ],
         links: [
           ...(crucM5Rec.parity.strip_url ? [{ label: "Crucible Glaze 4×3 Strip ↗", href: crucM5Rec.parity.strip_url }] : []),
