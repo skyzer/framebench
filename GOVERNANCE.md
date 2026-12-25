@@ -8,8 +8,8 @@ Maintainers MUST disclose any employment, investment, commercial partnership, or
 
 | Engine / Project | Maintainer Relationship |
 |---|---|
-| `fframes`, `Remotion`, `HyperFrames`, `Playwright`, `Revideo`, `Motion Canvas`, `Manim`, `ultrafast`, `clipkit`, `ModernGL` | Independent user / no financial or governance affiliation |
-| `Bob`, `Sculta`, `Vork`, `Blender`, `CadQuery`, `build123d`, `Angelo`, `Baku`, `ThreeRT`, `Three.js`, `Bevy`, `Jolteon` | Independent user / no financial or governance affiliation |
+| `fframes`, `Remotion`, `HyperFrames`, `Playwright`, `Revideo`, `Motion Canvas`, `Manim`, `ultrafast`, `clipkit`, `ModernGL`, `givemotion`, `Kinetograph` | Independent user / no financial or governance affiliation |
+| `Bob`, `Sculta`, `Vork`, `Blender`, `CadQuery`, `build123d`, `Angelo`, `Baku`, `ThreeRT`, `Three.js`, `Bevy`, `Jolteon`, `Crucible` | Independent user / no financial or governance affiliation |
 | `FFmpeg`, `Cairo`, `librsvg`, `CGAL`, `Mitsuba 3`, `pbrt-v4` | Independent user / no financial or governance affiliation |
 | `NVlabs/nanolize`, `nano-code2video`, `code2video-relay-station` | Independent user / public technical X exchange (`2135764156045312417`), no financial or governance affiliation; orphan branch `code2video-relay-station` is not redistributed pending an explicit branch `LICENSE` |
 | Track 5 pilot evaluated coding-agent providers (`Claude Code`, `Codex`) | Independent paying customer / no financial or governance affiliation |

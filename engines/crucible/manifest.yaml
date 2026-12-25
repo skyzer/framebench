@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+name: crucible
+version: "0.32.1"
+latest_upstream_version: "0.32.1"
+spdx: MIT
+adapter_author: maintainer
+upstream_ref: "https://github.com/codepawl/crucible"
+release_date_utc: "2026-12-24T00:00:00Z"
+tracks:
+  - t3-c-galleon-ocean-world
+variants:
+  - id: glaze-webgl2-metal
+    flags: ["--use-gl=angle", "--use-angle=metal", "CrucibleRenderer", "samples=4", "hdr=true", "AgX", "loadGltf", "loadHdri"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths: []

@@ -118,6 +118,8 @@ def _run_engine_once(
     remotion_bin: str | None = None,
     remotion_bundle: Path | None = None,
     hyperframes_bin: str | None = None,
+    givemotion_bin: str | None = None,
+    kinetograph_bin: str | None = None,
     purge_cold_cache: bool = False,
 ) -> dict[str, Any]:
     if engine_key == "ffmpeg-floor":
@@ -269,6 +271,65 @@ def _run_engine_once(
             out_path.unlink()
         return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
 
+    if engine_key == "givemotion":
+        gb = _find_binary(
+            givemotion_bin,
+            [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "givemotion"],
+            "givemotion",
+        )
+        cmd = [
+            "node",
+            str(REPO_ROOT / "engines" / "givemotion" / "render.mjs"),
+            "--givemotion-bin",
+            gb,
+            "--spec",
+            str(spec_path),
+            "--out",
+            str(out_path),
+            "--frames",
+            str(num_frames),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--mode",
+            mode,
+        ]
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
+
+    if engine_key in ("kinetograph", "kinetograph-html"):
+        kb = _find_binary(
+            kinetograph_bin,
+            [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "kinetograph"],
+            "kinetograph",
+        )
+        src_kind = "html" if engine_key == "kinetograph-html" else "tsx"
+        cmd = [
+            "node",
+            str(REPO_ROOT / "engines" / "kinetograph" / "render.mjs"),
+            "--kinetograph-bin",
+            kb,
+            "--src-kind",
+            src_kind,
+            "--spec",
+            str(spec_path),
+            "--out",
+            str(out_path),
+            "--frames",
+            str(num_frames),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--mode",
+            mode,
+        ]
+        if mode == "x264" and audio_wav is not None:
+            cmd.extend(["--audio", str(audio_wav)])
+        if out_path.exists():
+            out_path.unlink()
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
+
     if engine_key in ("moderngl", "moderngl-egl"):
         backend = "egl" if engine_key == "moderngl-egl" else "auto"
         cmd = [
@@ -302,6 +363,8 @@ def _engine_metadata(
     vork_bin: str | None = None,
     remotion_bin: str | None = None,
     hyperframes_bin: str | None = None,
+    givemotion_bin: str | None = None,
+    kinetograph_bin: str | None = None,
     build_s: float = 0.0,
 ) -> dict[str, Any]:
     if engine_key.startswith("fframes-"):
@@ -449,6 +512,72 @@ def _engine_metadata(
             "install_size_mb": _dir_size_mb(hf_root / "node_modules"),
             "build_s": round(build_s, 3),
         }
+    if engine_key == "givemotion":
+        gb = _find_binary(
+            givemotion_bin,
+            [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "givemotion"],
+            "givemotion",
+        )
+        gm_root = Path(gb).resolve().parents[2] if "node_modules" in gb else (REPO_ROOT / "engines" / "givemotion")
+        gm_pkg = gm_root / "node_modules" / "givemotion" / "package.json"
+        lock_p = gm_root / "package-lock.json"
+        g_ver = "0.1.9"
+        if gm_pkg.exists():
+            g_ver = str(json.loads(gm_pkg.read_text(encoding="utf-8")).get("version", g_ver))
+        return {
+            "meta": {
+                "name": "givemotion",
+                "variant": "html-chromium-canonical-x264",
+                "version": g_ver,
+                "latest_upstream_version": g_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/givemotion/givemotion",
+                "release_date_utc": None,
+                "spdx": "MIT",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": ["render", "--format=png", "--no-cache", "crf=18", "preset=medium", "bt709"],
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": _dir_size_mb(gm_root / "node_modules" / "givemotion"),
+            "build_s": round(build_s, 3),
+        }
+    if engine_key in ("kinetograph", "kinetograph-html"):
+        kb = _find_binary(
+            kinetograph_bin,
+            [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "kinetograph"],
+            "kinetograph",
+        )
+        kg_root = Path(kb).resolve().parents[2] if "node_modules" in kb else (REPO_ROOT / "engines" / "kinetograph")
+        kg_pkg = kg_root / "node_modules" / "kinetograph" / "package.json"
+        lock_p = kg_root / "package-lock.json"
+        k_ver = "0.4.4"
+        if kg_pkg.exists():
+            k_ver = str(json.loads(kg_pkg.read_text(encoding="utf-8")).get("version", k_ver))
+        src_kind = "html" if engine_key == "kinetograph-html" else "tsx"
+        variant = "skia-gpu-html-canonical-x264" if src_kind == "html" else "skia-gpu-tsx-canonical-x264"
+        return {
+            "meta": {
+                "name": "kinetograph",
+                "variant": variant,
+                "version": k_ver,
+                "latest_upstream_version": k_ver,
+                "commit": None,
+                "upstream_ref": "https://github.com/0xS4N4TG/kinetograph",
+                "release_date_utc": None,
+                "spdx": "Apache-2.0",
+                "codec_license_flags": ["libx264-gpl-canonical-profile"],
+                "adapter_author": "maintainer",
+                "flags": ["render", f"--src-kind={src_kind}", "--sequence", "--image-format=png", "--offline", "skia-gpu", "crf=18", "preset=medium", "bt709"],
+                "daemon_used": False,
+                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "image_digest": None,
+            },
+            "install_size_mb": _dir_size_mb(kg_root / "node_modules" / "kinetograph"),
+            "build_s": round(build_s, 3),
+        }
     if engine_key in ("moderngl", "moderngl-egl"):
         import platform as _plat
         import moderngl as _mgl
@@ -537,6 +666,8 @@ def run_suite(
     vork_bin: str | None = None,
     remotion_bin: str | None = None,
     hyperframes_bin: str | None = None,
+    givemotion_bin: str | None = None,
+    kinetograph_bin: str | None = None,
 ) -> list[Path]:
     spec = json.loads((SPEC_DIR / "spec.json").read_text(encoding="utf-8"))
     assert spec.get("thresholds"), "Spec thresholds missing; run calibrate_spec.py first."
@@ -634,7 +765,8 @@ def run_suite(
                 res = _run_engine_once(
                     eng, base_spec_path, out_mp4, long_frames, "x264", audio_long, ref_long,
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=trial_bundle,
-                    hyperframes_bin=hyperframes_bin, purge_cold_cache=True,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin, purge_cold_cache=True,
                 )
                 if bundle_s > 0.0:
                     res["elapsed_s"] = round(float(res["elapsed_s"]) + bundle_s, 6)
@@ -663,6 +795,8 @@ def run_suite(
                 vork_bin=vork_bin,
                 remotion_bin=remotion_bin,
                 hyperframes_bin=hyperframes_bin,
+                givemotion_bin=givemotion_bin,
+                kinetograph_bin=kinetograph_bin,
                 build_s=build_s,
             )
             print(f"  [cold] {[round(r['value_s'], 3) for r in cold_runs]}", flush=True)
@@ -672,7 +806,8 @@ def run_suite(
                 _run_engine_once(
                     eng, warm_spec_paths[0], eng_dir / "warmup.mp4", long_frames, "x264", audio_long, warm_refs[0],
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin,
                 )
 
             def _warm_trial(idx: int) -> dict[str, Any]:
@@ -682,7 +817,8 @@ def run_suite(
                 res = _run_engine_once(
                     eng, warm_spec_paths[mi], out_mp4, long_frames, "x264", audio_long, warm_refs[mi],
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin,
                 )
                 if res.get("timed_out"):
                     any_timeout = True
@@ -717,7 +853,8 @@ def run_suite(
                     res = _run_engine_once(
                         eng, base_spec_path, out_mkv, long_frames, "ffv1", None, ref_long,
                         vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                        hyperframes_bin=hyperframes_bin,
+                        hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                        kinetograph_bin=kinetograph_bin,
                     )
                     if res.get("timed_out"):
                         any_timeout = True
@@ -748,7 +885,8 @@ def run_suite(
                 res = _run_engine_once(
                     eng, base_spec_path, out_mp4, short_frames, "x264", audio_short, ref_short,
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin,
                 )
                 if res.get("timed_out"):
                     any_timeout = True
@@ -777,12 +915,14 @@ def run_suite(
                 da = _run_engine_once(
                     eng, warm_spec_paths[0], det_a, long_frames, "x264", audio_long, warm_refs[0],
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin,
                 )
                 db = _run_engine_once(
                     eng, warm_spec_paths[0], det_b, long_frames, "x264", audio_long, warm_refs[0],
                     vork_bin=vork_bin, remotion_bin=remotion_bin, remotion_bundle=remotion_bundle,
-                    hyperframes_bin=hyperframes_bin,
+                    hyperframes_bin=hyperframes_bin, givemotion_bin=givemotion_bin,
+                    kinetograph_bin=kinetograph_bin,
                 )
                 if da.get("timed_out") or db.get("timed_out"):
                     any_timeout = True
@@ -951,6 +1091,8 @@ def main() -> int:
     ap.add_argument("--vork-bin", default=None)
     ap.add_argument("--remotion-bin", default=None)
     ap.add_argument("--hyperframes-bin", default=None)
+    ap.add_argument("--givemotion-bin", default=None)
+    ap.add_argument("--kinetograph-bin", default=None)
     ap.add_argument("--allow-dirty", action="store_true")
     args = ap.parse_args()
     run_suite(
@@ -971,6 +1113,8 @@ def main() -> int:
         vork_bin=args.vork_bin,
         remotion_bin=args.remotion_bin,
         hyperframes_bin=args.hyperframes_bin,
+        givemotion_bin=args.givemotion_bin,
+        kinetograph_bin=args.kinetograph_bin,
     )
     return 0
 

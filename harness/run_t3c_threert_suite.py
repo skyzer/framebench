@@ -61,6 +61,7 @@ SPEC_PATH = REPO_ROOT / "specs" / "t3-c-galleon-ocean-world" / "spec.json"
 BLENDER_ADAPTER = REPO_ROOT / "engines" / "blender" / "render_t3c.py"
 THREERT_SRC_DIR = REPO_ROOT / "engines" / "threert"
 THREEJS_SRC_DIR = REPO_ROOT / "engines" / "threejs"
+CRUCIBLE_SRC_DIR = REPO_ROOT / "engines" / "crucible"
 
 
 def _png_seq_to_ffv1(png_dir: Path, out_mkv: Path, fps: int = 24, pattern: str = "frame_%04d.png") -> None:
@@ -1041,6 +1042,58 @@ def run_t3c_threert_suite(
                 run_fn=_run_webgl2_pipe,
             )
 
+        # --- Engine 7: @codepawlhq/crucible (Glaze WebGL2 ANGLE Metal, loadGltf + loadHdri) ---
+        if "crucible-webgl2" in engines_to_run:
+            pw_pkg = REPO_ROOT / "engines" / "playwright-canvas" / "package.json"
+            crucible_pkg_dir = Path.home() / "AI" / "framebench_tools" / "node_modules" / "@codepawlhq" / "crucible"
+            crucible_ver = "0.32.1"
+            if (crucible_pkg_dir / "package.json").exists():
+                crucible_ver = str(json.loads((crucible_pkg_dir / "package.json").read_text(encoding="utf-8")).get("version", crucible_ver))
+            crucible_runner = CRUCIBLE_SRC_DIR / "render_t3c_crucible.mjs"
+
+            def _run_crucible(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None, list[str]]:
+                odir = tmp / f"crucible_{tag}"
+                cmd = ["node", str(crucible_runner), str(asset_dir), str(odir), str(frames), str(crucible_pkg_dir), str(pw_pkg)]
+                res = run_timed_subprocess(cmd, timeout_s=300, env=env)
+                mkv = tmp / f"crucible_{tag}.mkv"
+                mp4 = tmp / f"crucible_{tag}.mp4"
+                enc_res: dict[str, Any] | None = None
+                if res["returncode"] == 0 and not res["timed_out"]:
+                    try:
+                        _png_seq_to_ffv1(odir, mkv, fps=fps, pattern="frame_%04d.png")
+                        enc_res = encode_canonical_x264(mkv, mp4)
+                    except subprocess.TimeoutExpired:
+                        res["timed_out"] = True
+                        res["returncode"] = 124
+                        enc_res = None
+                    except Exception:
+                        res["returncode"] = 1
+                        enc_res = None
+                    else:
+                        if enc_res.get("timed_out"):
+                            res["timed_out"] = True
+                            res["returncode"] = 124
+                        elif enc_res["returncode"] != 0:
+                            res["returncode"] = enc_res["returncode"] or 1
+                return res, mkv, mp4, enc_res, []
+
+            _record_engine(
+                engine_name="crucible",
+                variant="glaze-webgl2-metal",
+                subtrack="raster-realtime",
+                version=crucible_ver,
+                commit=None,
+                release_date="2026-12-24T00:00:00Z",
+                upstream_ref="https://github.com/codepawl/crucible",
+                spdx="MIT",
+                flags=["--use-gl=angle", "--use-angle=metal", "CrucibleRenderer", "samples=4", "hdr=true", "AgX", "loadGltf", "loadHdri"],
+                build_s=0.0,
+                quality_param_name="msaa_samples",
+                quality_param_val=4.0,
+                strip_slug="t3c_crucible_glaze_metal",
+                run_fn=_run_crucible,
+            )
+
     return written
 
 
@@ -1055,7 +1108,7 @@ def main() -> int:
         "--engines",
         nargs="+",
         default=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2"],
-        choices=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2", "threejs-nanolize-pipe"],
+        choices=["hybrid-balanced", "hybrid-ultra", "path-64spp", "path-4spp", "threejs-webgl2", "threejs-nanolize-pipe", "crucible-webgl2"],
     )
     ap.add_argument("--tier", default="tier-workstation-apple-silicon")
     ap.add_argument("--telemetry", default="bare_metal_sensors", choices=["cloud_canary", "bare_metal_sensors"])
