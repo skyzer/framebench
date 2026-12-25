@@ -16,6 +16,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -73,12 +74,119 @@ def _find_chromium_executable() -> str | None:
         return os.environ["PLAYWRIGHT_CHROMIUM_EXECUTABLE"]
     cache = Path.home() / "Library" / "Caches" / "ms-playwright"
     if cache.exists():
-        for pat in ("chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
-                    "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium"):
+        for pat in (
+            "chromium-*/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chromium-*/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+            "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        ):
             matches = sorted(cache.glob(pat))
             if matches:
                 return str(matches[-1])
     return None
+
+
+_CHROMIUM_VERSION_CACHE: dict[str, str | None] = {}
+
+
+def _probe_chromium_version(exe: str | None) -> str | None:
+    if not exe:
+        return None
+    if exe in _CHROMIUM_VERSION_CACHE:
+        return _CHROMIUM_VERSION_CACHE[exe]
+    ver: str | None = None
+    try:
+        out = subprocess.check_output([exe, "--version"], text=True, stderr=subprocess.STDOUT, timeout=10).strip()
+        m = re.search(r"(\d+\.\d+\.\d+\.\d+)", out)
+        ver = m.group(1) if m else (out.split()[-1] if out else None)
+    except Exception:
+        ver = None
+    _CHROMIUM_VERSION_CACHE[exe] = ver
+    return ver
+
+
+def _resolve_npm_pkg_meta(bin_path: str, pkg_name: str) -> tuple[str, str | None, float]:
+    """Locate installed npm package.json, lockfile SHA-256, and package size without broken symlink parent hops."""
+    p_raw = Path(bin_path).expanduser()
+    pkg_dir: Path | None = None
+    tools_root: Path | None = None
+
+    # 1. Walk raw (unresolved) parents first so `tools/node_modules/.bin/<pkg>` finds `tools/node_modules/<pkg>`
+    for cand_root in p_raw.parents:
+        cand_pkg = cand_root / "node_modules" / pkg_name / "package.json"
+        if cand_pkg.exists():
+            pkg_dir = cand_pkg.parent
+            tools_root = cand_root
+            break
+
+    # 2. Fallback: walk resolved symlink target parents to find matching package.json
+    if pkg_dir is None:
+        try:
+            p_res = p_raw.resolve()
+        except OSError:
+            p_res = p_raw
+        for cand_dir in p_res.parents:
+            cand_pkg = cand_dir / "package.json"
+            if cand_pkg.exists():
+                try:
+                    data = json.loads(cand_pkg.read_text(encoding="utf-8"))
+                    if data.get("name") == pkg_name:
+                        pkg_dir = cand_dir
+                        # Tools root is the parent of `node_modules` if installed under node_modules
+                        if cand_dir.parent.name == "node_modules":
+                            tools_root = cand_dir.parent.parent
+                        elif cand_dir.parent.parent.name == "node_modules":
+                            tools_root = cand_dir.parent.parent.parent
+                        break
+                except Exception:
+                    continue
+
+    if pkg_dir is None or not (pkg_dir / "package.json").exists():
+        raise FileNotFoundError(
+            f"Cannot locate package.json for npm package '{pkg_name}' from binary '{bin_path}' "
+            "(refusing to emit hardcoded version metadata)."
+        )
+
+    pkg_data = json.loads((pkg_dir / "package.json").read_text(encoding="utf-8"))
+    version = str(pkg_data.get("version") or "").strip()
+    if not version:
+        raise ValueError(f"Missing 'version' field in {pkg_dir / 'package.json'}")
+
+    lock_sha: str | None = None
+    if tools_root is not None:
+        for lf in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock"):
+            lp = tools_root / lf
+            if lp.exists():
+                lock_sha = sha256_file(lp)
+                break
+
+    size_mb = _dir_size_mb(pkg_dir)
+    return version, lock_sha, size_mb
+
+
+def _sanitize_error_text(text: str, max_len: int = 160) -> str:
+    """Strip local home/temp paths from error snippets before embedding in receipts."""
+    s = str(text or "")
+    home_str = str(Path.home())
+    if home_str:
+        s = s.replace(home_str, "<HOME>")
+    s = re.sub(r"/(?:Users|home)/[^/\s:'\"]+", "<HOME>", s)
+    s = re.sub(r"/(?:private/)?var/folders/[^\s:'\"]+", "<TMP>", s)
+    s = re.sub(r"/(?:private/)?tmp/[^\s:'\"]+", "<TMP>", s)
+    s = " ".join(s.split())
+    return s[:max_len]
+
+
+def _purge_kinetograph_caches() -> None:
+    """Purge Kinetograph caches before cold runs."""
+    for d in (
+        Path.home() / ".cache" / "kinetograph",
+        Path.home() / "Library" / "Caches" / "kinetograph",
+    ):
+        if d.exists():
+            shutil.rmtree(d)
+            if d.exists():
+                raise RuntimeError(f"Failed to purge Kinetograph cache directory: {d}")
 
 
 def _purge_vork_caches() -> None:
@@ -277,6 +385,11 @@ def _run_engine_once(
             [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "givemotion"],
             "givemotion",
         )
+        env = dict(os.environ)
+        exe = _find_chromium_executable()
+        if exe:
+            env["GIVEMOTION_CHROME"] = exe
+            env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"] = exe
         cmd = [
             "node",
             str(REPO_ROOT / "engines" / "givemotion" / "render.mjs"),
@@ -297,15 +410,28 @@ def _run_engine_once(
             cmd.extend(["--audio", str(audio_wav)])
         if out_path.exists():
             out_path.unlink()
-        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
+        if purge_cold_cache:
+            with tempfile.TemporaryDirectory(prefix="fb-gm-cold-") as scratch:
+                cold_env = dict(env)
+                cold_env["HOME"] = scratch
+                cold_env["TMPDIR"] = scratch
+                cold_env["XDG_CACHE_HOME"] = str(Path(scratch) / ".cache")
+                cold_env["NODE_COMPILE_CACHE"] = str(Path(scratch) / ".node-cache")
+                return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=cold_env)
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
 
     if engine_key in ("kinetograph", "kinetograph-html"):
+        if purge_cold_cache:
+            _purge_kinetograph_caches()
         kb = _find_binary(
             kinetograph_bin,
             [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "kinetograph"],
             "kinetograph",
         )
         src_kind = "html" if engine_key == "kinetograph-html" else "tsx"
+        env = dict(os.environ)
+        env["KINETOGRAPH_NO_UPDATE_CHECK"] = "1"
+        env["KINETOGRAPH_OFFLINE"] = "1"
         cmd = [
             "node",
             str(REPO_ROOT / "engines" / "kinetograph" / "render.mjs"),
@@ -313,6 +439,8 @@ def _run_engine_once(
             kb,
             "--src-kind",
             src_kind,
+            "--concurrency",
+            "4",
             "--spec",
             str(spec_path),
             "--out",
@@ -328,7 +456,16 @@ def _run_engine_once(
             cmd.extend(["--audio", str(audio_wav)])
         if out_path.exists():
             out_path.unlink()
-        return run_timed_subprocess(cmd, cwd=REPO_ROOT)
+        if purge_cold_cache:
+            with tempfile.TemporaryDirectory(prefix="fb-kg-cold-") as scratch:
+                cold_env = dict(env)
+                cold_env["HOME"] = scratch
+                cold_env["TMPDIR"] = scratch
+                cold_env["XDG_CACHE_HOME"] = str(Path(scratch) / ".cache")
+                cold_env["NODE_COMPILE_CACHE"] = str(Path(scratch) / ".node-cache")
+                cold_env["KINETOGRAPH_CDN_CACHE"] = str(Path(scratch) / ".kg-cdn")
+                return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=cold_env)
+        return run_timed_subprocess(cmd, cwd=REPO_ROOT, env=env)
 
     if engine_key in ("moderngl", "moderngl-egl"):
         backend = "egl" if engine_key == "moderngl-egl" else "auto"
@@ -518,12 +655,11 @@ def _engine_metadata(
             [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "givemotion"],
             "givemotion",
         )
-        gm_root = Path(gb).resolve().parents[2] if "node_modules" in gb else (REPO_ROOT / "engines" / "givemotion")
-        gm_pkg = gm_root / "node_modules" / "givemotion" / "package.json"
-        lock_p = gm_root / "package-lock.json"
-        g_ver = "0.1.9"
-        if gm_pkg.exists():
-            g_ver = str(json.loads(gm_pkg.read_text(encoding="utf-8")).get("version", g_ver))
+        g_ver, lock_sha, size_mb = _resolve_npm_pkg_meta(gb, "givemotion")
+        chrome_ver = _probe_chromium_version(_find_chromium_executable())
+        gm_flags = ["render", "--format=png", "--no-cache", "--muted", "crf=18", "preset=medium", "bt709"]
+        if chrome_ver:
+            gm_flags.append(f"chromium={chrome_ver}")
         return {
             "meta": {
                 "name": "givemotion",
@@ -532,16 +668,16 @@ def _engine_metadata(
                 "latest_upstream_version": g_ver,
                 "commit": None,
                 "upstream_ref": "https://github.com/givemotion/givemotion",
-                "release_date_utc": None,
+                "release_date_utc": "2026-12-16T13:15:21Z",
                 "spdx": "MIT",
                 "codec_license_flags": ["libx264-gpl-canonical-profile"],
                 "adapter_author": "maintainer",
-                "flags": ["render", "--format=png", "--no-cache", "crf=18", "preset=medium", "bt709"],
+                "flags": gm_flags,
                 "daemon_used": False,
-                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "lockfile_sha256": lock_sha,
                 "image_digest": None,
             },
-            "install_size_mb": _dir_size_mb(gm_root / "node_modules" / "givemotion"),
+            "install_size_mb": size_mb,
             "build_s": round(build_s, 3),
         }
     if engine_key in ("kinetograph", "kinetograph-html"):
@@ -550,12 +686,7 @@ def _engine_metadata(
             [Path.home() / "AI" / "framebench_tools" / "node_modules" / ".bin" / "kinetograph"],
             "kinetograph",
         )
-        kg_root = Path(kb).resolve().parents[2] if "node_modules" in kb else (REPO_ROOT / "engines" / "kinetograph")
-        kg_pkg = kg_root / "node_modules" / "kinetograph" / "package.json"
-        lock_p = kg_root / "package-lock.json"
-        k_ver = "0.4.4"
-        if kg_pkg.exists():
-            k_ver = str(json.loads(kg_pkg.read_text(encoding="utf-8")).get("version", k_ver))
+        k_ver, lock_sha, size_mb = _resolve_npm_pkg_meta(kb, "kinetograph")
         src_kind = "html" if engine_key == "kinetograph-html" else "tsx"
         variant = "skia-gpu-html-canonical-x264" if src_kind == "html" else "skia-gpu-tsx-canonical-x264"
         return {
@@ -566,16 +697,19 @@ def _engine_metadata(
                 "latest_upstream_version": k_ver,
                 "commit": None,
                 "upstream_ref": "https://github.com/0xS4N4TG/kinetograph",
-                "release_date_utc": None,
+                "release_date_utc": "2026-12-24T02:50:58Z",
                 "spdx": "Apache-2.0",
                 "codec_license_flags": ["libx264-gpl-canonical-profile"],
                 "adapter_author": "maintainer",
-                "flags": ["render", f"--src-kind={src_kind}", "--sequence", "--image-format=png", "--offline", "skia-gpu", "crf=18", "preset=medium", "bt709"],
+                "flags": [
+                    "render", f"--src-kind={src_kind}", "--sequence", "--image-format=png",
+                    "--concurrency=4", "--offline", "skia-gpu", "crf=18", "preset=medium", "bt709",
+                ],
                 "daemon_used": False,
-                "lockfile_sha256": sha256_file(lock_p) if lock_p.exists() else None,
+                "lockfile_sha256": lock_sha,
                 "image_digest": None,
             },
-            "install_size_mb": _dir_size_mb(kg_root / "node_modules" / "kinetograph"),
+            "install_size_mb": size_mb,
             "build_s": round(build_s, 3),
         }
     if engine_key in ("moderngl", "moderngl-egl"):
@@ -777,7 +911,7 @@ def run_suite(
                     fail_reasons.append(f"cold_{idx}:timeout")
                 elif res["returncode"] != 0:
                     any_engine_error = True
-                    fail_reasons.append(f"cold_{idx}:rc={res['returncode']}:{(res.get('stderr') or '')[:160]}")
+                    fail_reasons.append(f"cold_{idx}:rc={res['returncode']}:{_sanitize_error_text(res.get('stderr') or '')}")
                 else:
                     ev = compute_track1_metrics(out_mp4, ref_long, spec, harness_nonce=nonce)
                     cold_evals[idx] = (ev, out_mp4)
@@ -1056,14 +1190,22 @@ def run_suite(
                     "max_canary_drift_pct": round(max_drift, 4),
                     "max_cpu_steal_pct": max_steal,
                     "ambient_load_1m": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
-                    "failure_reason": None if status == "ok" else "; ".join(fail_reasons[:3]) or f"status={status}",
+                    "failure_reason": None if status == "ok" else _sanitize_error_text("; ".join(fail_reasons[:3]) or f"status={status}", max_len=480),
                 },
             }
-            out_json = validate_and_write_result(result, REPO_ROOT / "results")
+            try:
+                out_json = validate_and_write_result(result, REPO_ROOT / "results")
+            except Exception as write_exc:
+                print(f"  !! Failed to write receipt for {eng}: {write_exc}", file=sys.stderr, flush=True)
+                continue
             written.append(out_json)
+            warm_med = warm_stats["median"] if warm_stats and warm_stats.get("median") is not None else 0.0
+            cold_med = cold_stats["median"] if cold_stats and cold_stats.get("median") is not None else 0.0
+            ro_med = ro_stats["median"] if ro_stats and ro_stats.get("median") is not None else 0.0
+            slope_fps = slope["steady_fps"] if slope and slope.get("steady_fps") is not None else 0.0
             print(
-                f"  -> {eng}: status={status} warm={warm_stats['median']:.3f}s cold={cold_stats['median']:.3f}s "
-                f"ro={(ro_stats['median'] if ro_stats else 0.0):.3f}s slope={slope['steady_fps']:.1f}fps -> {out_json.name}",
+                f"  -> {eng}: status={status} warm={warm_med:.3f}s cold={cold_med:.3f}s "
+                f"ro={ro_med:.3f}s slope={slope_fps:.1f}fps -> {out_json.name}",
                 flush=True,
             )
     return written

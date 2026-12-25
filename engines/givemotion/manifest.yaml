@@ -5,13 +5,13 @@ latest_upstream_version: "0.1.9"
 spdx: MIT
 adapter_author: maintainer
 upstream_ref: "https://github.com/givemotion/givemotion"
-release_date_utc: "2026-12-17T00:00:00Z"
+release_date_utc: "2026-12-16T13:15:21Z"
 tracks:
   - t1-a-explainer-core
 variants:
   - id: html-chromium-canonical-x264
-    flags: ["render", "--format", "png", "--no-cache", "crf=18", "preset=medium", "bt709"]
+    flags: ["render", "--format=png", "--no-cache", "--muted", "crf=18", "preset=medium", "bt709"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]
 cache_paths:
-  - .gm-parts/
+  - ".gm-parts/"

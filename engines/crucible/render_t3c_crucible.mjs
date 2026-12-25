@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Headless Chromium Metal runner for FrameBench T3-C @codepawlhq/crucible (Glaze WebGL2).
 // Loads the identical evaluated 267,416-tri galleon_ocean_world.glb and venice_sunset_2k.hdr
-// via crucible/addons/gltf and crucible/addons/hdri, matches the exact HeroCam sweep,
-// GoldenSun, DeckLantern_0/1, and ship pitch/roll/heave, and writes 1920x1080 PNG frames.
+// via crucible/addons/gltf and crucible/addons/hdri, activates Crucible's AgX view transform
+// shader with exposure=0.56 and unscaled shared T3-C rig intensities, reads ShipRoot and
+// DeckLantern transforms directly from the glTF hierarchy (pivoting strictly around ShipRoot),
+// enforces fail-closed checks on ShipRoot, OceanSurface, AgX, and 267,416 triangles, and
+// writes 1920x1080 PNG frames.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,10 +18,25 @@ if (!assetDir || !outDir || !cruciblePkgDir) {
 }
 
 const frames = parseInt(framesArg || "18", 10);
+const assetRoot = path.resolve(assetDir);
+const crucibleRoot = path.resolve(cruciblePkgDir);
 const require = createRequire(
-  pwPkgJson || path.resolve(cruciblePkgDir, "package.json")
+  pwPkgJson ? path.resolve(pwPkgJson) : path.resolve(crucibleRoot, "package.json")
 );
-const { chromium } = require("playwright-core") || require("playwright");
+
+function loadPlaywright() {
+  for (const mod of ["playwright-core", "playwright"]) {
+    try {
+      const pw = require(mod);
+      if (pw && pw.chromium) return pw;
+    } catch (_) {
+      // Try next candidate
+    }
+  }
+  throw new Error("Neither playwright-core nor playwright could be loaded");
+}
+
+const { chromium } = loadPlaywright();
 
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -31,6 +49,15 @@ const MIME = {
   ".wasm": "application/wasm",
 };
 
+function safeResolveUnder(rootDir, relPath) {
+  const normalized = relPath.replace(/^\/+/, "");
+  const resolved = path.resolve(rootDir, normalized);
+  if (resolved !== rootDir && !resolved.startsWith(rootDir + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
 const html = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
@@ -41,7 +68,8 @@ canvas { display: block; width: 1920px; height: 1080px; }
   "imports": {
     "crucible": "/crucible/build/crucible.module.js",
     "crucible/addons/gltf": "/crucible/build/gltf.js",
-    "crucible/addons/hdri": "/crucible/build/hdri.js"
+    "crucible/addons/hdri": "/crucible/build/hdri.js",
+    "crucible/addons/view-transform-shader": "/crucible/build/view-transform-shader.js"
   }
 }
 </script>
@@ -49,6 +77,7 @@ canvas { display: block; width: 1920px; height: 1080px; }
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
 <script type="module">
+import "crucible/addons/view-transform-shader";
 import { CrucibleRenderer } from "crucible";
 import { loadGltf } from "crucible/addons/gltf";
 import { loadHdri } from "crucible/addons/hdri";
@@ -65,6 +94,15 @@ function mat4Mul(a, b) {
     }
   }
   return o;
+}
+
+function mat4Translation(tx, ty, tz) {
+  return new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    tx, ty, tz, 1,
+  ]);
 }
 
 function mat4FromEulerXYZAndPos(rx, ry, rz, tx, ty, tz) {
@@ -97,26 +135,95 @@ function transformPoint(m, p) {
   ];
 }
 
+function parseGlbHierarchy(arrayBuffer) {
+  const dv = new DataView(arrayBuffer);
+  if (dv.getUint32(0, true) !== 0x46546c67) {
+    throw new Error("Invalid GLB magic header");
+  }
+  const jsonLen = dv.getUint32(12, true);
+  const jsonStr = new TextDecoder().decode(new Uint8Array(arrayBuffer, 20, jsonLen));
+  const gltf = JSON.parse(jsonStr);
+  const nodes = gltf.nodes || [];
+  const shipIdx = nodes.findIndex((n) => n && n.name === "ShipRoot");
+  if (shipIdx < 0) {
+    throw new Error("galleon_ocean_world.glb missing required ShipRoot node");
+  }
+  const shipNode = nodes[shipIdx];
+  const shipBasePos = Array.isArray(shipNode.translation)
+    ? [Number(shipNode.translation[0]), Number(shipNode.translation[1]), Number(shipNode.translation[2])]
+    : [0.0, 0.0, 0.0];
+
+  // Recursively gather all descendant node names under ShipRoot
+  const shipDescendants = new Set();
+  const stack = [...(shipNode.children || [])];
+  while (stack.length > 0) {
+    const idx = stack.pop();
+    const n = nodes[idx];
+    if (!n) continue;
+    if (n.name) shipDescendants.add(n.name);
+    if (Array.isArray(n.children)) {
+      for (const ch of n.children) stack.push(ch);
+    }
+  }
+
+  const l0Node = nodes.find((n) => n && n.name === "DeckLantern_0");
+  const l1Node = nodes.find((n) => n && n.name === "DeckLantern_1");
+  const l0Local = Array.isArray(l0Node?.translation) ? l0Node.translation.map(Number) : [0.0, 5.8, -9.8];
+  const l1Local = Array.isArray(l1Node?.translation) ? l1Node.translation.map(Number) : [0.0, 4.4, -2.0];
+
+  return { shipBasePos, shipDescendants, l0Local, l1Local };
+}
+
+function countPartTriangles(part) {
+  const g = part?.geometry;
+  if (!g) return 0;
+  if (g.index && typeof g.index.length === "number") return Math.floor(g.index.length / 3);
+  if (g.indices && typeof g.indices.length === "number") return Math.floor(g.indices.length / 3);
+  if (g.positions && typeof g.positions.length === "number") return Math.floor(g.positions.length / 9);
+  if (g.position && typeof g.position.length === "number") return Math.floor(g.position.length / 9);
+  return 0;
+}
+
 async function main() {
   const canvas = document.getElementById("c");
-  const [asset, hdri] = await Promise.all([
+  const [glbBuf, asset, hdri] = await Promise.all([
+    fetch("/assets/galleon_ocean_world.glb").then((r) => {
+      if (!r.ok) throw new Error("Failed to fetch galleon_ocean_world.glb");
+      return r.arrayBuffer();
+    }),
     loadGltf("/assets/galleon_ocean_world.glb"),
     loadHdri("/assets/venice_sunset_2k.hdr", {
-      intensity: 0.70,
+      intensity: 1.25,
       rotation: 1.94,
       showBackground: true,
     }),
   ]);
 
+  const { shipBasePos, shipDescendants, l0Local, l1Local } = parseGlbHierarchy(glbBuf);
+  const [sx, sy, sz] = shipBasePos;
+  const invShipRest = mat4Translation(-sx, -sy, -sz);
+
+  let oceanCount = 0;
+  let shipPartCount = 0;
+  let totalTriangles = 0;
+
   const baseParts = asset.parts.map((p) => {
     const nm = String(p.name || "");
     const matName = String(p.material?.name || "");
-    const isOcean = nm.includes("OceanSurface") || matName.includes("DeepOceanWater");
+    const isOcean = nm === "OceanSurface" || nm.includes("OceanSurface") || matName.includes("DeepOceanWater");
+    const isShipChild = !isOcean && (shipDescendants.has(nm) || Array.from(shipDescendants).some((d) => nm === d || nm.startsWith(d + ".") || nm.startsWith(d + "_")));
+    if (isOcean) oceanCount += 1;
+    if (isShipChild) shipPartCount += 1;
+    totalTriangles += countPartTriangles(p);
+
     const clonedMat = isOcean
       ? {
           color: [0.002, 0.014, 0.032],
           metallic: 0.0,
           roughness: 0.075,
+          ior: 1.333,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.06,
           emission: 0.0,
           doubleSided: true,
         }
@@ -124,11 +231,22 @@ async function main() {
     return {
       ...p,
       isOcean,
+      isShipChild,
       baseMatrix: new Float32Array(p.matrix),
       matrix: new Float32Array(p.matrix),
       material: clonedMat,
     };
   });
+
+  if (oceanCount < 1) {
+    throw new Error("galleon_ocean_world.glb missing required OceanSurface mesh");
+  }
+  if (shipPartCount < 1) {
+    throw new Error("galleon_ocean_world.glb matched 0 ShipRoot descendant parts");
+  }
+  if (totalTriangles !== 267416) {
+    throw new Error(\`Expected exactly 267416 evaluated triangles in galleon_ocean_world.glb, got \${totalTriangles}\`);
+  }
 
   // Exact Blender HeroCam: 34mm lens on 36mm 16:9 sensor -> 33.1704 deg vertical FOV
   const fovY = 2.0 * Math.atan((36.0 * (9.0 / 16.0)) / (2.0 * 34.0)) * (180.0 / Math.PI);
@@ -136,14 +254,17 @@ async function main() {
   const sunLen = Math.hypot(sunDir[0], sunDir[1], sunDir[2]);
   const lightDirection = [sunDir[0] / sunLen, sunDir[1] / sunLen, sunDir[2] / sunLen];
 
+  // Unscaled shared T3-C rig intensities paired with single exposure=0.56 uniform
+  // (matching Three.js toneMappingExposure=0.56 + AgXToneMapping).
   const baseEnv = {
     map: hdri,
     lightDirection,
     keyColor: [1.0, 0.65, 0.3],
-    keyIntensity: 2.0,
+    keyIntensity: 3.6,
     fillIntensity: 0.0,
-    ambientIntensity: 0.70,
+    ambientIntensity: 1.25,
     fogDensity: 0.0,
+    viewTransform: "agx",
     pointLights: [],
   };
 
@@ -153,10 +274,15 @@ async function main() {
     hdr: true,
     samples: 4,
     memoryBudgetMiB: 512,
+    viewTransform: "agx",
     environment: baseEnv,
   });
 
-  window.__renderFrame = (frameIdx, totalFrames) => {
+  if (renderer.viewTransform !== "agx") {
+    throw new Error(\`Crucible failed to activate AgX view transform (got \${renderer.viewTransform})\`);
+  }
+
+  window.__renderFrame = async (frameIdx, totalFrames) => {
     const radius = 54.0;
     const camZ = 9.2;
     const a0 = (-52.0 * Math.PI) / 180.0;
@@ -169,25 +295,29 @@ async function main() {
     const rx = (1.1 * Math.sin(2.0 * Math.PI * u) * Math.PI) / 180.0;
     const rz = -(2.2 * Math.cos(2.0 * Math.PI * u) * Math.PI) / 180.0;
     const dy = 0.25 * Math.sin(2.0 * Math.PI * u);
-    const deltaMat = mat4FromEulerXYZAndPos(rx, 0.0, rz, 0.0, dy, 0.0);
+
+    // Exact ShipRoot world pose & pivot delta matching Three.js shipRoot.position.y = baseShipY + dy
+    const shipPose = mat4FromEulerXYZAndPos(rx, 0.0, rz, sx, sy + dy, sz);
+    const shipDelta = mat4Mul(shipPose, invShipRest);
 
     for (const p of baseParts) {
-      if (!p.isOcean) {
-        p.matrix = mat4Mul(deltaMat, p.baseMatrix);
+      if (p.isShipChild) {
+        p.matrix = mat4Mul(shipDelta, p.baseMatrix);
       }
     }
     renderer.updateParts(baseParts);
 
-    const l0Pos = transformPoint(deltaMat, [0.0, 5.8 - 1.77311, -9.8]);
-    const l1Pos = transformPoint(deltaMat, [0.0, 4.4 - 1.77311, -2.0]);
+    const l0Pos = transformPoint(shipPose, l0Local);
+    const l1Pos = transformPoint(shipPose, l1Local);
 
-    renderer.render({
+    await renderer.render({
       eye: [radius * Math.cos(ang), elev, -radius * Math.sin(ang)],
       target: [0.0, 11.8, 2.0],
       up: [0.0, 1.0, 0.0],
       fov: fovY,
       near: 0.1,
       far: 6000,
+      exposure: 0.56,
       environment: {
         ...baseEnv,
         pointLights: [
@@ -198,6 +328,7 @@ async function main() {
     });
   };
 
+  window.__meta = { viewTransform: renderer.viewTransform, totalTriangles, oceanCount, shipPartCount };
   window.__ready = true;
 }
 
@@ -209,7 +340,14 @@ main().catch((e) => {
 </body></html>`;
 
 const server = http.createServer((req, res) => {
-  const clean = decodeURIComponent((req.url || "/").split("?")[0]);
+  let clean;
+  try {
+    clean = decodeURIComponent((req.url || "/").split("?")[0]);
+  } catch (_) {
+    res.writeHead(400);
+    res.end("Bad Request");
+    return;
+  }
   if (clean === "/" || clean === "/index.html") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(html);
@@ -222,9 +360,9 @@ const server = http.createServer((req, res) => {
   }
   let fp = null;
   if (clean.startsWith("/assets/")) {
-    fp = path.join(assetDir, clean.slice("/assets/".length));
+    fp = safeResolveUnder(assetRoot, clean.slice("/assets/".length));
   } else if (clean.startsWith("/crucible/")) {
-    fp = path.join(cruciblePkgDir, clean.slice("/crucible/".length));
+    fp = safeResolveUnder(crucibleRoot, clean.slice("/crucible/".length));
   }
   if (!fp || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
     res.writeHead(404);
@@ -255,7 +393,7 @@ try {
   if (err) throw new Error(err);
 
   for (let f = 0; f < frames; f++) {
-    await page.evaluate(([idx, tot]) => window.__renderFrame(idx, tot), [f, frames]);
+    await page.evaluate(async ([idx, tot]) => await window.__renderFrame(idx, tot), [f, frames]);
     await page.screenshot({
       path: path.join(outDir, `frame_${String(f).padStart(4, "0")}.png`),
       type: "png",

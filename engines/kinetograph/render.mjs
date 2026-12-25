@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // FrameBench Track 1 (T1-A v1.1.0) Kinetograph adapter.
-// Generates an offline HyperFrames-compatible HTML composition (or uses Remotion TSX via --mode-src tsx)
-// rendered natively on Kinetograph's browserless Rust Skia GPU compositor via
-// `kinetograph render --sequence --image-format png --offline`, then encodes canonical x264 / FFV1.
+// Renders T1-A v1.1.0 on Kinetograph's browserless Rust Skia GPU compositor via
+// `kinetograph render --sequence --image-format png --concurrency 4 --offline`,
+// supports both TSX (`--src-kind tsx`, using staticFile() + `--props <spec.json>`)
+// and HyperFrames-compatible HTML (`--src-kind html`), verifies `renderer: Skia GPU`
+// fail-closed, asserts exact frame count, cleans temp dirs on every exit path,
+// and encodes canonical libx264 medium CRF 18 BT.709 / FFV1.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,9 +25,10 @@ const mode = getArg("--mode", "ffv1"); // ffv1 | x264
 const audioPath = getArg("--audio", null);
 const kgBin = getArg("--kinetograph-bin", "kinetograph");
 const srcKind = getArg("--src-kind", "tsx"); // tsx | html
+const concurrency = Number(getArg("--concurrency", "4"));
 
 if (!specPath || !outPath) {
-  console.error("Usage: node render.mjs --spec spec.json --out out.mp4 [--frames N] [--mode ffv1|x264] [--audio wav] [--kinetograph-bin path] [--src-kind tsx|html]");
+  console.error("Usage: node render.mjs --spec spec.json --out out.mp4 [--frames N] [--mode ffv1|x264] [--audio wav] [--kinetograph-bin path] [--src-kind tsx|html] [--concurrency 4]");
   process.exit(2);
 }
 
@@ -33,30 +37,27 @@ const totalFrames = Number(framesOverride || spec.long_frames);
 const { width, height, fps } = spec;
 const durationS = totalFrames / fps;
 const fontAbs = path.resolve(repoRoot, spec.fonts.sans.path);
-const fontBase64 = fs.readFileSync(fontAbs).toString("base64");
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fb-kg-"));
 const framesDir = path.join(tmpDir, "frames");
 fs.mkdirSync(framesDir, { recursive: true });
 
+let exitCode = 0;
 try {
   let kgArgs;
   let kgCwd = tmpDir;
 
   if (srcKind === "tsx") {
-    // Generate self-contained offline Remotion-API TSX entry (zero external CDN, local font copied to public/)
+    // Compact static Remotion-API TSX entry: uses staticFile('IBMPlexSans.ttf')
+    // and reads the full mutated T1-A spec via `--props <specPath>` (no dead FONT_B64 bloat).
     const pubDir = path.join(tmpDir, "public");
     fs.mkdirSync(pubDir, { recursive: true });
     fs.copyFileSync(fontAbs, path.join(pubDir, "IBMPlexSans.ttf"));
-    const propsPath = path.join(tmpDir, "props.json");
-    fs.writeFileSync(propsPath, JSON.stringify({ spec, fontBase64, totalFrames }), "utf-8");
     const entryPath = path.join(tmpDir, "index.tsx");
     const tsx = `import React from "react";
-import { AbsoluteFill, Composition, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Composition, registerRoot, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
-const SPEC = ${JSON.stringify(spec)};
-const TOTAL_FRAMES = ${totalFrames};
-const FONT_B64 = ${JSON.stringify(fontBase64)};
+const FONT_URL = staticFile("IBMPlexSans.ttf");
 
 function cubicBezier(u: number, x1: number, y1: number, x2: number, y2: number): number {
   const cl = Math.max(0, Math.min(1, u));
@@ -73,11 +74,13 @@ function cubicBezier(u: number, x1: number, y1: number, x2: number, y2: number):
   return 3 * inv * inv * t * y1 + 3 * inv * t * t * y2 + t * t * t;
 }
 
-const ExplainerCore: React.FC = () => {
+const ExplainerCore: React.FC<any> = (inputProps) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
-  const s = SPEC.scene;
+  const s = inputProps.scene;
+  const W = inputProps.width;
+  const H = inputProps.height;
   const [x1, y1, x2, y2] = s.easing_cubic_bezier;
   const cL = 220, cR = 1700, cB = 800, cT = 270, cH = cB - cT;
   const groupW = (cR - cL) / s.bars.length;
@@ -85,11 +88,11 @@ const ExplainerCore: React.FC = () => {
   const cols = [s.accent_hex, s.ink_hex, s.secondary_bar_hex];
 
   const gridLines: React.ReactNode[] = [];
-  for (let gx = 120; gx < SPEC.width; gx += 120) {
-    gridLines.push(<rect key={\`gx-\${gx}\`} x={gx} y={0} width={1} height={SPEC.height} fill={s.grid_hex} />);
+  for (let gx = 120; gx < W; gx += 120) {
+    gridLines.push(<rect key={\`gx-\${gx}\`} x={gx} y={0} width={1} height={H} fill={s.grid_hex} />);
   }
-  for (let gy = 120; gy < SPEC.height; gy += 120) {
-    gridLines.push(<rect key={\`gy-\${gy}\`} x={0} y={gy} width={SPEC.width} height={1} fill={s.grid_hex} />);
+  for (let gy = 120; gy < H; gy += 120) {
+    gridLines.push(<rect key={\`gy-\${gy}\`} x={0} y={gy} width={W} height={1} fill={s.grid_hex} />);
   }
 
   const centers: [number, number][] = [];
@@ -128,11 +131,11 @@ const ExplainerCore: React.FC = () => {
       <style>{\`
         @font-face {
           font-family: 'FBInter';
-          src: url('/IBMPlexSans.ttf') format('truetype');
+          src: url('\${FONT_URL}') format('truetype');
           font-weight: 100 900;
         }
       \`}</style>
-      <svg width={SPEC.width} height={SPEC.height} viewBox={\`0 0 \${SPEC.width} \${SPEC.height}\`} style={{ position: "absolute", inset: 0 }}>
+      <svg width={W} height={H} viewBox={\`0 0 \${W} \${H}\`} style={{ position: "absolute", inset: 0 }}>
         <defs>
           <filter id="pillBlur" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation={s.frosted_pill_blur_sigma_px} />
@@ -167,7 +170,7 @@ const ExplainerCore: React.FC = () => {
         <text x={296} y={135} fontFamily="FBInter" fontSize={34} fontWeight={400} fill={s.ink_hex}>
           {s.pill_label}
         </text>
-        <text x={SPEC.width / 2} y={1002} textAnchor="middle" fontFamily="FBInter" fontSize={42} fontWeight={400}>
+        <text x={W / 2} y={1002} textAnchor="middle" fontFamily="FBInter" fontSize={42} fontWeight={400}>
           {win.map((w: any, i: number) => (
             <tspan key={i} fill={winStart + i === active ? s.accent_hex : s.ink_hex}>
               {i > 0 ? " " : ""}{w.word}
@@ -183,15 +186,22 @@ registerRoot(() => (
   <Composition
     id="ExplainerCore"
     component={ExplainerCore}
-    durationInFrames={TOTAL_FRAMES}
-    fps={SPEC.fps}
-    width={SPEC.width}
-    height={SPEC.height}
+    durationInFrames={${totalFrames}}
+    fps={${fps}}
+    width={${width}}
+    height={${height}}
   />
 ));
 `;
     fs.writeFileSync(entryPath, tsx, "utf-8");
-    kgArgs = ["render", entryPath, "--comp", "ExplainerCore", "--sequence", "--image-format", "png", "--offline", "-o", framesDir];
+    kgArgs = [
+      "render", entryPath,
+      "--comp", "ExplainerCore",
+      "--props", path.resolve(specPath),
+      "--concurrency", String(concurrency),
+      "--sequence", "--image-format", "png", "--offline",
+      "-o", framesDir,
+    ];
   } else {
     // HyperFrames-style HTML entry for Kinetograph
     const htmlPath = path.join(tmpDir, "index.html");
@@ -353,29 +363,52 @@ const timeline = {
   paused: () => true,
   play: () => timeline,
 };
+if (document.fonts && typeof document.fonts.load === 'function') {
+  Promise.all([
+    document.fonts.load('400 34px FBInter'),
+    document.fonts.load('400 42px FBInter'),
+  ]).then(() => drawAt(curT)).catch(() => drawAt(curT));
+}
 drawAt(0);
 window.__timelines = window.__timelines || {};
 window.__timelines['main'] = timeline;
 </script>
 </body></html>`;
     fs.writeFileSync(htmlPath, html, "utf-8");
-    kgArgs = ["render", htmlPath, "--sequence", "--image-format", "png", "--offline", "-o", framesDir];
+    kgArgs = [
+      "render", htmlPath,
+      "--concurrency", String(concurrency),
+      "--sequence", "--image-format", "png", "--offline",
+      "-o", framesDir,
+    ];
   }
 
   const kgCwdTool = kgBin.includes(`${path.sep}node_modules${path.sep}.bin${path.sep}`)
     ? path.resolve(path.dirname(kgBin), "..", "..")
     : kgCwd;
 
-  const kgRes = spawnSync(kgBin, kgArgs, { encoding: "utf-8", cwd: kgCwdTool });
+  const kgEnv = {
+    ...process.env,
+    KINETOGRAPH_NO_UPDATE_CHECK: "1",
+    KINETOGRAPH_OFFLINE: "1",
+  };
+  const kgRes = spawnSync(kgBin, kgArgs, { encoding: "utf-8", cwd: kgCwdTool, env: kgEnv });
+  const combinedOut = `${kgRes.stdout || ""}\n${kgRes.stderr || ""}`;
   if (kgRes.status !== 0) {
-    console.error("kinetograph render failed:", kgRes.stdout, kgRes.stderr);
-    process.exit(kgRes.status || 1);
+    exitCode = kgRes.status || 1;
+    throw new Error(`kinetograph render failed (rc=${exitCode}): ${combinedOut.slice(0, 500)}`);
+  }
+
+  // Fail-closed verification that Kinetograph actually used Skia GPU (not Skia CPU fallback)
+  if (!/renderer:\s*Skia GPU/i.test(combinedOut)) {
+    exitCode = 1;
+    throw new Error(`Kinetograph did not report 'renderer: Skia GPU' (output: ${combinedOut.slice(0, 400)})`);
   }
 
   const pngs = fs.readdirSync(framesDir).filter(f => f.endsWith(".png")).sort();
-  if (pngs.length < totalFrames) {
-    console.error(`Expected ${totalFrames} PNG frames in ${framesDir}, got ${pngs.length}`);
-    process.exit(1);
+  if (pngs.length !== totalFrames) {
+    exitCode = 1;
+    throw new Error(`Expected exactly ${totalFrames} PNG frames, got ${pngs.length}`);
   }
   const m = pngs[0].match(/^(.*?)(\d+)\.png$/);
   const startNum = m ? parseInt(m[2], 10) : 0;
@@ -390,7 +423,7 @@ window.__timelines['main'] = timeline;
     ffArgs.push("-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", outPath);
   } else {
     ffArgs.push(
-      "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+      "-vf", "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,scale=out_color_matrix=bt709:out_range=tv",
       "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "60",
       "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709",
       "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -403,9 +436,13 @@ window.__timelines['main'] = timeline;
   }
   const ffRes = spawnSync("ffmpeg", ffArgs, { encoding: "utf-8" });
   if (ffRes.status !== 0) {
-    console.error("FFmpeg failed:", ffRes.stderr);
-    process.exit(ffRes.status || 1);
+    exitCode = ffRes.status || 1;
+    throw new Error(`FFmpeg failed (rc=${exitCode}): ${(ffRes.stderr || "").slice(0, 500)}`);
   }
+} catch (err) {
+  if (!exitCode) exitCode = 1;
+  console.error(String(err?.message || err));
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
+if (exitCode !== 0) process.exit(exitCode);

@@ -5,12 +5,17 @@ latest_upstream_version: "0.4.4"
 spdx: Apache-2.0
 adapter_author: maintainer
 upstream_ref: "https://github.com/0xS4N4TG/kinetograph"
-release_date_utc: "2026-12-24T00:00:00Z"
+release_date_utc: "2026-12-24T02:50:58Z"
 tracks:
   - t1-a-explainer-core
 variants:
-  - id: skia-gpu-canonical-x264
-    flags: ["render", "--sequence", "--image-format", "png", "--offline", "crf=18", "preset=medium", "bt709"]
+  - id: skia-gpu-tsx-canonical-x264
+    flags: ["render", "--src-kind=tsx", "--sequence", "--image-format=png", "--concurrency=4", "--offline", "skia-gpu", "crf=18", "preset=medium", "bt709"]
     daemon_used: false
     codec_license_flags: ["libx264-gpl-canonical-profile"]
-cache_paths: []
+  - id: skia-gpu-html-canonical-x264
+    flags: ["render", "--src-kind=html", "--sequence", "--image-format=png", "--concurrency=4", "--offline", "skia-gpu", "crf=18", "preset=medium", "bt709"]
+    daemon_used: false
+    codec_license_flags: ["libx264-gpl-canonical-profile"]
+cache_paths:
+  - "~/.cache/kinetograph"

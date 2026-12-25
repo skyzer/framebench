@@ -2,8 +2,8 @@
 // FrameBench Track 1 (T1-A v1.1.0) givemotion adapter.
 // Generates a standalone offline givemotion HTML composition (zero external CDN calls,
 // inlined IBMPlexSans.ttf, deterministic frame callback via gm.onFrame + gm.wait),
-// renders lossless PNG frames via `givemotion render --format png --no-cache`,
-// and encodes canonical libx264 medium CRF 18 BT.709 / FFV1.
+// renders lossless PNG frames via `givemotion render --format png --no-cache --muted`,
+// asserts exact frame count, and encodes canonical libx264 medium CRF 18 BT.709 / FFV1.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -205,6 +205,7 @@ if (typeof gm !== 'undefined' && typeof gm.onFrame === 'function') {
 
 fs.writeFileSync(htmlPath, html, "utf-8");
 
+let exitCode = 0;
 try {
   const gmRes = spawnSync(
     gmBin,
@@ -212,14 +213,15 @@ try {
     { encoding: "utf-8", env: { ...process.env } }
   );
   if (gmRes.status !== 0) {
-    console.error("givemotion render failed:", gmRes.stdout, gmRes.stderr);
-    process.exit(gmRes.status || 1);
+    console.error("givemotion render failed:", (gmRes.stderr || gmRes.stdout || "").slice(0, 500));
+    exitCode = gmRes.status || 1;
+    throw new Error(`givemotion exited with ${exitCode}`);
   }
 
   const pngs = fs.readdirSync(framesDir).filter(f => f.endsWith(".png")).sort();
-  if (pngs.length < totalFrames) {
-    console.error(`Expected ${totalFrames} PNG frames in ${framesDir}, got ${pngs.length}`);
-    process.exit(1);
+  if (pngs.length !== totalFrames) {
+    exitCode = 1;
+    throw new Error(`Expected exactly ${totalFrames} PNG frames, got ${pngs.length}`);
   }
   const m = pngs[0].match(/^(.*?)(\d+)\.png$/);
   const startNum = m ? parseInt(m[2], 10) : 0;
@@ -234,7 +236,7 @@ try {
     ffArgs.push("-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", outPath);
   } else {
     ffArgs.push(
-      "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+      "-vf", "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,scale=out_color_matrix=bt709:out_range=tv",
       "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-g", "60",
       "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709",
       "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -247,9 +249,14 @@ try {
   }
   const ffRes = spawnSync("ffmpeg", ffArgs, { encoding: "utf-8" });
   if (ffRes.status !== 0) {
-    console.error("FFmpeg failed:", ffRes.stderr);
-    process.exit(ffRes.status || 1);
+    console.error("FFmpeg failed:", (ffRes.stderr || "").slice(0, 500));
+    exitCode = ffRes.status || 1;
+    throw new Error(`ffmpeg exited with ${exitCode}`);
   }
+} catch (err) {
+  if (!exitCode) exitCode = 1;
+  console.error(String(err?.message || err));
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
+if (exitCode !== 0) process.exit(exitCode);

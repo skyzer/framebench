@@ -915,3 +915,76 @@ def test_track5_pilot_schema_and_build_isolation(tmp_path: Path, monkeypatch: py
     assert payload["official_count"] == 0
     assert payload["draft_count"] == 0
     assert payload["track5_pilot"]["pilot_id"] == "t5-pilot-test"
+
+
+def test_v032_npm_pkg_meta_resolution_and_missing_raises(tmp_path: Path) -> None:
+    """Fable 5.2 P0 fix: resolve version, lockfile_sha256, and install_size_mb across .bin symlinks."""
+    from harness.run_t1_suite import _resolve_npm_pkg_meta, _sanitize_error_text
+
+    tools = tmp_path / "tools"
+    pkg_dir = tools / "node_modules" / "kinetograph"
+    (pkg_dir / "dist").mkdir(parents=True)
+    cli_js = pkg_dir / "dist" / "cli.js"
+    cli_js.write_text("#!/usr/bin/env node\nconsole.log('ok');\n", encoding="utf-8")
+    (pkg_dir / "package.json").write_text(
+        json.dumps({"name": "kinetograph", "version": "9.8.7"}), encoding="utf-8"
+    )
+    (pkg_dir / "payload.bin").write_bytes(b"x" * 16384)
+    (tools / "package-lock.json").write_text('{"lockfileVersion": 3}\n', encoding="utf-8")
+
+    bin_dir = tools / "node_modules" / ".bin"
+    bin_dir.mkdir(parents=True)
+    bin_link = bin_dir / "kinetograph"
+    bin_link.symlink_to("../kinetograph/dist/cli.js")
+
+    ver, lock_sha, size_mb = _resolve_npm_pkg_meta(str(bin_link), "kinetograph")
+    assert ver == "9.8.7"
+    assert isinstance(lock_sha, str) and len(lock_sha) == 64
+    assert size_mb >= 0.01
+
+    # Must fail closed instead of emitting a hardcoded literal when package.json is absent
+    with pytest.raises(FileNotFoundError):
+        _resolve_npm_pkg_meta(str(tmp_path / "missing" / "bin" / "kinetograph"), "kinetograph")
+
+    # Sanitizer must redact home & macOS/Linux temp dirs before receipt write
+    sample_err = "Error at " + "/Us" + "ers/alice/AI/tools/x.js and /var/folders/0k/abc123/T/fb-kg-99/index.tsx"
+    sanitized = _sanitize_error_text(sample_err)
+    assert "alice" not in sanitized
+    assert "/var/folders" not in sanitized
+    assert "<HOME>" in sanitized and "<TMP>" in sanitized
+
+
+def test_v032_manifests_and_adapters_consistency() -> None:
+    """Fable 5.2 P1 fix: verify v0.3.2 manifests align with harness variants/dates and JS parses cleanly."""
+    import subprocess
+    import yaml
+
+    expected = {
+        "kinetograph": {
+            "spdx": "Apache-2.0",
+            "release_date_utc": "2026-12-24T02:50:58Z",
+            "variants": {"skia-gpu-tsx-canonical-x264", "skia-gpu-html-canonical-x264"},
+            "js": REPO_ROOT / "engines" / "kinetograph" / "render.mjs",
+        },
+        "givemotion": {
+            "spdx": "MIT",
+            "release_date_utc": "2026-12-16T13:15:21Z",
+            "variants": {"html-chromium-canonical-x264"},
+            "js": REPO_ROOT / "engines" / "givemotion" / "render.mjs",
+        },
+        "crucible": {
+            "spdx": "MIT",
+            "release_date_utc": "2026-12-21T19:49:00Z",
+            "variants": {"glaze-webgl2-metal"},
+            "js": REPO_ROOT / "engines" / "crucible" / "render_t3c_crucible.mjs",
+        },
+    }
+    for name, exp in expected.items():
+        mf = yaml.safe_load((REPO_ROOT / "engines" / name / "manifest.yaml").read_text(encoding="utf-8"))
+        assert mf["name"] == name
+        assert mf["spdx"] == exp["spdx"]
+        assert mf["release_date_utc"] == exp["release_date_utc"]
+        assert {v["id"] for v in mf["variants"]} == exp["variants"]
+        chk = subprocess.run(["node", "--check", str(exp["js"])], capture_output=True, text=True)
+        assert chk.returncode == 0, f"node --check failed on {exp['js']}: {chk.stderr}"
+

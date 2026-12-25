@@ -275,6 +275,19 @@ def _combine_runs_with_offset(
     return combined
 
 
+def _dir_size_mb(p: Path) -> float:
+    if not p.exists():
+        return 0.0
+    total = 0
+    for f in p.rglob("*"):
+        if f.is_file():
+            try:
+                total += f.stat().st_size
+            except OSError:
+                pass
+    return round(total / (1024 * 1024), 2)
+
+
 def run_t3c_threert_suite(
     blender_bin: str,
     blend_path: Path,
@@ -292,11 +305,13 @@ def run_t3c_threert_suite(
     gpu_driver: str | None,
     chrome_exe: str | None,
     allow_dirty: bool,
+    crucible_dir: Path | None = None,
 ) -> list[Path]:
     spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
     blend = _ensure_blend(spec, blend_path)
     glb_path, hdr_path, glb_sha, hdr_sha = _ensure_glb_and_hdri(blender_bin, blend, asset_dir, spec)
-    meta = _threert_meta(threert_root)
+    needs_threert = any(e.startswith(("hybrid-", "path-")) for e in engines_to_run)
+    meta = _threert_meta(threert_root) if needs_threert else {"version": "0.0.0", "commit": None, "release_date_utc": None}
     env = _env_with_tools()
     if chrome_exe:
         env["PW_EXE"] = chrome_exe
@@ -308,17 +323,18 @@ def run_t3c_threert_suite(
     written: list[Path] = []
 
     stage_dir = threert_root / "out" / "fb_bench"
-    stage_dir.mkdir(parents=True, exist_ok=True)
-    for fname in ("galleon_scene.ts", "t3c_hybrid_entry.ts", "t3c_path_entry.ts"):
-        shutil.copy2(THREERT_SRC_DIR / fname, stage_dir / fname)
-
-    # Always refresh real copies inside stage_assets whenever SHA-256 differs (Hybrid forbids symlinks)
     stage_assets = stage_dir / "assets"
-    stage_assets.mkdir(parents=True, exist_ok=True)
-    for src_asset, expected_sha in ((glb_path, glb_sha), (hdr_path, hdr_sha)):
-        dst_asset = stage_assets / src_asset.name
-        if not dst_asset.exists() or sha256_file(dst_asset) != expected_sha:
-            shutil.copy2(src_asset, dst_asset)
+    if needs_threert:
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        for fname in ("galleon_scene.ts", "t3c_hybrid_entry.ts", "t3c_path_entry.ts"):
+            shutil.copy2(THREERT_SRC_DIR / fname, stage_dir / fname)
+
+        # Always refresh real copies inside stage_assets whenever SHA-256 differs (Hybrid forbids symlinks)
+        stage_assets.mkdir(parents=True, exist_ok=True)
+        for src_asset, expected_sha in ((glb_path, glb_sha), (hdr_path, hdr_sha)):
+            dst_asset = stage_assets / src_asset.name
+            if not dst_asset.exists() or sha256_file(dst_asset) != expected_sha:
+                shutil.copy2(src_asset, dst_asset)
 
     roi_box = spec["reflection_roi_box"]
     parity_spec = {
@@ -431,6 +447,8 @@ def run_t3c_threert_suite(
             quality_param_val: float,
             strip_slug: str,
             run_fn: Any,
+            lockfile_sha256: str | None = None,
+            install_size_mb: float = 0.0,
         ) -> Path:
             det_thresh = float(
                 spec["determinism_threshold_deterministic"]
@@ -611,7 +629,7 @@ def run_t3c_threert_suite(
                     "adapter_author": "maintainer",
                     "flags": all_flags,
                     "daemon_used": False,
-                    "lockfile_sha256": None,
+                    "lockfile_sha256": lockfile_sha256,
                     "image_digest": None,
                 },
                 "run": {
@@ -638,7 +656,7 @@ def run_t3c_threert_suite(
                 "resources": {
                     "peak_rss_mb": max(rss_cold, rss_warm, rss_short),
                     "peak_vram_mb": None,
-                    "install_size_mb": 0.0,
+                    "install_size_mb": install_size_mb,
                     "cloud_usd_per_1k_min": compute_cloud_usd_per_1k_min(
                         tier_id, warm_iter_stats["median"], long_frames / float(fps)
                     ),
@@ -1042,13 +1060,27 @@ def run_t3c_threert_suite(
                 run_fn=_run_webgl2_pipe,
             )
 
-        # --- Engine 7: @codepawlhq/crucible (Glaze WebGL2 ANGLE Metal, loadGltf + loadHdri) ---
+        # --- Engine 7: @codepawlhq/crucible (Glaze WebGL2 ANGLE Metal, loadGltf + loadHdri + AgX) ---
         if "crucible-webgl2" in engines_to_run:
             pw_pkg = REPO_ROOT / "engines" / "playwright-canvas" / "package.json"
-            crucible_pkg_dir = Path.home() / "AI" / "framebench_tools" / "node_modules" / "@codepawlhq" / "crucible"
-            crucible_ver = "0.32.1"
-            if (crucible_pkg_dir / "package.json").exists():
-                crucible_ver = str(json.loads((crucible_pkg_dir / "package.json").read_text(encoding="utf-8")).get("version", crucible_ver))
+            crucible_pkg_dir = crucible_dir or (Path.home() / "AI" / "framebench_tools" / "node_modules" / "@codepawlhq" / "crucible")
+            crucible_pkg_json = crucible_pkg_dir / "package.json"
+            if not crucible_pkg_json.exists():
+                raise FileNotFoundError(
+                    f"Missing @codepawlhq/crucible package.json at {crucible_pkg_json} (pass --crucible-dir)."
+                )
+            crucible_ver = str(json.loads(crucible_pkg_json.read_text(encoding="utf-8")).get("version") or "").strip()
+            if not crucible_ver:
+                raise ValueError(f"Missing version in {crucible_pkg_json}")
+            crucible_lock: str | None = None
+            # Scoped package lives at <tools_root>/node_modules/@codepawlhq/crucible
+            tools_root = crucible_pkg_dir.parent.parent.parent if crucible_pkg_dir.parent.parent.name == "node_modules" else crucible_pkg_dir.parent
+            for lf in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock"):
+                lp = tools_root / lf
+                if lp.exists():
+                    crucible_lock = sha256_file(lp)
+                    break
+            crucible_size_mb = _dir_size_mb(crucible_pkg_dir)
             crucible_runner = CRUCIBLE_SRC_DIR / "render_t3c_crucible.mjs"
 
             def _run_crucible(frames: int, tag: str) -> tuple[dict[str, Any], Path, Path, dict[str, Any] | None, list[str]]:
@@ -1083,15 +1115,21 @@ def run_t3c_threert_suite(
                 subtrack="raster-realtime",
                 version=crucible_ver,
                 commit=None,
-                release_date="2026-12-24T00:00:00Z",
+                release_date="2026-12-21T19:49:00Z",
                 upstream_ref="https://github.com/codepawl/crucible",
                 spdx="MIT",
-                flags=["--use-gl=angle", "--use-angle=metal", "CrucibleRenderer", "samples=4", "hdr=true", "AgX", "loadGltf", "loadHdri"],
+                flags=[
+                    "--use-gl=angle", "--use-angle=metal", "CrucibleRenderer",
+                    "samples=4", "hdr=true", "viewTransform=agx", "exposure=0.56",
+                    "loadGltf", "loadHdri", "crf=18", "preset=medium", "bt709",
+                ],
                 build_s=0.0,
                 quality_param_name="msaa_samples",
                 quality_param_val=4.0,
                 strip_slug="t3c_crucible_glaze_metal",
                 run_fn=_run_crucible,
+                lockfile_sha256=crucible_lock,
+                install_size_mb=crucible_size_mb,
             )
 
     return written
@@ -1102,6 +1140,7 @@ def main() -> int:
     ap.add_argument("--blender-bin", default="/Applications/Blender.app/Contents/MacOS/Blender")
     ap.add_argument("--blend", type=Path, default=Path("/tmp/fb_t3c_assets/galleon_ocean_world.blend"))
     ap.add_argument("--threert-root", type=Path, default=Path.home() / "AI" / "tools" / "ThreeRT")
+    ap.add_argument("--crucible-dir", type=Path, default=None)
     ap.add_argument("--asset-dir", type=Path, default=Path("/tmp/fb_t3c_threert"))
     ap.add_argument("--ref-cache-dir", type=Path, default=Path("/tmp/fb_t3c_threert/refs"))
     ap.add_argument(
@@ -1138,6 +1177,7 @@ def main() -> int:
         gpu_driver=args.gpu_driver,
         chrome_exe=args.chrome_exe,
         allow_dirty=args.allow_dirty,
+        crucible_dir=args.crucible_dir,
     )
     return 0
 
